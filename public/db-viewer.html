@@ -160,6 +160,12 @@
     <script>
         let currentTableData = [];
         let activeTableName = 'users';
+        // แปลงอักขระพิเศษของ HTML ให้เป็นข้อความธรรมดา กัน XSS
+        function dbEsc(value) {
+            return String(value).replace(/[&<>"']/g, ch => (
+                { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+            ));
+        }
 
         async function initDbViewer() {
             await loadTablesList();
@@ -167,21 +173,28 @@
         }
 
         async function loadTablesList() {
+            const badge = document.getElementById('db-driver-badge');
             try {
                 const res = await API.get('/admin/tables');
-                if (res.success) {
-                    const badge = document.getElementById('db-driver-badge');
-                    badge.innerHTML = `Database Mode: <b>${(res.database_driver || 'MySQL / SQLite').toUpperCase()}</b>`;
+                if (!res.success) return;
 
-                    const container = document.getElementById('tables-pills-list');
-                    container.innerHTML = res.tables.map(t => `
-                        <button type="button" class="table-pill-btn ${t.name === activeTableName ? 'active' : ''}" onclick="switchTable('${t.name}')">
-                            <span>${t.name}</span>
-                            <span style="opacity:0.75; font-size:0.75rem;">(${t.total_rows})</span>
-                        </button>
-                    `).join('');
-                }
+                badge.innerHTML = `Database Mode: <b>${dbEsc((res.database_driver || 'MySQL / SQLite').toUpperCase())}</b>`;
+
+                const container = document.getElementById('tables-pills-list');
+                container.innerHTML = res.tables.map(t => `
+                    <button type="button" class="table-pill-btn ${t.name === activeTableName ? 'active' : ''}"
+                            data-table="${dbEsc(t.name)}" aria-pressed="${t.name === activeTableName}">
+                        <span>${dbEsc(t.name)}</span>
+                        <span style="opacity:0.75; font-size:0.75rem;">(${dbEsc(t.total_rows)})</span>
+                    </button>
+                `).join('');
+
+                // ไม่ใช้ onclick="..." ฝังใน HTML อีกต่อไป
+                container.querySelectorAll('.table-pill-btn').forEach(btn => {
+                    btn.addEventListener('click', () => switchTable(btn.dataset.table));
+                });
             } catch (err) {
+                badge.textContent = 'ใช้งานไม่ได้';
                 console.error('Failed to load tables list:', err);
             }
         }
@@ -189,7 +202,9 @@
         async function switchTable(tableName) {
             activeTableName = tableName;
             document.querySelectorAll('.table-pill-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.innerText.includes(tableName));
+                const isActive = btn.dataset.table === tableName;   // เทียบตรงๆ ไม่เดาจากข้อความบนปุ่ม
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-pressed', String(isActive));
             });
             document.getElementById('table-search-input').value = '';
             await loadTableData(tableName);
@@ -197,18 +212,18 @@
 
         async function loadTableData(tableName) {
             const wrapper = document.getElementById('data-table-wrapper');
-            wrapper.innerHTML = '<div style="padding:3rem; text-align:center; color:var(--text-muted);">กำลังโหลดข้อมูลตาราง ' + tableName + '...</div>';
-            document.getElementById('current-table-title').innerText = `ตาราง: ${tableName}`;
+            wrapper.innerHTML = '<div style="padding:3rem; text-align:center; color:var(--text-muted);">กำลังโหลดข้อมูลตาราง ' + dbEsc(tableName) + '...</div>';
+            document.getElementById('current-table-title').textContent = `ตาราง: ${tableName}`;
 
             try {
-                const res = await API.get(`/admin/table/${tableName}`);
+                const res = await API.get(`/admin/table/${encodeURIComponent(tableName)}`);
                 if (res.success) {
                     currentTableData = res.data || [];
-                    document.getElementById('current-table-count').innerText = `${currentTableData.length} รายการ`;
+                    document.getElementById('current-table-count').textContent = `${currentTableData.length} รายการ`;
                     renderTable(currentTableData);
                 }
             } catch (err) {
-                wrapper.innerHTML = `<div style="color:var(--danger); padding:2rem; text-align:center;">เกิดข้อผิดพลาด: ${err.message}</div>`;
+                wrapper.innerHTML = `<div role="alert" style="color:var(--danger); padding:2rem; text-align:center;">เกิดข้อผิดพลาด: ${dbEsc(err.message)}</div>`;
             }
         }
 
@@ -221,37 +236,44 @@
 
             const columns = Object.keys(data[0]);
 
+               // สร้างเซลล์หนึ่งช่อง: ทุกค่าจากฐานข้อมูลต้องผ่าน dbEsc ก่อนใส่ลง HTML
+            const renderCell = val => {
+                if (val === null || val === undefined) return '<td style="color:var(--color-text-muted);">NULL</td>';
+
+                // ค่าแบบ object (เช่น JSON ใน MySQL) แปลงเป็นข้อความก่อน
+                const text = typeof val === 'object' ? JSON.stringify(val) : String(val);
+
+                // รูปภาพ: รับทั้งลิงก์เต็ม (http/https) และ path ในเว็บเรา (ขึ้นต้นด้วย / ตัวเดียว)
+                const isImageExt = /\.(jpe?g|png|gif|webp|svg|avif)(\?.*)?$/i.test(text);
+                const isImageUrl = /^(https?:\/\/|\/(?!\/))/.test(text) && (isImageExt || text.includes('unsplash'));
+                if (isImageUrl) {
+                    return `<td><img loading="lazy" decoding="async" src="${dbEsc(text)}" alt="" title="${dbEsc(text)}" style="width:36px; height:36px; object-fit:cover; border-radius:6px;"></td>`;
+                }
+
+                // ลิงก์โมเดล 3D
+                if (text.endsWith('.glb')) {
+                    return `<td><span class="badge-3d" style="font-size:0.75rem;">3D GLB</span></td>`;
+                }
+
+                // ข้อความยาว: ตัดเหลือ 50 ตัว แล้วใส่ข้อความเต็มใน title
+                if (text.length > 50) {
+                    return `<td title="${dbEsc(text)}">${dbEsc(text.substring(0, 50))}...</td>`;
+                }
+
+                return `<td>${dbEsc(text)}</td>`;
+            };
+
             wrapper.innerHTML = `
                 <table class="data-table">
                     <thead>
                         <tr>
-                            ${columns.map(c => `<th>${c}</th>`).join('')}
+                            ${columns.map(c => `<th scope="col">${dbEsc(c)}</th>`).join('')}
                         </tr>
                     </thead>
                     <tbody>
                         ${data.map(row => `
                             <tr>
-                                ${columns.map(c => {
-                                    let val = row[c];
-                                    if (val === null || val === undefined) return '<td style="color:var(--color-text-muted);">NULL</td>';
-                                    
-                                    // Format Image URLs
-                                    if (typeof val === 'string' && (val.startsWith('http://') || val.startsWith('https://')) && (val.includes('unsplash') || val.includes('.jpg') || val.includes('.png'))) {
-                                        return `<td><img loading="lazy" decoding="async" src="${val}" alt="" style="width:36px; height:36px; object-fit:cover; border-radius:6px;"></td>`;
-                                    }
-
-                                    // Format 3D GLB Links
-                                    if (typeof val === 'string' && val.endsWith('.glb')) {
-                                        return `<td><span class="badge-3d" style="font-size:0.75rem;">3D GLB</span></td>`;
-                                    }
-
-                                    // Format Long Text
-                                    if (typeof val === 'string' && val.length > 50) {
-                                        return `<td title="${val.replace(/"/g, '&quot;')}">${val.substring(0, 50)}...</td>`;
-                                    }
-
-                                    return `<td>${val}</td>`;
-                                }).join('')}
+                                ${columns.map(c => renderCell(row[c])).join('')}
                             </tr>
                         `).join('')}
                     </tbody>
