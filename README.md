@@ -77,6 +77,8 @@ docker compose up -d
 | `docker compose up -d --build -V app` | หลังแก้ `package.json` (ติดตั้งแพ็กเกจใหม่) |
 | `docker compose exec db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" inclusive_marketplace'` | เปิด MySQL console |
 
+ทางลัดผ่าน npm: `npm run docker:up`, `docker:down`, `docker:logs`, `docker:restart`, `docker:ps` (ทำงานเหมือนคำสั่งในตาราง)
+
 > **อย่าใช้ `docker compose down -v`** เว้นแต่ตั้งใจล้างฐานข้อมูลทิ้งทั้งหมด (`-v` ลบ volume ที่เก็บข้อมูล)
 
 - โค้ดในเครื่องถูกต่อเข้า container โดยตรง แก้ไฟล์แล้วเซิร์ฟเวอร์รีสตาร์ทเอง (`node --watch`)
