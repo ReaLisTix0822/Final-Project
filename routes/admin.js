@@ -6,6 +6,42 @@ const { notify } = require('../services/notificationService');
 const { cleanPhone } = require('../services/phone');
 const { DOC_TYPE_LABELS, sendStoreDocument, recordVerificationDecision } = require('../services/storeDocuments');
 const { getSellerRevenueDaily } = require('../services/salesStats');
+// ===== ตัวดูฐานข้อมูล (db-viewer) =====
+// เปิดใช้เฉพาะตอนพัฒนา: ถ้าตั้ง NODE_ENV=production ตัวดูฐานข้อมูลจะถูกปิดทั้งหมด
+const DB_VIEWER_ENABLED = process.env.NODE_ENV !== 'production';
+
+// รายชื่อตารางที่ดูได้ (ใช้ร่วมกันทั้ง /tables และ /table/:tableName)
+const DB_VIEWER_TABLES = [
+    'users', 'stores', 'categories', 'products', 'orders', 'order_items', 'reviews',
+    'favorites', 'campaigns', 'campaign_participants', 'chat_messages', 'disability_types',
+    'product_images', 'product_3d_models', 'addresses', 'cart_items', 'payments',
+    'shipping_tracking', 'tips', 'follows', 'matching_preferences', 'reports',
+    'notifications', 'chatbot_logs', 'search_history',
+    // ตารางที่เหลือจากรายงาน 32 ตาราง (db/migrations/20261019_align_32_tables.md)
+    'complaints', 'store_videos', 'accessibility_settings', 'store_verifications',
+    'support_goals', 'order_status_history', 'chat_rooms', 'bot_sessions', 'bot_messages'
+];
+
+// ตารางที่เพิ่มจากรายงานใช้ชื่อ primary key ต่างจาก id
+const DB_VIEWER_PRIMARY_KEYS = {
+    accessibility_settings: 'setting_id', store_verifications: 'verification_id', support_goals: 'goal_id',
+    order_status_history: 'history_id', chat_rooms: 'chat_id', bot_sessions: 'session_id', bot_messages: 'bot_message_id'
+};
+
+// คอลัมน์ที่ห้ามส่งออกไปหน้าเว็บ ไม่ว่าตารางไหน
+const DB_VIEWER_HIDDEN_COLUMNS = new Set(['password_hash']);
+
+// ถ้าปิดตัวดูฐานข้อมูล ให้ตอบ 404 เหมือนไม่มีหน้านี้อยู่
+const requireDbViewer = (req, res, next) => {
+    if (!DB_VIEWER_ENABLED) {
+        return res.status(404).json({ success: false, message: 'ตัวดูฐานข้อมูลปิดใช้งานในระบบจริง' });
+    }
+    next();
+};
+
+// ตัดคอลัมน์ต้องห้ามออกจากแถวข้อมูล
+const stripHiddenColumns = row =>
+    Object.fromEntries(Object.entries(row).filter(([column]) => !DB_VIEWER_HIDDEN_COLUMNS.has(column.toLowerCase())));
 
 // GET /api/admin/stats (Platform overview dashboard statistics)
 router.get('/stats', authenticate, authorize('admin'), async (req, res, next) => {
@@ -72,49 +108,11 @@ router.get('/stats', authenticate, authorize('admin'), async (req, res, next) =>
     }
 });
 
-// GET /api/admin/tables (List all available database tables & row counts)
-router.get('/tables', authenticate, authorize('admin'), async (req, res, next) => {
+// GET /api/admin/tables (รายชื่อตารางและจำนวนแถว) - ปิดในระบบจริง
+router.get('/tables', requireDbViewer, authenticate, authorize('admin'), async (req, res, next) => {
     try {
-        const tableNames = [
-            'users',
-            'stores',
-            'categories',
-            'products',
-            'orders',
-            'order_items',
-            'reviews',
-            'favorites',
-            'campaigns',
-            'campaign_participants',
-            'chat_messages',
-            'disability_types',
-            'product_images',
-            'product_3d_models',
-            'addresses',
-            'cart_items',
-            'payments',
-            'shipping_tracking',
-            'tips',
-            'follows',
-            'matching_preferences',
-            'reports',
-            'notifications',
-            'chatbot_logs',
-            'search_history',
-            // the rest of the 32 tables in the report (db/migrations/20261019_align_32_tables.md)
-            'complaints',
-            'store_videos',
-            'accessibility_settings',
-            'store_verifications',
-            'support_goals',
-            'order_status_history',
-            'chat_rooms',
-            'bot_sessions',
-            'bot_messages'
-        ];
-
         const tablesInfo = [];
-        for (const name of tableNames) {
+        for (const name of DB_VIEWER_TABLES) {
             try {
                 const countRes = await db.get(`SELECT COUNT(*) as total FROM ${name}`);
                 tablesInfo.push({
@@ -122,7 +120,7 @@ router.get('/tables', authenticate, authorize('admin'), async (req, res, next) =
                     total_rows: countRes ? countRes.total : 0
                 });
             } catch (e) {
-                // Table might not exist yet
+                // ตารางอาจยังไม่ถูกสร้าง ข้ามไป
             }
         }
 
@@ -136,58 +134,21 @@ router.get('/tables', authenticate, authorize('admin'), async (req, res, next) =
     }
 });
 
-// GET /api/admin/table/:tableName (Inspect all records of a specific table)
-router.get('/table/:tableName', authenticate, authorize('admin'), async (req, res, next) => {
+// GET /api/admin/table/:tableName (ดูแถวข้อมูลของตารางหนึ่ง) - ปิดในระบบจริง
+router.get('/table/:tableName', requireDbViewer, authenticate, authorize('admin'), async (req, res, next) => {
     try {
         const { tableName } = req.params;
-        const allowedTables = [
-            'users',
-            'stores',
-            'categories',
-            'products',
-            'orders',
-            'order_items',
-            'reviews',
-            'favorites',
-            'campaigns',
-            'campaign_participants',
-            'chat_messages',
-            'disability_types',
-            'product_images',
-            'product_3d_models',
-            'addresses',
-            'cart_items',
-            'payments',
-            'shipping_tracking',
-            'tips',
-            'follows',
-            'matching_preferences',
-            'reports',
-            'notifications',
-            'chatbot_logs',
-            'search_history',
-            // the rest of the 32 tables in the report (db/migrations/20261019_align_32_tables.md)
-            'complaints',
-            'store_videos',
-            'accessibility_settings',
-            'store_verifications',
-            'support_goals',
-            'order_status_history',
-            'chat_rooms',
-            'bot_sessions',
-            'bot_messages'
-        ];
 
-        if (!allowedTables.includes(tableName)) {
+        if (!DB_VIEWER_TABLES.includes(tableName)) {
             return res.status(400).json({ success: false, message: 'ไม่อนุญาตให้เข้าถึงตารางนี้' });
         }
 
-        // Tables added from the report keep the report's primary key names
-        const primaryKey = {
-            accessibility_settings: 'setting_id', store_verifications: 'verification_id', support_goals: 'goal_id',
-            order_status_history: 'history_id', chat_rooms: 'chat_id', bot_sessions: 'session_id', bot_messages: 'bot_message_id'
-        }[tableName] || 'id';
-        const rows = await db.all(`SELECT * FROM ${tableName} ORDER BY ${primaryKey} DESC LIMIT 100`);
+        const primaryKey = DB_VIEWER_PRIMARY_KEYS[tableName] || 'id';
+        // ดึง 100 แถวล่าสุดก่อน (DESC + LIMIT) แล้วเรียงน้อยไปมาก (ASC) ให้แถวใหม่อยู่ท้ายสุด
+        // ตารางย่อย (alias t) ต้องมีชื่อ เพราะ MySQL บังคับ ส่วน SQLite ใช้ได้ทั้งสองแบบ
+        const rows = (await db.all(
+            `SELECT * FROM (SELECT * FROM ${tableName} ORDER BY ${primaryKey} DESC LIMIT 100) t ORDER BY ${primaryKey} ASC`
+        )).map(stripHiddenColumns);
         res.json({
             success: true,
             table: tableName,

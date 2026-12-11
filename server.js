@@ -43,6 +43,25 @@ app.use(express.urlencoded({ extended: true }));
 // Privacy policy (PDPA) at a short address
 app.get('/privacy', (req, res) => res.sendFile(path.join(__dirname, 'public', 'privacy.html')));
 
+// ปิดหน้า db-viewer ในระบบจริง (ต้องอยู่ก่อน express.static)
+// เงื่อนไขเดียวกับ DB_VIEWER_ENABLED ใน routes/admin.js
+app.use((req, res, next) => {
+    if (process.env.NODE_ENV !== 'production') return next();
+
+    let pathname;
+    try {
+        // ถอดรหัส %2E ฯลฯ และแปลงเป็นตัวพิมพ์เล็ก กันการเปิดด้วยชื่อสลับตัวอักษร
+        pathname = decodeURIComponent(req.path).toLowerCase();
+    } catch (e) {
+        return res.status(400).send('Bad request');   // URL เสียรูป
+    }
+
+    if (/^\/db-viewer(\.html)?\/?$/.test(pathname)) {
+        return res.status(404).send('Not found');
+    }
+    next();
+});
+
 // Serve static frontend
 app.use(express.static(path.join(__dirname, 'public')));
 
