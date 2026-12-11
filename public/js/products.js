@@ -4,7 +4,8 @@
 
 let allProducts = [];
 let filteredProducts = [];
-let favoriteIds = JSON.parse(localStorage.getItem('taladjai_favorites') || '[]');
+// Hearts belong to the signed-in account: nothing is filled in for visitors (the browser copy may be someone else's)
+let favoriteIds = [];
 let activeCategory = 'all';
 let currentPage = 1;
 const itemsPerPage = 8; // 8 items per page as seen in mockup
@@ -16,6 +17,7 @@ async function initProductsPage() {
     setupEventListeners();
     readUrlParams();
     if (typeof Auth !== 'undefined' && Auth.isLoggedIn && Auth.isLoggedIn()) {
+        try { favoriteIds = JSON.parse(localStorage.getItem('taladjai_favorites') || '[]'); } catch { favoriteIds = []; }
         try {
             const favRes = await API.get('/favorites/ids');
             if (favRes.success && Array.isArray(favRes.data)) {

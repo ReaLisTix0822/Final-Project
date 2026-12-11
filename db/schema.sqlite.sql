@@ -424,6 +424,7 @@ CREATE TABLE IF NOT EXISTS accessibility_settings (
     setting_id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL UNIQUE,
     font_size TEXT DEFAULT 'normal',
+    line_height TEXT NOT NULL DEFAULT 'normal',
     contrast_mode TEXT DEFAULT 'default',
     voice_enabled INTEGER DEFAULT 0,
     reduce_motion INTEGER DEFAULT 0,

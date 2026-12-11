@@ -152,6 +152,7 @@ class Database {
         // (db/migrations/20261027_close_intellectual_seller_group.sql)
         await this.ensureColumn('disability_types', 'is_active', mysql ? 'BOOLEAN NOT NULL DEFAULT TRUE' : 'INTEGER NOT NULL DEFAULT 1');
         await this.run("UPDATE disability_types SET is_active = 0 WHERE code = 'intellectual' AND is_active <> 0").catch(() => {});
+        await this.ensureColumn('accessibility_settings', 'line_height', "VARCHAR(10) NOT NULL DEFAULT 'normal'");
         await this.ensureColumn('accessibility_settings', 'show_tooltips', mysql ? 'BOOLEAN NOT NULL DEFAULT FALSE' : 'INTEGER NOT NULL DEFAULT 0');
         await this.ensureColumn('accessibility_settings', 'speech_rate', mysql ? 'DECIMAL(3,2) NOT NULL DEFAULT 1.00' : 'REAL NOT NULL DEFAULT 1.0');
 

@@ -342,6 +342,11 @@ html.a11y-highlight-links :is(main, footer) a:has(:is(h2, h3, h4, p, img)):hover
 html.a11y-text-spacing body * { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.8 !important; }
 html.a11y-text-spacing body p { margin-bottom: 1em; }
 
+/* Line height ("ระยะห่างบรรทัด"): 2.0 or 2.4 times the text size (the site's own is about 1.5-1.75).
+   Comes after text spacing, so the line height chosen here wins when both are on. */
+html.a11y-line-height-loose body *:not(svg):not(svg *) { line-height: 2 !important; }
+html.a11y-line-height-looser body *:not(svg):not(svg *) { line-height: 2.4 !important; }
+
 html.a11y-big-cursor, html.a11y-big-cursor * {
     cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 24 24'%3E%3Cpath d='m4 3 7 18 2.5-7.5L21 11Z' fill='%23000' stroke='%23fff' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") 6 4, auto !important;
 }
@@ -462,7 +467,7 @@ html:is(.font-size-lg, .font-size-xl) .category-chips-bar [class*="chip"] { whit
 }
 html:is(.font-size-lg, .font-size-xl) main :is([style*="display:flex"], [style*="display: flex"]):not([style*="column"]) { flex-wrap: wrap; }
 /* Thumbnail buttons with a word ("◇ 3D") grow with the text instead of cutting it */
-html:is(.font-size-lg, .font-size-xl) .detail-thumb { width: auto; min-width: 3.5em; height: auto; min-height: 3.5em; padding: 0 .4em; }
+html:is(.font-size-lg, .font-size-xl, .a11y-line-height-loose, .a11y-line-height-looser) .detail-thumb { width: auto; min-width: 3.5em; height: auto; min-height: 3.5em; padding: 0 .4em; }
 html:is(.font-size-lg, .font-size-xl) :is(.sort-control-wrap, .cta-banner-actions) { flex-wrap: wrap; max-width: 100%; }
 html:is(.font-size-lg, .font-size-xl) .cta-banner-actions > * { max-width: 100%; white-space: normal; }
 /* .btn is one line with !important in main.css; inside the page (not the header) a long label may wrap at large sizes */

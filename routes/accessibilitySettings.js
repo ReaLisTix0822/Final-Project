@@ -15,11 +15,12 @@ router.use(authenticate);
 const BOOLEAN_FIELDS = ['voice_enabled', 'reduce_motion', 'dyslexia_font', 'highlight_links', 'text_spacing', 'big_cursor', 'show_tooltips', 'focus_reading'];
 const CHOICES = {
     font_size: ['normal', 'large', 'x-large'],
+    line_height: ['normal', 'loose', 'looser'],
     contrast_mode: ['default', 'high', 'grayscale']
 };
 const SPEECH_RATES = [0.75, 1, 1.5];
 const DEFAULTS = {
-    font_size: 'normal', contrast_mode: 'default', voice_enabled: false, reduce_motion: false, dyslexia_font: false,
+    font_size: 'normal', line_height: 'normal', contrast_mode: 'default', voice_enabled: false, reduce_motion: false, dyslexia_font: false,
     highlight_links: false, text_spacing: false, big_cursor: false, show_tooltips: false, focus_reading: false, speech_rate: 1
 };
 const FIELDS = Object.keys(DEFAULTS);

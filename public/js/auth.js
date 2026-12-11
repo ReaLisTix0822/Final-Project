@@ -29,6 +29,7 @@ const Auth = {
     saveSession(token, user, store = null) {
         // A new token = someone just logged in (other calls only refresh the saved user)
         const isNewLogin = !!token && token !== API.getToken();
+        if (isNewLogin) localStorage.removeItem('taladjai_favorites');   // the new account's list is loaded from the server
         API.setToken(token);
         localStorage.setItem('user', JSON.stringify(user));
         if (store) {
@@ -48,6 +49,7 @@ const Auth = {
         localStorage.removeItem('user');
         localStorage.removeItem('store');
         localStorage.removeItem('marketplace_cart'); // kept in cart_items, restored on next login
+        localStorage.removeItem('taladjai_favorites'); // kept in favorites, loaded again on next login
         this.renderNavbarUserMenu();
         this.updateAuthUI();
         if (window.showToast) {
@@ -73,6 +75,7 @@ const Auth = {
                 API.setToken(null);
                 localStorage.removeItem('user');
                 localStorage.removeItem('store');
+                localStorage.removeItem('taladjai_favorites');
                 this.renderNavbarUserMenu();
                 this.updateAuthUI();
             }

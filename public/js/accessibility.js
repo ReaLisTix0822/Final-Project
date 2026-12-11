@@ -7,6 +7,7 @@
 // Default of every option (also what "คืนค่าเริ่มต้นทั้งหมด" goes back to)
 const A11Y_DEFAULTS = Object.freeze({
     fontSize: 'font-size-md',   // 'font-size-md' 100% | 'font-size-lg' 125% | 'font-size-xl' 150%
+    lineHeight: 'normal',       // 'normal' (the site's own) | 'loose' 2.0 | 'looser' 2.4
     dyslexiaFont: false,
     tooltips: false,            // a bubble with the name / hint of the control under the pointer or focus
     speechRate: 1.0,            // 0.75 | 1.0 | 1.5
@@ -20,6 +21,7 @@ const A11Y_DEFAULTS = Object.freeze({
 });
 const A11Y_FONT_SIZES = ['font-size-md', 'font-size-lg', 'font-size-xl'];
 const A11Y_SPEECH_RATES = [0.75, 1, 1.5];
+const A11Y_LINE_HEIGHTS = ['normal', 'loose', 'looser'];
 // Thai typeface with loops (heads) + a Latin face made for low vision; loaded only when the option is on
 const A11Y_READABLE_FONT_URL = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+Thai+Looped:wght@400;600;700&display=swap';
 
@@ -27,6 +29,7 @@ const A11Y_READABLE_FONT_URL = 'https://fonts.googleapis.com/css2?family=Atkinso
 const A11Y_SERVER_FIELDS = {
     fontSize: ['font_size', { 'font-size-md': 'normal', 'font-size-lg': 'large', 'font-size-xl': 'x-large' }],
     contrast: ['contrast_mode', { normal: 'default', high: 'high', grayscale: 'grayscale' }],
+    lineHeight: ['line_height', { normal: 'normal', loose: 'loose', looser: 'looser' }],
     voiceEnabled: ['voice_enabled'],
     stopMotion: ['reduce_motion'],
     dyslexiaFont: ['dyslexia_font'],
@@ -279,6 +282,7 @@ const A11y = {
             const value = values[key];
             if (key === 'fontSize') clean.fontSize = value === 'font-size-2xl' ? 'font-size-xl' : (A11Y_FONT_SIZES.includes(value) ? value : A11Y_DEFAULTS.fontSize);
             else if (key === 'contrast') clean.contrast = ['high', 'grayscale'].includes(value) ? value : 'normal';
+            else if (key === 'lineHeight') clean.lineHeight = A11Y_LINE_HEIGHTS.includes(value) ? value : 'normal';
             else if (key === 'speechRate') clean.speechRate = A11Y_SPEECH_RATES.find(rate => Math.abs(rate - Number(value)) < 0.001) || 1;
             else clean[key] = !!value;
         }
@@ -402,6 +406,8 @@ const A11y = {
 
         root.classList.remove('font-size-md', 'font-size-lg', 'font-size-xl', 'font-size-2xl');
         root.classList.add(this.settings.fontSize || 'font-size-md');
+        root.classList.toggle('a11y-line-height-loose', this.settings.lineHeight === 'loose');
+        root.classList.toggle('a11y-line-height-looser', this.settings.lineHeight === 'looser');
         root.classList.toggle('dyslexia-font', !!this.settings.dyslexiaFont);
         if (this.settings.dyslexiaFont) this.loadReadableFont();
         root.classList.toggle('a11y-tooltips', !!this.settings.tooltips);
@@ -553,6 +559,15 @@ const A11y = {
         this.applySettings();
         const labels = { 'font-size-md': 'ปกติ 100%', 'font-size-lg': 'ใหญ่ 125%', 'font-size-xl': 'ใหญ่มาก 150%' };
         this.announceToScreenReader(`ขนาดตัวอักษร ${labels[this.settings.fontSize]}`);
+    },
+
+    // Line height: the site's own, 2.0 or 2.4 times the text size (WCAG 1.4.12 asks for at least 1.5)
+    setLineHeight(value) {
+        this.settings.lineHeight = A11Y_LINE_HEIGHTS.includes(value) ? value : 'normal';
+        this.saveSettings();
+        this.applySettings();
+        const labels = { normal: 'ปกติ', loose: 'ห่าง', looser: 'ห่างมาก' };
+        this.announceToScreenReader(`ระยะห่างบรรทัด: ${labels[this.settings.lineHeight]}`);
     },
 
     toggleDyslexiaFont() {
@@ -895,9 +910,9 @@ const A11y = {
             liveRegion.className = 'sr-only';
             document.body.appendChild(liveRegion);
         }
-        // The same words twice in a row are read again (a changed node is announced)
-        liveRegion.textContent = '';
-        requestAnimationFrame(() => { liveRegion.textContent = message; });
+        // Set at once (no timer or frame: those are delayed while the page is in the background).
+        // The same words twice in a row get a no-break space added, so the text changes and is read again.
+        liveRegion.textContent = message && liveRegion.textContent === message ? `${message}\u00A0` : message;
     },
 
     bindReadableElements() {
@@ -948,6 +963,14 @@ const A11y = {
                         <button type="button" data-a11y-size="font-size-md" aria-pressed="false">ปกติ</button>
                         <button type="button" data-a11y-size="font-size-lg" aria-pressed="false">ใหญ่</button>
                         <button type="button" data-a11y-size="font-size-xl" aria-pressed="false">ใหญ่มาก</button>
+                    </div>
+                </section>
+                <section class="a11y-group" aria-labelledby="a11y-g-line">
+                    <h3 id="a11y-g-line">ระยะห่างบรรทัด</h3>
+                    <div class="a11y-seg" role="group" aria-labelledby="a11y-g-line">
+                        <button type="button" data-a11y-line="normal" aria-pressed="false">ปกติ</button>
+                        <button type="button" data-a11y-line="loose" aria-pressed="false">ห่าง</button>
+                        <button type="button" data-a11y-line="looser" aria-pressed="false">ห่างมาก</button>
                     </div>
                 </section>
                 <section class="a11y-group" aria-labelledby="a11y-g-display">
@@ -1038,6 +1061,7 @@ const A11y = {
         panel.querySelector('#a11y-close').addEventListener('click', () => this.closeWidgetPanel(true));
         panel.querySelectorAll('[data-a11y-size]').forEach(b => b.addEventListener('click', () => this.setFontSize(b.dataset.a11ySize)));
         panel.querySelectorAll('[data-a11y-contrast]').forEach(b => b.addEventListener('click', () => this.setContrast(b.dataset.a11yContrast)));
+        panel.querySelectorAll('[data-a11y-line]').forEach(b => b.addEventListener('click', () => this.setLineHeight(b.dataset.a11yLine)));
         panel.querySelectorAll('[data-a11y-rate]').forEach(b => b.addEventListener('click', () => this.setSpeechRate(b.dataset.a11yRate)));
         panel.querySelector('#a11y-links').addEventListener('click', () => this.toggleSetting('highlightLinks', 'เน้นลิงก์'));
         panel.querySelector('#a11y-spacing').addEventListener('click', () => this.toggleSetting('textSpacing', 'ระยะห่างตัวอักษร'));
@@ -1139,6 +1163,7 @@ const A11y = {
         const set = (el, on) => { if (el) { el.setAttribute('aria-pressed', String(!!on)); el.classList.toggle('active', !!on); } };
         document.querySelectorAll('[data-a11y-size]').forEach(b => set(b, b.dataset.a11ySize === this.settings.fontSize));
         document.querySelectorAll('[data-a11y-contrast]').forEach(b => set(b, b.dataset.a11yContrast === (this.settings.contrast || 'normal')));
+        document.querySelectorAll('[data-a11y-line]').forEach(b => set(b, b.dataset.a11yLine === (this.settings.lineHeight || 'normal')));
         document.querySelectorAll('[data-a11y-rate]').forEach(b => set(b, Math.abs(Number(b.dataset.a11yRate) - this.settings.speechRate) < 0.001));
         set(document.getElementById('a11y-links'), this.settings.highlightLinks);
         set(document.getElementById('a11y-spacing'), this.settings.textSpacing);

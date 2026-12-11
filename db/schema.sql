@@ -520,6 +520,7 @@ CREATE TABLE IF NOT EXISTS accessibility_settings (
     setting_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     font_size VARCHAR(20) DEFAULT 'normal',
+    line_height VARCHAR(10) NOT NULL DEFAULT 'normal',
     contrast_mode VARCHAR(20) DEFAULT 'default',
     voice_enabled BOOLEAN DEFAULT FALSE,
     reduce_motion BOOLEAN DEFAULT FALSE,
