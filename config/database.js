@@ -15,8 +15,20 @@ class Database {
         const port = parseInt(process.env.DB_PORT || '3306', 10);
 
         let mysqlConnected = false;
+        const requireMysql = process.env.DB_REQUIRE_MYSQL === 'true';
+        const mysql = require('mysql2/promise');
+        // The DB container may still be starting (e.g. after Docker Desktop restarts): wait up to a minute
+        for (let attempt = 1; requireMysql; attempt++) {
+            try {
+                await (await mysql.createConnection({ host, user, password, port, connectTimeout: 2000 })).end();
+                break;
+            } catch (err) {
+                if (attempt >= 30) break;
+                console.log(`⏳ [Database] Waiting for MySQL at ${host}:${port} (${attempt}/30): ${err.message}`);
+                await new Promise(resolve => setTimeout(resolve, 2000));
+            }
+        }
         try {
-            const mysql = require('mysql2/promise');
             const connection = await mysql.createConnection({ host, user, password, port, connectTimeout: 1000 });
             await connection.query(`CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`);
             await connection.end();
@@ -40,6 +52,10 @@ class Database {
                 await this.initMySQLTables();
             }
         } catch (err) {
+            // Docker sets this: falling back to an empty SQLite file there would hide a broken DB
+            if (requireMysql) {
+                throw new Error(`MySQL is required (DB_REQUIRE_MYSQL=true) but ${host}:${port} is not reachable: ${err.message}`);
+            }
             console.log(`ℹ️ [Database] MySQL not reachable locally (${err.message}). Using embedded SQLite database with full SQL relational persistence.`);
         }
 

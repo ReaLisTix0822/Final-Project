@@ -25,15 +25,15 @@ Inclusive Handicraft Marketplace for People with Disabilities (IT 2569/WEB06)
 
 ---
 
-## 1. เริ่มใช้งานใน 5 นาที
+## 1. เริ่มใช้งานใน 5 นาที (Docker)
+
+วิธีหลักของโปรเจกต์คือ Docker: คำสั่งเดียวได้ทั้งเว็บ ฐานข้อมูล MariaDB 10.11 และ phpMyAdmin ไม่ต้องติดตั้ง Node.js หรือ XAMPP เอง
 
 ### สิ่งที่ต้องมี
 
 | โปรแกรม | จำเป็นไหม | หมายเหตุ |
 |---|---|---|
-| [Node.js](https://nodejs.org) 18 ขึ้นไป | จำเป็น | ทดสอบกับ Node 22 |
-| npm | จำเป็น | มากับ Node.js |
-| MySQL / MariaDB (เช่น [XAMPP](https://www.apachefriends.org)) | ไม่บังคับ | ถ้าไม่มี ระบบใช้ SQLite ให้เอง |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | จำเป็น | macOS: ถ้าโปรเจกต์อยู่ใน Desktop/Documents ต้องอนุญาตให้ Docker เข้าถึงโฟลเดอร์นั้น (System Settings → Privacy & Security → Files and Folders → Docker) |
 | Google Chrome หรือ Microsoft Edge | แนะนำ | ใช้ทดสอบการสั่งงานด้วยเสียง |
 
 ### ขั้นตอน
@@ -43,34 +43,54 @@ Inclusive Handicraft Marketplace for People with Disabilities (IT 2569/WEB06)
 git clone https://github.com/ReaLisTix0822/Final-Project.git
 cd Final-Project
 
-# 2. ติดตั้งแพ็กเกจ
-npm install
-
-# 3. สร้างไฟล์ตั้งค่าจากตัวอย่าง (Windows ใช้: copy .env.example .env)
+# 2. สร้างไฟล์ตั้งค่าจากตัวอย่าง (Windows ใช้: copy .env.example .env)
 cp .env.example .env
+#    แล้วใส่ค่าสุ่มให้ JWT_SECRET, MARIADB_ROOT_PASSWORD และ DB_PASSWORD (สร้างค่าละครั้งด้วยคำสั่งนี้)
+#    node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+#    หรือถ้าไม่มี Node: openssl rand -hex 24
 
-# 4. เปิดเซิร์ฟเวอร์
-npm start
+# 3. เปิดทั้งระบบ (ครั้งแรกจะดาวน์โหลดและ build นานหน่อย)
+docker compose up -d
 ```
 
-5. เปิดเบราว์เซอร์ที่ **http://localhost:3000**
+| เปิดที่ | คืออะไร |
+|---|---|
+| http://localhost:3000 | เว็บไซต์ |
+| http://localhost:8080 | phpMyAdmin (เข้าเป็น root ให้อัตโนมัติ เปิดได้จากเครื่องตัวเองเท่านั้น) |
+| `127.0.0.1:3307` | ต่อฐานข้อมูลจากโปรแกรมในเครื่อง (ผู้ใช้/รหัสผ่านตาม `.env`) |
 
-ครั้งแรกที่เปิดเซิร์ฟเวอร์ ระบบจะ**สร้างฐานข้อมูล ตาราง และข้อมูลตัวอย่างให้อัตโนมัติ** ไม่ต้อง import ไฟล์ SQL เอง
-ถ้าเห็นข้อความแบบนี้ในเทอร์มินัลแสดงว่าพร้อมใช้งาน:
+ครั้งแรกที่เปิด ระบบจะ**สร้างตารางและข้อมูลตัวอย่างให้อัตโนมัติ** ดูว่าพร้อมหรือยังด้วย `docker compose logs -f app`:
 
 ```
-✅ [Database] Connected successfully to MySQL (localhost:3306/inclusive_marketplace)
+✅ [Database] Connected successfully to MySQL (db:3306/inclusive_marketplace)
 🌟 Inclusive Marketplace Server running on port 3000
 ```
 
-> ถ้าไม่ได้เปิด MySQL จะเห็น `MySQL not reachable locally ... Using embedded SQLite` แทน
-> ใช้งานได้เหมือนกัน ข้อมูลจะอยู่ในไฟล์ `db/marketplace.sqlite`
+### คำสั่งที่ใช้บ่อย
 
-### ใช้กับ XAMPP (แนะนำ ถ้าอยากดูข้อมูลใน phpMyAdmin)
+| คำสั่ง | ทำอะไร |
+|---|---|
+| `docker compose up -d` | เปิดทั้งระบบ |
+| `docker compose down` | ปิดทั้งระบบ (ข้อมูลยังอยู่ใน volume `db-data`) |
+| `docker compose logs -f app` | ดู log ของเว็บ |
+| `docker compose restart app` | รีสตาร์ทเว็บ (ปกติแก้โค้ดแล้วรีสตาร์ทเองอยู่แล้ว) |
+| `docker compose up -d --build -V app` | หลังแก้ `package.json` (ติดตั้งแพ็กเกจใหม่) |
+| `docker compose exec db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" inclusive_marketplace'` | เปิด MySQL console |
 
-1. เปิด XAMPP Control Panel แล้วกด **Start** ที่ MySQL
-2. ค่าเริ่มต้นใน `.env.example` (ผู้ใช้ `root` ไม่มีรหัสผ่าน) ใช้กับ XAMPP ได้เลย
-3. `npm start` แล้วเปิด http://localhost/phpmyadmin จะเห็นฐานข้อมูล `inclusive_marketplace`
+> **อย่าใช้ `docker compose down -v`** เว้นแต่ตั้งใจล้างฐานข้อมูลทิ้งทั้งหมด (`-v` ลบ volume ที่เก็บข้อมูล)
+
+- โค้ดในเครื่องถูกต่อเข้า container โดยตรง แก้ไฟล์แล้วเซิร์ฟเวอร์รีสตาร์ทเอง (`node --watch`)
+- ไฟล์อัปโหลด (`public/uploads/`, `private-uploads/`) อยู่บนเครื่องของคุณ ไม่หายเมื่อปิด container
+- ใน Docker ถ้าต่อฐานข้อมูลไม่ได้ เว็บจะรอประมาณ 1 นาที แล้วหยุดพร้อมข้อความ error แทนที่จะแอบใช้ SQLite
+
+### ไม่ใช้ Docker (ทางเลือกสำรอง)
+
+ต้องมี [Node.js](https://nodejs.org) 18 ขึ้นไป (ทดสอบกับ Node 22) และจะใช้ MySQL/MariaDB ในเครื่อง (เช่น XAMPP) หรือไม่ก็ได้
+
+1. ใน `.env` ตั้ง `DB_USER` / `DB_PASSWORD` ให้ตรงกับ MySQL ในเครื่อง (XAMPP: `root` และรหัสผ่านว่าง)
+2. `npm install` แล้ว `npm start` จากนั้นเปิด http://localhost:3000
+
+ถ้าเชื่อมต่อ MySQL ไม่ได้ จะเห็น `MySQL not reachable locally ... Using embedded SQLite` และข้อมูลจะไปอยู่ในไฟล์ `db/marketplace.sqlite` แทน
 
 ---
 
@@ -99,8 +119,11 @@ npm start
 | ตัวแปร | ค่าเริ่มต้น | ความหมาย |
 |---|---|---|
 | `PORT` | `3000` | พอร์ตของเว็บ |
-| `JWT_SECRET` | (ตัวอย่าง) | ใช้เซ็น token เข้าสู่ระบบ ควรเปลี่ยนเป็นข้อความสุ่มยาว ๆ |
-| `DB_HOST` `DB_USER` `DB_PASSWORD` `DB_NAME` `DB_PORT` | `localhost` `root` (ว่าง) `inclusive_marketplace` `3306` | การเชื่อมต่อ MySQL |
+| `NODE_ENV` | `development` | ตั้งเป็น `production` ตอนขึ้นระบบจริง (ปิดตัวดูฐานข้อมูล และบังคับ `JWT_SECRET`) |
+| `JWT_SECRET` | (ว่าง) | ใช้เซ็น token เข้าสู่ระบบ ต้องเป็นค่าสุ่มยาวอย่างน้อย 32 ตัวอักษร |
+| `MARIADB_ROOT_PASSWORD` | (ว่าง) | รหัสผ่าน root ของฐานข้อมูลใน Docker (ใช้กับ phpMyAdmin และ MySQL console) |
+| `DB_USER` `DB_PASSWORD` `DB_NAME` | `taladjai` (ว่าง) `inclusive_marketplace` | บัญชีที่เว็บใช้ต่อฐานข้อมูล Docker สร้างให้ตามค่านี้ตอนเปิดครั้งแรก |
+| `DB_HOST` `DB_PORT` | `localhost` `3306` | ใช้เมื่อไม่ได้รันผ่าน Docker (ใน Docker ถูกตั้งเป็น `db` `3306` ให้อัตโนมัติ) |
 | `DEMO_MODE` | `true` | แสดงปุ่มบัญชีทดลองในหน้าเข้าสู่ระบบ (ปิดเมื่อใช้งานจริง) |
 | `GEMINI_API_KEY` | (ว่าง) | ไม่บังคับ: แชทบอทน้องใจดีและผู้ช่วย AI ถ้าไม่ใส่ ระบบตอบด้วยคำตอบสำรองในเครื่อง ขอคีย์ฟรีที่ [Google AI Studio](https://aistudio.google.com/apikey) |
 | `GEMINI_MODEL` `GEMINI_CAPTION_MODEL` | `gemini-3.6-flash` | ชื่อโมเดล Gemini ที่ใช้ |
@@ -128,8 +151,11 @@ npm start
 ไฟล์ใน `db/migrations/` ใช้ปรับฐานข้อมูลที่สร้างไว้ก่อนหน้าให้ตรงกับโค้ดล่าสุด รันตามลำดับชื่อไฟล์ (รันซ้ำได้ ไม่ลบข้อมูล):
 
 ```bash
-# ตัวอย่างบน macOS + XAMPP (Windows: C:\xampp\mysql\bin\mysql.exe)
-/Applications/XAMPP/xamppfiles/bin/mysql -uroot inclusive_marketplace < db/migrations/20261027_accessibility_settings_columns.sql
+# Docker
+docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" inclusive_marketplace' < db/migrations/20261028_accessibility_line_height.sql
+
+# XAMPP บน macOS (Windows: C:\xampp\mysql\bin\mysql.exe)
+/Applications/XAMPP/xamppfiles/bin/mysql -uroot inclusive_marketplace < db/migrations/20261028_accessibility_line_height.sql
 ```
 
 | ไฟล์ | ทำอะไร |
@@ -145,13 +171,24 @@ npm start
 
 ### ดูข้อมูลในฐานข้อมูล
 
-- **phpMyAdmin** (เมื่อใช้ XAMPP): http://localhost/phpmyadmin
+- **phpMyAdmin**: http://localhost:8080 (Docker) หรือ http://localhost/phpmyadmin (XAMPP)
 - **คำสั่ง**: `npm run view-db` หรือ `node view-db.js products`
 - **ในเว็บ**: เข้าสู่ระบบเป็นผู้ดูแลระบบ แล้วเปิด http://localhost:3000/db-viewer.html
 
+### สำรองและย้ายข้อมูล
+
+```bash
+# สำรองฐานข้อมูลใน Docker (โฟลเดอร์ db/backups/ ไม่ขึ้น Git เพราะมีข้อมูลผู้ใช้)
+docker compose exec -T db sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --single-transaction --triggers inclusive_marketplace' > db/backups/backup-$(date +%Y%m%d).sql
+
+# ย้ายข้อมูลจาก XAMPP เข้า Docker (เปิด MySQL ใน XAMPP ก่อน และ docker compose up -d db)
+/Applications/XAMPP/xamppfiles/bin/mysqldump -uroot --single-transaction --triggers --skip-routines --default-character-set=utf8mb4 inclusive_marketplace > db/backups/xampp.sql
+docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" inclusive_marketplace' < db/backups/xampp.sql
+```
+
 ### ข้อควรรู้
 
-- XAMPP บางเวอร์ชันสร้าง stored procedure ไม่ได้ (ตาราง `mysql.proc` เก่า) migration ทุกไฟล์จึงไม่ใช้ stored procedure
+- XAMPP บางเวอร์ชันสร้าง stored procedure ไม่ได้ (ตาราง `mysql.proc` เก่า) migration ทุกไฟล์จึงไม่ใช้ stored procedure (MariaDB ใน Docker ไม่มีปัญหานี้ แต่ให้คงแนวทางเดิมไว้เพื่อให้ทั้งสองแบบใช้ได้)
 - ไฟล์ที่ผู้ใช้อัปโหลด (`public/uploads/`) และเอกสารยืนยันตัวตนผู้ขาย (`private-uploads/`) **ไม่อยู่ใน Git**
   รูปสินค้าในข้อมูลตัวอย่างจึงมาจาก `public/images/` และลิงก์ภายนอก ถ้ารูปไหนหาไม่เจอ หน้าเว็บจะแสดงรูปสำรองแทน
 
@@ -161,6 +198,8 @@ npm start
 
 ```
 Final-Project/
+├── docker-compose.yml        เปิดเว็บ + MariaDB + phpMyAdmin ด้วย docker compose up
+├── Dockerfile                image ของเว็บ (Node 22)
 ├── server.js                 จุดเริ่มต้นของเซิร์ฟเวอร์ (Express) และการผูกเส้นทาง API ทั้งหมด
 ├── config/database.js        เชื่อมต่อ MySQL / SQLite สร้างตาราง ใส่ข้อมูลตัวอย่าง
 ├── middleware/auth.js        ตรวจ token (JWT) และสิทธิ์ตามบทบาท
@@ -262,10 +301,14 @@ node scripts/check-contrast.js
 | อาการ | วิธีแก้ |
 |---|---|
 | `EADDRINUSE: address already in use :::3000` | มีเซิร์ฟเวอร์เปิดอยู่แล้ว ปิดตัวเก่า หรือเปลี่ยน `PORT` ใน `.env` |
-| เทอร์มินัลขึ้นว่าใช้ SQLite แทน MySQL | ยังไม่ได้เปิด MySQL ใน XAMPP หรือค่า `DB_*` ใน `.env` ไม่ตรง (ใช้ SQLite ต่อได้ แต่จะไม่เห็นข้อมูลใน phpMyAdmin) |
+| `docker compose up` แจ้งว่า `set MARIADB_ROOT_PASSWORD in .env` | ยังไม่ได้ใส่ `MARIADB_ROOT_PASSWORD`, `DB_USER` หรือ `DB_PASSWORD` ใน `.env` |
+| `docker compose up` ค้าง หรือเว็บใน Docker หาไฟล์ไม่เจอ (macOS) | อนุญาตให้ Docker เข้าถึงโฟลเดอร์ที่เก็บโปรเจกต์: System Settings → Privacy & Security → Files and Folders → Docker แล้วรีสตาร์ท Docker Desktop |
+| log ขึ้น `MySQL is required ... is not reachable` | container ฐานข้อมูลไม่ทำงาน ดู `docker compose ps` และ `docker compose logs db` |
+| เปลี่ยน `DB_PASSWORD` แล้วเว็บต่อฐานข้อมูลไม่ได้ | Docker ใช้รหัสผ่านนี้แค่ตอนสร้างฐานข้อมูลครั้งแรก ต้องเปลี่ยนในฐานข้อมูลด้วย (`ALTER USER`) หรือใส่ค่าเดิมกลับ |
+| เทอร์มินัลขึ้นว่าใช้ SQLite แทน MySQL (ไม่ใช้ Docker) | ยังไม่ได้เปิด MySQL ในเครื่อง หรือค่า `DB_*` ใน `.env` ไม่ตรง (ใช้ SQLite ต่อได้ แต่จะไม่เห็นข้อมูลใน phpMyAdmin) |
 | `npm install` ติดที่ `sqlite3` | ติดตั้ง Node.js เวอร์ชัน LTS ล่าสุดแล้วลองใหม่ (sqlite3 ใช้ไฟล์ที่คอมไพล์ไว้แล้วของ Node LTS) |
 | แชทบอทตอบสั้น ๆ แบบเดิมทุกครั้ง | ยังไม่ได้ใส่ `GEMINI_API_KEY` ระบบจึงใช้คำตอบสำรองในเครื่อง |
 | ปุ่มบัญชีทดลองไม่ขึ้นในหน้าเข้าสู่ระบบ | ตั้ง `DEMO_MODE=true` ใน `.env` แล้วเปิดเซิร์ฟเวอร์ใหม่ |
 | สั่งงานด้วยเสียงไม่ทำงาน | ใช้ Chrome หรือ Edge เปิดผ่าน `http://localhost` (หรือ https) และกด "อนุญาต" ไมโครโฟน |
-| แก้ไฟล์ใน `routes/` แล้วไม่เห็นผล | ต้องหยุดเซิร์ฟเวอร์ (Ctrl + C) แล้ว `npm start` ใหม่ |
+| แก้ไฟล์ใน `routes/` แล้วไม่เห็นผล | Docker รีสตาร์ทให้เอง ถ้าไม่ใช้ Docker ต้องหยุดเซิร์ฟเวอร์ (Ctrl + C) แล้ว `npm start` ใหม่ |
 | รูปที่เคยอัปโหลดหายหลัง clone | ไฟล์ใน `public/uploads/` ไม่อยู่ใน Git ต้องอัปโหลดใหม่ หน้าเว็บจะแสดงรูปสำรองแทนระหว่างนี้ |
