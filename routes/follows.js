@@ -29,17 +29,22 @@ router.get('/followers', async (req, res, next) => {
                    (SELECT COUNT(*) FROM orders o WHERE o.store_id = ? AND o.buyer_id = u.id AND o.status <> 'cancelled') as order_count,
                    (SELECT COALESCE(SUM(o.grand_total), 0) FROM orders o WHERE o.store_id = ? AND o.buyer_id = u.id AND o.status <> 'cancelled') as total_spent,
                    (SELECT COALESCE(SUM(t.amount), 0) FROM tips t WHERE t.store_id = ? AND t.buyer_id = u.id) as total_tips,
-                   (SELECT MAX(o.created_at) FROM orders o WHERE o.store_id = ? AND o.buyer_id = u.id) as last_order_at
+                   (SELECT MAX(o.created_at) FROM orders o WHERE o.store_id = ? AND o.buyer_id = u.id) as last_order_at,
+                   EXISTS (
+                       SELECT 1 FROM chat_messages m WHERE m.store_id = f.store_id
+                       AND ((m.sender_id = u.id AND m.receiver_id = ?) OR (m.sender_id = ? AND m.receiver_id = u.id))
+                   ) as has_conversation
             FROM follows f
             JOIN users u ON u.id = f.buyer_id
             WHERE f.store_id = ?
             ORDER BY f.created_at DESC
-        `, [storeId, storeId, storeId, storeId, storeId]);
+        `, [storeId, storeId, storeId, storeId, req.user.id, req.user.id, storeId]);
         res.json({
             success: true,
             store_id: storeId,
             data: rows.map(r => ({
                 ...r,
+                has_conversation: Number(r.has_conversation) === 1,
                 order_count: Number(r.order_count) || 0,
                 total_spent: Number(r.total_spent) || 0,
                 total_tips: Number(r.total_tips) || 0

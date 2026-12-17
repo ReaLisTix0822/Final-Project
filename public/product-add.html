@@ -35,7 +35,7 @@
             <form id="home-search-form" class="home-search" action="/products.html" method="get" role="search" aria-label="ค้นหาสินค้าในตลาดใจ">
                 <label for="home-search-input" class="sr-only">ค้นหาสินค้าหรือชื่อร้านค้า</label>
                 <div class="home-search-controls">
-                    <input id="home-search-input" name="search" type="search" placeholder="ค้นหาสินค้า / ร้านค้า" required aria-describedby="home-search-status">
+                    <input id="home-search-input" name="search" type="search" placeholder="ค้นหาสินค้า" required aria-describedby="home-search-status">
                     <button id="home-search-voice" class="home-search-voice" type="button" title="ค้นหาด้วยเสียง" aria-pressed="false" aria-describedby="home-search-status" hidden>
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"></path></svg>
                         <span class="sr-only">ค้นหาด้วยเสียง</span>
@@ -53,7 +53,7 @@
         </div>
     </header>
 
-    <main id="main-content" class="container product-add-main" role="main">
+    <main tabindex="-1" id="main-content" class="container product-add-main" role="main">
         <!-- Breadcrumb Navigation -->
         <nav class="site-breadcrumb " aria-label="เส้นทางหน้า"><ol><li><a href="/index.html">หน้าแรก</a></li><li><a href="/seller-dashboard.html">ศูนย์ผู้ขาย</a></li><li><a href="/seller-dashboard.html?tab=products">จัดการสินค้า</a></li><li><span id="breadcrumb-current-action" aria-current="page">เพิ่มสินค้าใหม่</span></li></ol></nav>
 
@@ -65,69 +65,43 @@
             </div>
             <a href="/seller-dashboard.html" class="btn btn-outline-dark">← กลับแดชบอร์ด</a>
         </header>
+        <div id="product-load-status" class="editor-status" role="status" aria-atomic="true"></div>
+        <button type="button" class="btn btn-outline" id="product-load-retry" aria-describedby="product-load-status" hidden>โหลดข้อมูลสินค้าอีกครั้ง</button>
         <nav class="product-form-nav" aria-label="ส่วนต่าง ๆ ของฟอร์มสินค้า">
             <a href="#product-basic">01 ข้อมูลสินค้า</a>
-            <a href="#product-images">02 รูปภาพ</a>
-            <a href="#product-story">03 เรื่องราว</a>
+            <a href="#product-story">02 เรื่องราว</a>
+            <a href="#product-images">03 รูปภาพ</a>
             <a href="#product-model">04 โมเดล 3 มิติ</a>
+            <a href="#btn-submit-product">ไปที่ปุ่มบันทึก</a>
         </nav>
-        <p class="product-form-hint">ช่องที่มี * จำเป็นต้องกรอก · เพิ่มเรื่องราวและโมเดล 3 มิติได้ตามต้องการ</p>
+        <p class="product-form-hint" id="product-form-hint">ช่องที่มี * จำเป็นต้องกรอก · เพิ่มเรื่องราวและโมเดล 3 มิติได้ตามต้องการ</p>
 
-        <form id="product-page-form" onsubmit="handleProductFormSubmit(event)">
+        <form id="product-page-form" data-read-hints aria-labelledby="page-title" aria-describedby="product-form-hint" onsubmit="handleProductFormSubmit(event)">
             <input type="hidden" id="edit-product-id">
 
-            <!-- AI Magic Assistant Card -->
-            <section class="ai-magic-card" aria-label="AI ผู้ช่วยลงสินค้าอัจฉริยะ" style="background: linear-gradient(135deg, var(--color-text) 0%, var(--color-text) 100%); color: var(--color-on-primary); border-radius: var(--radius-xl); padding: 1.5rem 1.75rem; margin-bottom: 1.75rem; border: 2px solid var(--color-primary); box-shadow: 0 10px 30px rgba(24, 46, 37, 0.25);">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
-                    <div style="display:flex; align-items:center; gap:12px;">
-                        <div style="width:44px; height:44px; border-radius:12px; background:rgba(85, 124, 31,0.25); border:1.5px solid var(--color-primary); display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0;">
-                            🪄
-                        </div>
-                        <div>
-                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                                <h2 style="margin:0; font-size:1.25rem; color:var(--color-on-primary-muted); font-weight:800;">
-                                    ให้ AI ช่วยร่างข้อมูลสินค้า
-                                </h2>
-                                <span style="font-size: 1rem; background:var(--color-primary); color:var(--color-on-primary); padding:2px 10px; border-radius:9999px; font-weight:700;">
-                                    ตัวช่วยเสริม
-                                </span>
-                            </div>
-                            <p style="margin:4px 0 0 0; font-size: 1rem; color:var(--color-on-primary-muted);">
-                                เพิ่มรูปภาพหรือบอกลักษณะสินค้า แล้วให้ AI ช่วยร่างข้อมูล ตรวจสอบราคาและรายละเอียดก่อนบันทึก
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- AI Quick Inputs & Buttons -->
-                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:stretch;">
-                    <div class="product-ai-input">
-                        <label for="ai-quick-prompt" class="sr-only">ลักษณะสินค้าที่ต้องการให้ AI ช่วยร่าง</label>
-                        <input type="text" id="ai-quick-prompt" placeholder="เช่น กระเป๋าสะพายผักตบชวาทรงโท้ท 450 บาท (หรือเว้นว่างแล้วให้ AI วิเคราะห์จากรูป)" style="width:100%; height:100%; min-height:46px; padding:10px 48px 10px 14px; border:1.5px solid var(--color-border); border-radius:var(--radius-md); background:rgba(255,255,255,0.12); color:var(--color-on-primary); font-size: 1rem; outline:none; transition:all 0.2s;" onkeydown="if(event.key==='Enter'){event.preventDefault(); triggerMagicAutofill();}">
-                        <!-- Voice Recording Button -->
-                        <button type="button" id="btn-voice-input" onclick="toggleVoiceInputForAI()" title="กดเพื่อพูดด้วยเสียงภาษาไทย" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.15); border:none; color:var(--color-on-primary-muted); font-size:1.15rem; cursor:pointer; width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; transition:all 0.2s;">
-                            🎙️
-                        </button>
-                    </div>
-
-                    <button type="button" id="btn-magic-autofill" onclick="triggerMagicAutofill()" class="btn btn-primary" style="box-shadow:0 4px 15px rgba(85, 124, 31,0.5); font-weight:800; padding:10px 22px; display:inline-flex; align-items:center; gap:8px; white-space:nowrap; border-radius:var(--radius-md); background:var(--color-primary); border:none; cursor:pointer;">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                        <span id="btn-magic-autofill-text">ให้ AI ช่วยกรอกข้อมูลสินค้า</span>
+            <section class="ai-magic-card" aria-labelledby="ai-heading">
+                <h2 id="ai-heading">ให้ AI ช่วยร่างข้อมูลสินค้า (ตัวเลือกเสริม)</h2>
+                <p id="ai-prompt-hint">พิมพ์ พูด หรือเพิ่มรูปในส่วนรูปภาพสินค้า ข้อมูลที่ AI ร่างอาจแทนที่ข้อมูลเดิม โปรดตรวจสอบก่อนบันทึก</p>
+                <label for="ai-quick-prompt" class="form-label">ลักษณะสินค้าและราคาโดยประมาณ</label>
+                <div class="product-ai-input">
+                    <input type="text" id="ai-quick-prompt" class="form-input" aria-describedby="ai-prompt-hint" placeholder="เช่น กระเป๋าผักตบชวา 450 บาท" onkeydown="if(event.key==='Enter' &amp;&amp; !event.isComposing){event.preventDefault(); triggerMagicAutofill();}">
+                    <button type="button" id="btn-voice-input" class="btn btn-outline" onclick="toggleVoiceInputForAI()" aria-pressed="false">
+                        <span aria-hidden="true">🎙️</span> พูดภาษาไทย
                     </button>
+                    <button type="button" id="btn-magic-autofill" onclick="triggerMagicAutofill()" class="btn btn-primary">ให้ AI ช่วยกรอกข้อมูลสินค้า</button>
                 </div>
-
-                <!-- Status / Feedback Banner -->
-                <div id="ai-autofill-status" style="display:none; margin-top:12px; font-size: 0.875rem; padding:10px 14px; border-radius:8px;"></div>
+                <div id="voice-status" class="editor-status" role="status" aria-atomic="true"></div>
+                <div id="ai-autofill-status" class="editor-status" role="status" aria-atomic="true"></div>
             </section>
 
             <div class="form-grid-layout">
                 <!-- Left Column: Core Product Info & Storytelling -->
                 <div>
                     <!-- 1. ข้อมูลพื้นฐานสินค้า -->
-                    <div class="form-section-card" id="product-basic">
-                        <h2 class="form-section-title">
-                            <span>ข้อมูลสินค้า</span>
-                        </h2>
+                    <div class="form-section-card" id="product-basic" tabindex="-1" aria-labelledby="basic-title" role="group">
+                        <div class="form-section-title">
+                            <h2 id="basic-title">ข้อมูลสินค้า</h2>
+                        </div>
 
                         <div class="form-group">
                             <label class="form-label" for="p-name">ชื่อสินค้าหัตถกรรม *</label>
@@ -147,14 +121,16 @@
                             </div>
                             <div class="form-group">
                                 <label class="form-label" for="p-price">ราคาจำหน่าย (บาท) *</label>
-                                <input type="number" id="p-price" class="form-input" required min="1" step="0.5" placeholder="490">
+                                <input type="number" id="p-price" class="form-input" required min="1" step="0.5" inputmode="decimal" aria-describedby="price-hint" placeholder="490">
+                                <span class="field-hint" id="price-hint">เริ่มที่ 1 บาท เพิ่มทีละ 0.50 บาท</span>
                             </div>
                         </div>
 
                         <div class="product-field-pair">
                             <div class="form-group">
                                 <label class="form-label" for="p-stock">จำนวนสินค้าในสต็อก (ชิ้น) *</label>
-                                <input type="number" id="p-stock" class="form-input" required min="0" value="10">
+                                <input type="number" id="p-stock" class="form-input" required min="0" inputmode="numeric" aria-describedby="stock-hint" value="10">
+                                <span class="field-hint" id="stock-hint">จำนวนเต็มตั้งแต่ 0 ขึ้นไป</span>
                             </div>
                             <div class="form-group">
                                 <label class="form-label" for="p-dimensions">ขนาดชิ้นงาน (กว้าง x ยาว x สูง)</label>
@@ -169,21 +145,16 @@
                     </div>
 
                     <!-- 2. เรื่องราวและคุณค่า (น้องใจดีช่วยเขียน) -->
-                    <div class="form-section-card" id="product-story">
-                        <div class="form-section-title" style="justify-content:space-between;">
-                            <span>❤️ เรื่องราวและความเป็นมา (Storytelling)</span>
-                            <button type="button" onclick="aiGenerateProductStory()" class="btn-ai-pill" title="ให้น้องใจดีช่วยแต่งเรื่องราว">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
-                                <span>น้องใจดีช่วยเขียนเรื่องราว</span>
-                            </button>
+                    <div class="form-section-card" id="product-story" tabindex="-1" aria-labelledby="story-title" role="group">
+                        <div class="form-section-title">
+                            <h2 id="story-title">เรื่องราวและความเป็นมา</h2>
+                            <button type="button" id="btn-ai-story" onclick="aiGenerateProductStory()" class="btn-ai-pill">น้องใจดีช่วยเขียนเรื่องราว</button>
                         </div>
-
+                        <div id="story-status" class="editor-status" role="status" aria-atomic="true"></div>
                         <div class="form-group" style="margin-bottom:0;">
                             <label class="form-label" for="p-story">แรงบันดาลใจ ความตั้งใจ และเทคนิคของช่างฝีมือ</label>
-                            <textarea id="p-story" class="form-textarea" rows="4" placeholder="บอกเล่าความรู้สึก ขั้นตอนการทำด้วยมือ หรือคุณค่าทางใจที่อยากส่งต่อให้ผู้ซื้อ..."></textarea>
-                            <span style="font-size: 1rem; color:var(--text-muted); display:block; margin-top:6px;">
-                                * ข้อความนี้จะถูกนำไปแสดงในหน้าสินค้า พร้อมมีปุ่มอ่านออกเสียง (TTS) อัตโนมัติสำหรับผู้บกพร่องทางการเห็น
-                            </span>
+                            <textarea id="p-story" class="form-textarea" rows="4" aria-describedby="story-hint" placeholder="บอกเล่าความรู้สึก ขั้นตอนการทำด้วยมือ หรือคุณค่าทางใจที่อยากส่งต่อให้ผู้ซื้อ..."></textarea>
+                            <span class="field-hint" id="story-hint">เรื่องราวนี้จะแสดงในหน้าสินค้า ผู้ซื้อสามารถกดฟังข้อความได้</span>
                         </div>
                     </div>
                 </div>
@@ -191,80 +162,73 @@
                 <!-- Right Column: Images, TRELLIS.2 3D Model & Interactive Previews -->
                 <div>
                     <!-- 3. รูปภาพสินค้า & อัปโหลด -->
-                    <div class="form-section-card" id="product-images">
-                        <h2 class="form-section-title">
-                            <span>รูปภาพสินค้า</span>
-                        </h2>
-
+                    <div class="form-section-card" id="product-images" tabindex="-1" aria-labelledby="images-title" role="group">
+                        <div class="form-section-title">
+                            <h2 id="images-title">รูปภาพสินค้า *</h2>
+                        </div>
                         <div class="form-group">
-                            <label class="form-label" for="p-image">รูปภาพหลักของสินค้า *</label>
+                            <p class="product-upload-hint" id="upload-hint">เลือกไฟล์ JPG, PNG, WebP หรือ GIF ขนาดไม่เกิน 10 MB หรือวางลิงก์รูปภาพด้านล่าง</p>
                             <div class="product-upload-row">
-                                <input type="text" id="p-image" class="form-input" required placeholder="https://... หรืออัปโหลดไฟล์รูปภาพ" oninput="handleProductImageInputChanged()">
-                                <button type="button" onclick="document.getElementById('p-image-file').click()" class="btn btn-outline product-upload-button" style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size: 1rem; padding:8px 16px; margin:0; border-color:var(--primary); color:var(--primary); font-weight:700; border-radius:var(--radius-md);">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                                    <span id="btn-upload-text">เลือกรูปจากเครื่อง</span>
-                                </button>
-                                <input type="file" id="p-image-file" accept="image/png, image/jpeg, image/jpg, image/webp, image/gif" style="display:none;" onchange="handleProductImageUpload(this)">
+                                <button type="button" id="btn-upload-image" aria-describedby="upload-hint" onclick="document.getElementById('p-image-file').click()" class="btn btn-outline product-upload-button">เลือกรูปจากเครื่อง</button>
+                                <input type="file" id="p-image-file" aria-label="ไฟล์รูปภาพสินค้า" accept="image/png, image/jpeg, image/jpg, image/webp, image/gif" hidden onchange="handleProductImageUpload(this)">
+                                <label class="form-label" for="p-image">ลิงก์รูปภาพหลักของสินค้า *</label>
+                                <input type="text" id="p-image" class="form-input" required inputmode="url" aria-describedby="image-hint" placeholder="https://..." onchange="handleProductImageInputChanged()">
                             </div>
-                            <p class="product-upload-hint">เลือกรูปที่เห็นชิ้นงานชัดเจน หรือวางลิงก์รูปภาพ · รองรับ JPG, PNG, WebP และ GIF</p>
-                            <div id="p-upload-status" role="status" aria-live="polite" style="display:none; font-size: 0.875rem; margin-top:6px; padding:8px 12px; border-radius:8px;"></div>
+                            <span class="field-hint" id="image-hint">ระบบจะเติมลิงก์ให้เมื่ออัปโหลดไฟล์สำเร็จ</span>
+                            <div id="p-upload-status" class="editor-status" role="status" aria-atomic="true"></div>
                         </div>
 
                         <!-- Image Preview Box -->
-                        <div id="p-image-preview-wrapper" style="display:none; align-items:center; gap:14px; padding:12px; background:var(--color-surface-alt); border:1.5px solid var(--color-divider); border-radius:12px;">
-                            <img id="p-image-preview-img" src="" alt="พรีวิวรูปภาพสินค้า" style="width:68px; height:68px; object-fit:cover; border-radius:8px; border:1px solid var(--color-divider);">
-                            <div style="flex:1; font-size: 1rem; overflow:hidden;">
-                                <div id="p-image-preview-title" style="font-weight:700; color:var(--color-text); white-space:nowrap; text-overflow:ellipsis; overflow:hidden;">รูปภาพพร้อมใช้งาน</div>
-                                <div style="color:var(--color-success); font-size: 1rem; margin-top:2px;">✓ รองรับการสแกนด้วยน้องใจดี & สร้าง 3D</div>
-                                <div style="margin-top:6px;">
-                                    <button type="button" onclick="triggerMagicAutofill(true)" class="btn-ai-pill" style="font-size: 0.875rem; padding:3px 10px; border-radius:9999px; cursor:pointer;" title="ให้น้องใจดีสแกนรูปนี้แล้วช่วยกรอกข้อมูลทุกช่อง">
-                                        <span>✨ ให้ AI วิเคราะห์จากรูปนี้</span>
-                                    </button>
-                                </div>
-                            </div>
-                            <button type="button" onclick="clearProductImage()" style="background:none; border:none; color:var(--color-error); cursor:pointer; font-size: 1rem; padding:4px 8px; font-weight:700;">ลบออก</button>
+                        <div id="p-image-preview-wrapper" hidden>
+                            <img id="p-image-preview-img" alt="ตัวอย่างรูปภาพสินค้า">
+                            <strong id="p-image-preview-title"></strong>
+                            <button type="button" id="btn-image-autofill" onclick="triggerMagicAutofill(true)" class="btn-ai-pill">ให้ AI วิเคราะห์จากรูปนี้</button>
+                            <button type="button" id="btn-clear-image" onclick="clearProductImage()" class="btn btn-outline">ลบรูปภาพ</button>
+                            <div id="image-ai-status" class="editor-status" role="status" aria-atomic="true"></div>
                         </div>
                     </div>
 
                     <!-- 4. โมเดล 3 มิติ & TRELLIS.2 Generator -->
-                    <div class="form-section-card" id="product-model">
-                        <div class="form-section-title" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                            <span>โมเดล 3D 360°</span>
-                            <button type="button" id="btn-trellis-generate" onclick="aiGenerate3DModelTrellis()" class="btn-ai-pill" style="background:linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary) 100%); color:var(--color-on-primary-muted); border-color:var(--color-primary);">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
-                                <span>สร้างโมเดล 3D ด้วย TRELLIS.2</span>
-                            </button>
+                    <div class="form-section-card" id="product-model" tabindex="-1" aria-labelledby="model-title" role="group">
+                        <div class="form-section-title">
+                            <h2 id="model-title">โมเดล 3 มิติ</h2>
+                            <button type="button" id="btn-trellis-generate" onclick="aiGenerate3DModelTrellis()" class="btn-ai-pill" aria-describedby="model-hint">สร้างโมเดล 3D ด้วย TRELLIS.2</button>
                         </div>
-
                         <div class="form-group">
-                            <label class="form-label" for="p-3d">URL โมเดล 3D (.glb / .gltf)</label>
-                            <input type="text" id="p-3d" class="form-input" placeholder="https://.../*.glb หรือ /models/... หรือกดปุ่มด้านบนเพื่อให้ AI สร้างอัตโนมัติ" oninput="update3DPreviewFromInput()">
-                            <div id="trellis-status-msg" style="display:none; font-size: 0.875rem; margin-top:8px; padding:10px 14px; border-radius:8px;"></div>
+                            <p class="field-hint" id="model-hint">เพิ่มรูปภาพก่อนกดสร้างโมเดล หรือวางลิงก์ไฟล์ .glb หรือ .gltf ที่มีอยู่แล้ว</p>
+                            <label class="form-label" for="p-3d">ลิงก์โมเดล 3 มิติ (ไม่บังคับ)</label>
+                            <input type="text" id="p-3d" class="form-input" inputmode="url" aria-describedby="model-hint" placeholder="https://.../model.glb" onchange="update3DPreviewFromInput()">
+                            <div id="trellis-status-msg" class="editor-status" role="status" aria-atomic="true"></div>
+                            <div id="model-preview-status" class="editor-status" role="status" aria-atomic="true"></div>
                         </div>
 
                         <!-- 3D Interactive Model-Viewer Live Preview -->
-                        <div id="page-3d-preview-container" style="display:none; border:2px dashed var(--color-divider); border-radius:16px; overflow:hidden; background:var(--color-surface-alt);">
-                            <div style="padding:8px 14px; font-size: 1rem; font-weight:700; background:var(--color-surface-alt); color:var(--color-text); display:flex; justify-content:space-between; align-items:center;">
-                                <span>🎯 ตัวอย่างโมเดล 3 มิติ</span>
-                                <span style="color:var(--color-success);">หมุนได้ 360° / ซูมได้</span>
+                        <div id="page-3d-preview-container" hidden>
+                            <h3>ตัวอย่างโมเดล 3 มิติ</h3>
+                            <div id="page-model-viewer-wrapper"></div>
+                            <div id="model-controls" role="group" aria-label="ปรับมุมมองโมเดล" hidden>
+                                <button type="button" class="btn btn-outline" data-view="left">หมุนซ้าย</button>
+                                <button type="button" class="btn btn-outline" data-view="right">หมุนขวา</button>
+                                <button type="button" class="btn btn-outline" data-view="in">ขยาย</button>
+                                <button type="button" class="btn btn-outline" data-view="out">ย่อ</button>
+                                <button type="button" class="btn btn-outline" data-view="reset">คืนมุมมองเดิม</button>
                             </div>
-                            <div id="page-model-viewer-wrapper" style="width:100%; height:260px; background:var(--color-surface-alt);"></div>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Bottom Sticky Action Bar -->
-            <div class="sticky-action-bar">
+            <div class="product-action-bar">
                 <div style="display:flex; align-items:center; gap:8px;">
                     <a href="/seller-dashboard.html" class="btn btn-outline" style="border-radius:9999px; padding:8px 20px; font-weight:700; text-decoration:none; color:var(--text-main);">
                         ยกเลิก
                     </a>
                 </div>
                 <div style="display:flex; align-items:center; gap:12px;">
-                    <span id="save-status-indicator" role="status" aria-live="polite" style="font-size: 0.875rem; color:var(--text-muted);"></span>
-                    <button type="submit" id="btn-submit-product" class="btn btn-primary" style="padding:10px 28px; border-radius:9999px; font-weight:700; box-shadow:0 4px 16px rgba(85, 124, 31,0.35);">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                    <div id="save-status-indicator" class="editor-status" role="status" aria-atomic="true" tabindex="-1"></div>
+                    <button type="submit" id="btn-submit-product" class="btn btn-primary">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                         <span id="btn-submit-text">บันทึกข้อมูลสินค้า</span>
                     </button>
                 </div>
@@ -276,7 +240,7 @@
         <div class="container">
             <div class="footer-bottom">
                 <div>© 2569 ตลาดใจ (TaladJai) - IT 2569/WEB06 มหาวิทยาลัยขอนแก่น</div>
-                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · WCAG 2.1 Level AA Compliant</div>
+                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a></div>
             </div>
         </div>
     </footer>

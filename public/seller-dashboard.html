@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Accessibility settings before the first paint (same classes as A11y.applySettings in js/accessibility.js) -->
     <script>(function () { try { var s = JSON.parse(localStorage.getItem('a11y_settings') || '{}'), c = document.documentElement.classList; var f = localStorage.getItem('a11y_font_v2') === '1' ? s.fontSize : ''; if (f === 'font-size-2xl') f = 'font-size-xl'; c.add(['font-size-lg', 'font-size-xl'].indexOf(f) >= 0 ? f : 'font-size-md'); if (s.dyslexiaFont) { c.add('dyslexia-font'); var l = document.createElement('link'); l.id = 'a11y-readable-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+Thai+Looped:wght@400;600;700&display=swap'; document.head.appendChild(l); } if (s.tooltips) c.add('a11y-tooltips'); if (s.contrast === 'high') c.add('a11y-contrast-high'); if (s.contrast === 'grayscale') c.add('a11y-grayscale'); if (s.highlightLinks) c.add('a11y-highlight-links'); if (s.textSpacing) c.add('a11y-text-spacing'); if (s.bigCursor) c.add('a11y-big-cursor'); if (s.stopMotion) c.add('a11y-stop-motion'); if (s.lineHeight === 'loose' || s.lineHeight === 'looser') c.add('a11y-line-height-' + s.lineHeight); } catch (e) {} })();</script>
-    <title>ภาพรวมระบบร้านค้าช่างฝีมือ | ตลาดใจ</title>
+    <title>ภาพรวมร้านค้า | ตลาดใจ</title>
     <link rel="stylesheet" href="/css/main.css">
 
-    <link rel="stylesheet" href="/css/seller-dashboard.css">
+    <link rel="stylesheet" href="/css/seller-dashboard.css?v=20261218-4">
     <link rel="stylesheet" href="/css/dashboard-theme.css">
     <link rel="stylesheet" href="/css/accessibility.css">
     <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
@@ -23,13 +23,15 @@
 </head>
 
 <body class="seller-body">
-    <a href="#main-dashboard-content" class="skip-link">ข้ามไปยังเนื้อหาหลัก</a>
+    <a href="#page-current-title" class="skip-link">ข้ามไปยังเนื้อหาหลัก</a>
 
     <div class="dash-layout">
         <!-- Sidebar Navigation (Dark Theme matching reference image) -->
         <aside id="dashboard-sidebar" class="dash-sidebar" aria-label="เมนูจัดการร้านค้า">
-            <div class="dash-sidebar-top"><a href="/index.html" class="dash-sidebar-brand" title="กลับสู่หน้าแรกตลาดใจ"><span class="taladjai-logo"><img class="taladjai-logo-mark" src="/images/taladjai-mark.svg" width="36" height="36" alt=""><span class="taladjai-logo-word">ตลาด<span class="dash-nav-label">ใจ</span></span></span></a><button type="button" class="dash-collapse-btn" aria-controls="dashboard-sidebar" aria-expanded="true" aria-label="ย่อแถบเมนู" title="ย่อแถบเมนู"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 10l-2 2 2 2"/></svg></button></div>
-            <div class="dashboard-sidebar-profile" data-sidebar-store aria-label="ข้อมูลร้านค้า">
+            <div class="dash-sidebar-top"><a href="/index.html" class="dash-sidebar-brand" title="กลับสู่หน้าแรกตลาดใจ"><span class="taladjai-logo"><img class="taladjai-logo-mark" src="/images/taladjai-mark.svg" width="36" height="36" alt=""><span class="taladjai-logo-word">ตลาด<span class="dash-nav-label">ใจ</span></span></span></a><button type="button" class="dash-collapse-btn" aria-controls="dashboard-sidebar" aria-expanded="true" aria-label="ย่อแถบเมนู" title="ย่อแถบเมนู"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 10l-2 2 2 2"/></svg></button>
+                <button type="button" class="seller-menu-toggle" aria-expanded="false" aria-controls="dashboard-store dashboard-shortcut dashboard-menu" hidden>เมนูผู้ขาย</button>
+            </div>
+            <div class="dashboard-sidebar-profile" id="dashboard-store" role="group" data-sidebar-store aria-label="ข้อมูลร้านค้า">
                 <div class="dashboard-sidebar-avatar" aria-hidden="true">
                     <span data-sidebar-initial>?</span>
                     <img data-sidebar-avatar alt="" hidden>
@@ -39,14 +41,14 @@
             </div>
 
             <!-- Sidebar Quick Action: เพิ่มสินค้าใหม่ -->
-            <div class="dash-sidebar-action">
-                <a href="/product-add.html" class="sidebar-add-btn" title="เพิ่มสินค้าใหม่พร้อมสร้างโมเดล 3D">
+            <div class="dash-sidebar-action" id="dashboard-shortcut">
+                <a href="/product-add.html" class="sidebar-add-btn" title="เพิ่มสินค้าใหม่">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    <span class="dash-nav-label">เพิ่มสินค้าใหม่ (3D)</span>
+                    <span class="dash-nav-label">เพิ่มสินค้าใหม่</span>
                 </a>
             </div>
 
-            <ul class="dash-menu">
+            <ul class="dash-menu" id="dashboard-menu">
                 <li class="dash-menu-item">
                     <a href="/index.html" class="dash-menu-link">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
@@ -56,7 +58,7 @@
                 <li class="dash-menu-item">
                     <a href="/seller-dashboard.html?tab=overview" onclick="switchDashView('overview'); return false;" id="nav-item-overview" class="dash-menu-link active">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="2.5"/><rect x="14" y="2" width="8" height="8" rx="2.5"/><rect x="2" y="14" width="8" height="8" rx="2.5"/><rect x="14" y="14" width="8" height="8" rx="2.5"/></svg>
-                        <span class="dash-nav-label">ภาพรวมระบบ</span>
+                        <span class="dash-nav-label">ภาพรวมร้านค้า</span>
                     </a>
                 </li>
                 <li class="dash-menu-item">
@@ -163,13 +165,15 @@
         </aside>
 
         <!-- Main Workspace -->
-        <main id="main-dashboard-content" class="dash-main" role="main">
+        <main id="main-dashboard-content" class="dash-main" role="main" data-read-hints>
             <header class="dash-topbar dash-topbar-v2">
                 <div class="dash-topbar-heading">
-                    <p class="dash-topbar-title" id="page-current-title">ภาพรวมระบบ</p>
-                    <nav class="site-breadcrumb dash-breadcrumb" aria-label="เส้นทางหน้า"><ol><li><a href="/index.html">หน้าแรก</a></li><li><a href="/seller-dashboard.html">ศูนย์ผู้ขาย</a></li><li><span id="breadcrumb-sub" aria-current="page">ภาพรวมระบบ</span></li></ol></nav>
+                    <nav class="site-breadcrumb dash-breadcrumb" aria-label="เส้นทางหน้า"><ol><li><a href="/index.html">หน้าแรก</a></li><li><a href="/seller-dashboard.html">ศูนย์ผู้ขาย</a></li><li><span id="breadcrumb-sub" aria-current="page">ภาพรวมร้านค้า</span></li></ol></nav>
                 </div>
                 <div class="dash-topbar-tools">
+                    <button type="button" class="icon-circle-btn dash-tool-btn" data-a11y-open aria-controls="a11y-panel" aria-expanded="false" aria-label="เปิดเมนูช่วยการเข้าถึง (Alt+A)" title="เมนูช่วยการเข้าถึง (Alt+A)">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="M5 8h14M12 8v6M9 21l3-7 3 7"/></svg>
+                    </button>
                     <details class="nav-notif">
                         <summary class="icon-circle-btn nav-notif-btn dash-tool-btn" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -193,183 +197,178 @@
 
             <!-- Dashboard Content Container -->
             <div class="dash-body">
-                <!-- VIEW 1: ภาพรวมระบบ (OVERVIEW - MATCHING SCREENSHOT) -->
+                <h1 id="page-current-title" tabindex="-1">ภาพรวมร้านค้า</h1>
                 <div id="view-overview" class="dash-panel active">
-                    <h1 class="sr-only">ภาพรวมการขายของร้านค้า</h1>
-                    <div class="tjd-page">
-                    <section class="tjd-kpis" aria-label="สรุปเดือนนี้เทียบกับเดือนก่อน">
-                        <article class="tjd-kpi">
-                            <div class="tjd-kpi-head"><span class="tjd-kpi-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7h18v14H3ZM7 7V3h10v4M3 12h18M10 12v3h4v-3"/></svg></span><h2>ยอดขายเดือนนี้</h2></div>
-                            <div class="tjd-kpi-body">
-                                <div class="tjd-kpi-main"><strong id="kpi-revenue-value" class="tjd-kpi-value">—</strong><p id="kpi-revenue-delta" class="tjd-delta"></p></div>
-                                <div id="kpi-revenue-spark" class="tjd-spark"></div>
-                            </div>
-                            <p class="tjd-kpi-note">สะสมทั้งหมด <strong id="seller-total-revenue">—</strong> (สินค้า + เงินสมทบ ไม่รวมค่าส่ง)</p>
+                  <div class="tjd-page">
+                    <section class="tjd-card overview-work" aria-labelledby="overview-work-title">
+                        <div class="tjd-card-head">
+                            <h2 class="tjd-card-title" id="overview-work-title">งานที่ต้องดำเนินการ</h2>
+                            <button type="button" id="overview-refresh" class="btn btn-outline-dark" onclick="refreshOverview(this)">อัปเดตข้อมูล</button>
+                        </div>
+                        <p id="overview-work-status" role="status" aria-atomic="true">กำลังตรวจสอบงานของร้าน…</p>
+                        <ul class="overview-tasks">
+                            <li id="task-orders" hidden>
+                                <span id="task-orders-label">คำสั่งซื้อรอจัดส่ง <strong id="task-orders-count"></strong> รายการ</span>
+                                <button type="button" id="overview-dispatch-orders" aria-describedby="task-orders-label" class="btn btn-primary" onclick="openSellerOrderList('dispatch')">เตรียมจัดส่ง</button>
+                            </li>
+                            <li id="task-messages" hidden>
+                                <span id="task-messages-label">ข้อความลูกค้าที่ยังไม่ได้อ่าน <strong id="task-messages-count"></strong> ข้อความ</span>
+                                <a href="/messages.html" id="overview-messages" aria-describedby="task-messages-label" class="btn btn-outline-dark">เปิดอ่านข้อความ</a>
+                            </li>
+                            <li id="task-stock" hidden>
+                                <span id="task-stock-label">สินค้าใกล้หมด <strong id="task-stock-count"></strong> รายการ <small>เหลือ 1–9 ชิ้น</small></span>
+                                <button type="button" aria-describedby="task-stock-label" class="btn btn-outline-dark" onclick="openLowStockProducts()">ดูสินค้าใกล้หมด</button>
+                            </li>
+                        </ul>
+                    </section>
+
+                    <section class="tjd-kpis" aria-label="ยอดขายและสินค้า">
+                        <article class="tjd-kpi" tabindex="0" aria-labelledby="kpi-revenue-title kpi-revenue-value">
+                            <div class="tjd-kpi-head"><span class="tjd-kpi-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7h18v14H3ZM7 7V3h10v4M3 12h18M10 12v3h4v-3"/></svg></span><h2 id="kpi-revenue-title">ยอดขายเดือนนี้</h2></div>
+                            <strong id="kpi-revenue-value" class="tjd-kpi-value">กำลังโหลดข้อมูล</strong>
                         </article>
-                        <article class="tjd-kpi">
-                            <div class="tjd-kpi-head"><span class="tjd-kpi-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><h2>คำสั่งซื้อที่ชำระแล้ว เดือนนี้</h2></div>
-                            <div class="tjd-kpi-body">
-                                <div class="tjd-kpi-main"><strong id="kpi-orders-value" class="tjd-kpi-value">—</strong><p id="kpi-orders-delta" class="tjd-delta"></p></div>
-                                <div id="kpi-orders-spark" class="tjd-spark"></div>
-                            </div>
-                            <p class="tjd-kpi-note">คำสั่งซื้อทั้งหมด <strong id="seller-total-orders">—</strong> รายการ (ทุกสถานะ)</p>
+                        <article class="tjd-kpi" tabindex="0" aria-labelledby="kpi-orders-title kpi-orders-value">
+                            <div class="tjd-kpi-head"><span class="tjd-kpi-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><h2 id="kpi-orders-title">คำสั่งซื้อที่ชำระแล้วเดือนนี้</h2></div>
+                            <strong id="kpi-orders-value" class="tjd-kpi-value">กำลังโหลดข้อมูล</strong>
                         </article>
-                        <article class="tjd-kpi">
-                            <div class="tjd-kpi-head"><span class="tjd-kpi-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4v16h16M7 15l4-5 4 2 5-7"/></svg></span><h2>ยอดเฉลี่ยต่อคำสั่งซื้อ เดือนนี้</h2></div>
-                            <div class="tjd-kpi-body">
-                                <div class="tjd-kpi-main"><strong id="kpi-average-value" class="tjd-kpi-value">—</strong><p id="kpi-average-delta" class="tjd-delta"></p></div>
-                                <div id="kpi-average-spark" class="tjd-spark"></div>
+                        <article class="tjd-kpi" tabindex="0" aria-labelledby="kpi-products-title metric-products">
+                            <div class="tjd-kpi-head">
+                                <span class="tjd-kpi-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7 12 2l9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4l9 5"/></svg>
+                                </span>
+                                <h2 id="kpi-products-title">สินค้าพร้อมขาย</h2>
                             </div>
-                            <p class="tjd-kpi-note">เฉลี่ยทั้งหมด <strong id="seller-average-order">—</strong></p>
+                            <strong id="metric-products" class="tjd-kpi-value">กำลังโหลดข้อมูล</strong>
                         </article>
                     </section>
 
-                    <section class="tjd-people-card" aria-labelledby="people-title">
-                        <div class="tjd-people-text">
-                            <h2 id="people-title">ผู้ติดตามใหม่ <span id="people-count">—</span> คน ใน 30 วันล่าสุด</h2>
-                            <p id="people-note">กำลังโหลดผู้ติดตาม...</p>
+                    <nav class="overview-shortcuts" aria-label="ทางลัดจัดการร้านค้า">
+                        <a class="btn btn-primary" href="/product-add.html"><span aria-hidden="true">＋</span>เพิ่มสินค้าใหม่</a>
+                        <button type="button" class="btn btn-outline-dark" onclick="openSellerOrderList('all')">จัดการคำสั่งซื้อ</button>
+                        <a class="btn btn-outline-dark" href="?tab=products" onclick="switchDashView('products'); return false;">จัดการสินค้า</a>
+                        <a id="dash-preview-store-link" class="btn btn-outline-dark" target="_blank" rel="noopener" hidden>ดูหน้าร้าน<span class="sr-only"> (เปิดในแท็บใหม่)</span></a>
+                    </nav>
+
+                    <section class="tjd-card overview-goal" tabindex="0" aria-labelledby="overview-goal-heading dash-overview-goal-title overview-goal-amount">
+                        <div class="tjd-card-head">
+                            <div>
+                                <h2 class="tjd-card-title" id="overview-goal-heading">เป้าหมายการสนับสนุน</h2>
+                                <p id="dash-overview-goal-title" class="tjd-muted"></p>
+                            </div>
+                            <button type="button" onclick="switchDashView('goal')" class="btn btn-outline-dark">จัดการเป้าหมาย</button>
                         </div>
-                        <ul id="people-list" class="tjd-people" aria-label="ผู้ติดตามล่าสุด"></ul>
-                        <a href="/seller-dashboard.html?tab=followers" class="tjd-view-all" onclick="switchDashView('followers'); return false;">ดูผู้ติดตามทั้งหมด<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+                        <p id="overview-goal-amount">ได้รับแล้ว <strong id="dash-overview-goal-current">—</strong> จาก <strong id="dash-overview-goal-target">—</strong> (<strong id="dash-overview-goal-percent">—</strong>)</p>
+                        <div class="dash-goal-bar-wrap" aria-hidden="true">
+                            <div class="dash-goal-bar-fill" id="dash-overview-goal-bar" style="width:0"></div>
+                        </div>
                     </section>
 
-                    <div class="tjd-grid">
-                        <section class="tjd-card tjd-trend" aria-labelledby="trend-title" id="seller-trend">
-                            <div class="tjd-card-head">
-                                <div class="tjd-trend-summary">
-                                    <h2 id="trend-title" class="tjd-card-title">แนวโน้มยอดขาย</h2>
-                                    <p class="tjd-trend-total"><strong data-trend-total>—</strong><span data-trend-delta class="tjd-delta" hidden></span></p>
-                                    <p class="tjd-muted" data-trend-range></p>
+                    <details class="overview-reports">
+                        <summary>ดูสถิติและรายงานยอดขายเพิ่มเติม</summary>
+                        <section class="tjd-card" aria-labelledby="overview-comparison">
+                            <h2 class="tjd-card-title" id="overview-comparison">เปรียบเทียบเดือนนี้กับเดือนก่อน</h2>
+                            <dl class="overview-comparisons">
+                                <div>
+                                    <dt>ยอดขาย</dt>
+                                    <dd id="kpi-revenue-delta" class="tjd-delta"></dd>
+                                    <dd>ยอดขายสะสม <strong id="seller-total-revenue">—</strong></dd>
                                 </div>
-                                <div class="tjd-segment" role="group" aria-label="เลือกช่วงเวลาของกราฟ">
-                                    <button type="button" data-period="day" aria-pressed="false">รายวัน</button>
-                                    <button type="button" data-period="week" aria-pressed="false">สัปดาห์</button>
-                                    <button type="button" data-period="month" aria-pressed="true" class="active">เดือน</button>
-                                    <button type="button" data-period="year" aria-pressed="false">ปี</button>
-                                    <button type="button" data-period="all" aria-pressed="false">ทั้งหมด</button>
+                                <div>
+                                    <dt>คำสั่งซื้อที่ชำระแล้ว</dt>
+                                    <dd id="kpi-orders-delta" class="tjd-delta"></dd>
+                                    <dd>คำสั่งซื้อสะสมทุกสถานะ <strong id="seller-total-orders">—</strong> รายการ</dd>
                                 </div>
-                            </div>
-                            <form class="tjd-dates" data-trend-dates aria-label="เลือกช่วงวันที่ของกราฟ">
-                                <button type="button" class="dash-day-step" data-trend-step="-1" aria-label="ช่วงเวลาก่อนหน้า">‹</button>
-                                <input type="date" class="dash-filter-date-input" data-trend-date aria-label="เลือกวันที่" aria-describedby="trend-error">
-                                <span class="dash-filter-display-pill" data-trend-week hidden></span>
-                                <select class="dash-filter-select" data-trend-year aria-label="เลือกปี" hidden></select>
-                                <button type="button" class="dash-day-step" data-trend-step="1" data-trend-next aria-label="ช่วงเวลาถัดไป">›</button>
-                                <button type="button" class="dash-filter-quick-btn" data-trend-today>เดือนนี้</button>
-                                <p id="trend-error" class="tjd-error" data-trend-error role="alert"></p>
-                            </form>
-                            <div class="tjd-chart-wrap">
-                                <p class="tjd-chart-empty" data-trend-status role="status">กำลังโหลดข้อมูล...</p>
-                                <div class="tjd-bars" data-trend-chart></div>
-                            </div>
-                            <details class="tjd-data"><summary>ดูตัวเลขในรูปแบบตาราง</summary><div class="tjd-table-scroll" data-trend-table tabindex="0" role="region" aria-label="ตารางยอดขาย"></div></details>
-                            <div class="tjd-trend-foot">
-                                <p class="tjd-muted">นับเฉพาะคำสั่งซื้อที่ชำระแล้ว (สินค้า + เงินสมทบ ไม่รวมค่าส่ง) ตามวันที่สั่งซื้อ</p>
-                                <button type="button" class="btn btn-sm btn-outline-dark" onclick="loadSellerOrders()">รีเฟรชข้อมูล</button>
-                            </div>
+                                <div>
+                                    <dt>ยอดเฉลี่ยต่อคำสั่งซื้อเดือนนี้ <strong id="kpi-average-value">—</strong></dt>
+                                    <dd id="kpi-average-delta" class="tjd-delta"></dd>
+                                    <dd>เฉลี่ยทั้งหมด <strong id="seller-average-order">—</strong></dd>
+                                </div>
+                            </dl>
+                            <p class="tjd-muted" id="dash-overview-goal-supporters"></p>
                         </section>
+                        <div class="tjd-grid">
+                            <section class="tjd-card tjd-trend" aria-labelledby="trend-title" id="seller-trend">
+                                <div class="tjd-card-head">
+                                    <div class="tjd-trend-summary" aria-live="polite" aria-atomic="true">
+                                        <h2 id="trend-title" class="tjd-card-title">แนวโน้มยอดขาย</h2>
+                                        <p class="tjd-trend-total"><strong data-trend-total>—</strong><span data-trend-delta class="tjd-delta" hidden></span></p>
+                                        <p class="tjd-muted" data-trend-range></p>
+                                    </div>
+                                    <div class="tjd-segment" role="group" aria-label="เลือกช่วงเวลาของกราฟ">
+                                        <button type="button" data-period="day" aria-pressed="false">รายวัน</button>
+                                        <button type="button" data-period="week" aria-pressed="false">สัปดาห์</button>
+                                        <button type="button" data-period="month" aria-pressed="true" class="active">เดือน</button>
+                                        <button type="button" data-period="year" aria-pressed="false">ปี</button>
+                                        <button type="button" data-period="all" aria-pressed="false">ทั้งหมด</button>
+                                    </div>
+                                </div>
+                                <form class="tjd-dates" data-trend-dates aria-label="เลือกช่วงวันที่ของกราฟ">
+                                    <button type="button" class="dash-day-step" data-trend-step="-1" aria-label="ช่วงเวลาก่อนหน้า">‹</button>
+                                    <input type="date" class="dash-filter-date-input" data-trend-date aria-label="เลือกวันที่" aria-describedby="trend-error">
+                                    <span class="dash-filter-display-pill" data-trend-week hidden></span>
+                                    <select class="dash-filter-select" data-trend-year aria-label="เลือกปี" hidden></select>
+                                    <button type="button" class="dash-day-step" data-trend-step="1" data-trend-next aria-label="ช่วงเวลาถัดไป">›</button>
+                                    <button type="button" class="dash-filter-quick-btn" data-trend-today>เดือนนี้</button>
+                                    <p id="trend-error" class="tjd-error" data-trend-error role="alert"></p>
+                                </form>
+                                <div class="tjd-chart-wrap">
+                                    <p class="tjd-chart-empty" data-trend-status role="status">กำลังโหลดข้อมูล...</p>
+                                    <div class="tjd-bars" data-trend-chart></div>
+                                </div>
+                                <details class="tjd-data"><summary>ดูตัวเลขในรูปแบบตาราง</summary><div class="tjd-table-scroll" data-trend-table tabindex="0" role="region" aria-label="ตารางยอดขาย"></div></details>
+                                <div class="tjd-trend-foot">
+                                    <p class="tjd-muted">นับเฉพาะคำสั่งซื้อที่ชำระแล้ว (สินค้า + เงินสมทบ ไม่รวมค่าส่ง) ตามวันที่สั่งซื้อ</p>
+                                    <button type="button" class="btn btn-sm btn-outline-dark" onclick="loadSellerOrders()">รีเฟรชข้อมูล</button>
+                                    <p id="seller-trend-refresh" class="seller-feedback" role="status"></p>
+                                </div>
+                            </section>
 
-                        <section class="tjd-card tjd-status" aria-labelledby="status-title">
-                            <h2 id="status-title" class="tjd-card-title">สถานะคำสั่งซื้อ</h2>
-                            <div class="tjd-donut-wrap"><div id="order-status-donut" class="tjd-donut"></div><ul id="order-status-legend" class="tjd-legend"></ul></div>
-                        </section>
+                            <section class="tjd-card tjd-status" aria-labelledby="status-title">
+                                <h2 id="status-title" class="tjd-card-title">สถานะคำสั่งซื้อทั้งหมด</h2>
+                                <ul id="order-status-legend" class="overview-counts"></ul>
+                            </section>
 
-                        <section class="tjd-card tjd-funnel-card" aria-labelledby="funnel-title">
-                            <h2 id="funnel-title" class="tjd-card-title">เส้นทางคำสั่งซื้อ</h2>
-                            <ol id="order-funnel" class="tjd-funnel"></ol>
-                        </section>
-                    </div>
-
-                    <!-- Support Goal Progress Banner in Overview -->
-                    <div class="dash-goal-banner">
-                        <div class="dash-goal-left">
-                            <div class="dash-goal-badge">เป้าหมายพัฒนาอาชีพของร้านค้า</div>
-                            <h2 class="dash-goal-title" id="dash-overview-goal-title">ระดมทุนสนับสนุนพัฒนาอาชีพช่างฝีมือ</h2>
-                            <div class="dash-goal-meta">
-                                <span>ยอดระดมทุนปัจจุบัน: <b id="dash-overview-goal-current" style="color:var(--primary); font-size:1.15rem;">฿0</b></span>
-                                <span>เป้าหมายทั้งหมด: <b id="dash-overview-goal-target">฿20,000</b></span>
-                                <span id="dash-overview-goal-supporters" style="color:var(--dash-text-muted); font-size: 1rem;">(จากผู้สนับสนุน 0 ออเดอร์)</span>
-                            </div>
-                            <div class="dash-goal-bar-wrap">
-                                <div class="dash-goal-bar-fill" id="dash-overview-goal-bar" style="width: 0%;"></div>
-                            </div>
+                            <section class="tjd-card tjd-funnel-card" aria-labelledby="funnel-title">
+                                <h2 id="funnel-title" class="tjd-card-title">เส้นทางคำสั่งซื้อ</h2>
+                                <ol id="order-funnel" class="tjd-funnel"></ol>
+                            </section>
                         </div>
-                        <div class="dash-goal-right">
-                            <div class="dash-goal-percent" id="dash-overview-goal-percent">0%</div>
-                            <div class="dash-goal-percent-lbl">ความคืบหน้าสู่เป้าหมาย</div>
-                            <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; justify-content:center;">
-                                <button type="button" onclick="switchDashView('goal')" class="dash-btn-goal-edit">
-                                    จัดการเป้าหมาย
-                                </button>
-                                <a id="dash-preview-store-link" href="/store-detail.html" target="_blank" class="dash-btn-goal-preview" title="ดูหน้าร้านค้าของคุณ">
-                                    ดูหน้าร้านจริง
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Products Table Preview in Overview -->
-                    <div class="dash-table-card">
-                        <div class="dash-table-header">
-                            <div style="display:flex; align-items:center; gap:10px;">
-                                <h2 class="dash-card-title">รายการสินค้าในร้าน</h2>
-                                <span id="metric-products" style="background:var(--brand-dark-light); color:var(--brand-dark); font-size: 1rem; font-weight:700; padding:2px 10px; border-radius:9999px;">0 ชิ้น</span>
-                            </div>
-                            <div style="display:flex; gap:10px; align-items:center;">
-                                <button type="button" onclick="switchDashView('products')" class="btn btn-sm btn-outline" style="border-radius:6px; font-weight:600; padding:5px 12px;">ดูและจัดการสินค้าทั้งหมด →</button>
-                            </div>
-                        </div>
-                        <div id="seller-products-table-container">
-                            <div style="text-align:center; padding:2rem; color:var(--dash-text-muted);">กำลังโหลดสินค้าในร้าน...</div>
-                        </div>
-                    </div>
-                    </div>
+                    </details>
+                  </div>
                 </div>
 
                 <!-- VIEW 2: จัดการสินค้า (PRODUCTS FULL VIEW) -->
                 <div id="view-products" class="dash-panel">
-                    <div class="inventory-summary" aria-label="สรุปสินค้าและสต็อก">
-                        <div class="inventory-card inventory-card--total">
-                            <div class="inventory-card-heading"><h3>รายการสินค้าทั้งหมด</h3><span class="inventory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="m17 3 4 7h-8l4-7ZM6 14l4 7H2l4-7Z"/></svg></span></div>
-                            <p class="inventory-value"><strong id="inventory-total">—</strong><span>รายการ (SKU) <span id="inventory-total-detail"></span></span></p>
-                            <p class="inventory-note" id="inventory-total-note">กำลังโหลดข้อมูลสินค้า</p>
-                        </div>
-                        <div class="inventory-card inventory-card--normal">
-                            <div class="inventory-card-heading"><h3>สินค้าพร้อมส่งปกติ</h3><span class="inventory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span></div>
-                            <p class="inventory-value"><strong id="inventory-normal">—</strong><span>รายการ <span id="inventory-normal-detail"></span></span></p>
-                            <p class="inventory-note" id="inventory-normal-note">สต็อกพร้อมจัดจำหน่ายทันที</p>
-                        </div>
-                        <div class="inventory-card inventory-card--low">
-                            <div class="inventory-card-heading"><h3>สินค้าใกล้หมด (Low Stock)</h3><span class="inventory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 18H2L12 3ZM12 9v5M12 17h.01"/></svg></span></div>
-                            <p class="inventory-value"><strong id="inventory-low">—</strong><span>รายการ <span id="inventory-low-detail"></span></span></p>
-                            <p class="inventory-note" id="inventory-low-note">จำนวนคงเหลือน้อยกว่า 10 ชิ้น</p>
-                        </div>
-                        <div class="inventory-card inventory-card--out">
-                            <div class="inventory-card-heading"><h3>สินค้าหมด / ขาดแคลน (OOS)</h3><span class="inventory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg></span></div>
-                            <p class="inventory-value"><strong id="inventory-out">—</strong><span>รายการ <span id="inventory-out-detail"></span></span></p>
-                            <p class="inventory-note" id="inventory-out-note">ควรเติมสต็อกเพื่อพร้อมจำหน่าย</p>
-                        </div>
-                        <button type="button" onclick="switchDashView('orders')" class="inventory-card inventory-card--picking">
-                            <div class="inventory-card-heading"><h3>รอเตรียมสินค้า (Paid & Picking)</h3><span class="inventory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h11v12H3ZM14 9h4l3 4v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span></div>
-                            <p class="inventory-value"><strong id="inventory-picking">—</strong><span>ออเดอร์ <span id="inventory-picking-detail"></span></span></p>
-                            <p class="inventory-note" id="inventory-picking-note">ดูคำสั่งซื้อและจัดส่ง →</p>
+                    <h2 class="dash-card-title" id="stock-filter-title">กรองตามจำนวนสินค้าคงเหลือ</h2>
+                    <div id="product-stock-filter" role="group" aria-labelledby="stock-filter-title">
+                        <button type="button" class="stock-choice" data-stock="all" aria-pressed="true" aria-controls="seller-products-full-table-container" onclick="selectProductStock('all')">
+                            <span class="stock-label">สินค้าทั้งหมด</span>
+                            <span><strong id="inventory-total">—</strong> รายการ</span>
+                        </button>
+                        <button type="button" class="stock-choice" data-stock="low" aria-pressed="false" aria-controls="seller-products-full-table-container" onclick="selectProductStock('low')">
+                            <span class="stock-label">สินค้าใกล้หมด (1–9 ชิ้น)</span>
+                            <span><strong id="inventory-low">—</strong> รายการ</span>
+                        </button>
+                        <button type="button" class="stock-choice" data-stock="out" aria-pressed="false" aria-controls="seller-products-full-table-container" onclick="selectProductStock('out')">
+                            <span class="stock-label">สินค้าหมด (0 ชิ้น)</span>
+                            <span><strong id="inventory-out">—</strong> รายการ</span>
                         </button>
                     </div>
-
+                    <p id="inventory-total-note" role="status">กำลังโหลดข้อมูลสินค้า</p>
                     <div class="dash-table-card">
                         <div class="dash-table-header">
-                            <div>
-                                <h2 class="dash-card-title" style="font-size:1.25rem;">จัดการสินค้าหัตถกรรมทั้งหมด</h2>
-                                <p style="margin:2px 0 0 0; font-size: 1rem; color:var(--color-text-muted);">ดูรายการ แก้ไขราคา สต็อก และตรวจสอบโมเดล 3D Interactive (TRELLIS.2)</p>
-                            </div>
-                            <div style="display:flex; gap:10px; align-items:center;">
-                                <input type="text" id="product-search-input" oninput="filterProductsTable(this.value)" placeholder="ค้นหาชื่อสินค้า..." class="dash-search-input">
+                            <div class="seller-product-tools">
+                                <label for="product-search-input" class="seller-search-label">ค้นหาชื่อสินค้าในร้าน
+                                <input type="search" id="product-search-input" oninput="filterProductsTable()" placeholder="ค้นหาชื่อสินค้า..." class="dash-search-input" aria-controls="seller-products-full-table-container">
+                                </label>
                                 <a href="/product-add.html" class="btn btn-primary" style="text-decoration:none; padding:8px 18px; border-radius:8px; font-weight:700; display:inline-flex; align-items:center; gap:6px; font-size: 1rem;">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                    <span>เพิ่มสินค้าใหม่ (พร้อม 3D)</span>
+                                    <span>เพิ่มสินค้าใหม่</span>
                                 </a>
                             </div>
                         </div>
+                        <p id="seller-product-search-result" role="status" aria-atomic="true"></p>
+                        <div class="seller-feedback seller-product-feedback" role="status"></div>
                         <div id="seller-products-full-table-container">
                             <!-- Populated by JS -->
                         </div>
@@ -378,43 +377,37 @@
 
                 <!-- VIEW 3: คำสั่งซื้อ & การจัดส่ง (ORDERS FULL VIEW) -->
                 <div id="view-orders" class="dash-panel">
-<div class="inventory-summary" aria-label="สรุปคำสั่งซื้อ">
-<div class="inventory-card inventory-card--total">
-<div class="inventory-card-heading"><h3>คำสั่งซื้อทั้งหมด</h3><span class="inventory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span></div>
-<p class="inventory-value"><strong id="order-summary-total">—</strong><span>ออเดอร์</span></p><p class="inventory-note">ทุกสถานะของร้าน</p></div>
-<div class="inventory-card inventory-card--low">
-<div class="inventory-card-heading"><h3>รอดำเนินการ / เตรียมสินค้า</h3><span class="inventory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span></div>
-<p class="inventory-value"><strong id="order-summary-waiting">—</strong><span>ออเดอร์</span></p><p class="inventory-note">รอยืนยัน ชำระแล้ว และกำลังเตรียม</p></div>
-<div class="inventory-card inventory-card--normal">
-<div class="inventory-card-heading"><h3>กำลังขนส่ง</h3><span class="inventory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h11v12H3ZM14 9h4l3 4v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span></div>
-<p class="inventory-value"><strong id="order-summary-shipped">—</strong><span>ออเดอร์</span></p><p class="inventory-note">ส่งพัสดุแล้ว รอผู้ซื้อรับสินค้า</p></div>
-<div class="inventory-card inventory-card--normal">
-<div class="inventory-card-heading"><h3>จัดส่งสำเร็จ</h3><span class="inventory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span></div>
-<p class="inventory-value"><strong id="order-summary-completed">—</strong><span>ออเดอร์</span></p><p class="inventory-note">ผู้ซื้อได้รับสินค้าเรียบร้อยแล้ว</p></div>
-<div class="inventory-card inventory-card--out">
-<div class="inventory-card-heading"><h3>ยกเลิกคำสั่งซื้อ</h3><span class="inventory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg></span></div>
-<p class="inventory-value"><strong id="order-summary-cancelled">—</strong><span>ออเดอร์</span></p><p class="inventory-note">รายการที่ยกเลิกแล้ว</p></div>
-</div>
-<p id="order-summary-status" role="status">กำลังโหลดสรุปคำสั่งซื้อ...</p>
-
+                    <div class="dispatch-summary">
+                        <h2 class="dash-card-title" id="dispatch-heading" tabindex="0">
+                            ต้องเตรียมจัดส่ง <strong id="inventory-picking">—</strong> รายการ <span id="inventory-picking-detail"></span>
+                        </h2>
+                        <button type="button" id="inventory-dispatch-orders" class="btn btn-primary" onclick="openSellerOrderList('dispatch')" hidden>ดูเฉพาะที่ต้องจัดส่ง</button>
+                    </div>
+                    <p id="order-summary-status" role="status">กำลังโหลดสรุปคำสั่งซื้อ...</p>
+                    <details class="order-breakdown">
+                        <summary>สรุปคำสั่งซื้อทั้งหมด <strong id="order-summary-total">—</strong> รายการ</summary>
+                        <div role="group" tabindex="0" aria-labelledby="order-counts">
+                            <dl id="order-counts">
+                                <div><dt>รอดำเนินการ</dt><dd><span id="order-summary-waiting">—</span> รายการ</dd></div>
+                                <div><dt>ต้องเตรียมจัดส่ง</dt><dd><span id="order-summary-dispatch">—</span> รายการ</dd></div>
+                                <div><dt>กำลังขนส่ง</dt><dd><span id="order-summary-shipped">—</span> รายการ</dd></div>
+                                <div><dt>จัดส่งสำเร็จ</dt><dd><span id="order-summary-completed">—</span> รายการ</dd></div>
+                                <div><dt>ยกเลิกแล้ว</dt><dd><span id="order-summary-cancelled">—</span> รายการ</dd></div>
+                                <div><dt>เงินสมทบทุนรวม</dt><dd id="metric-tips">—</dd></div>
+                            </dl>
+                        </div>
+                    </details>
                     <div class="dash-table-card">
                         <div class="dash-table-header">
-                            <div>
-                                <h2 class="dash-card-title" style="font-size:1.25rem;">รายการคำสั่งซื้อและการจัดส่งพัสดุ</h2>
-                                <p style="margin:2px 0 0 0; font-size: 1rem; color:var(--color-text-muted);">ติดตามสถานะคำสั่งซื้อ ตรวจสอบเงินสมทบทุน และอัปเดตหมายเลขพัสดุจัดส่ง</p>
-                            </div>
-                            <div>
-                                <span style="font-size: 1rem; color:var(--color-text-muted); font-weight:600;">ยอดเงินสมทบทุนรวม: </span>
-                                <span id="metric-tips" style="font-family:var(--font-heading); font-weight:800; color:var(--color-primary); font-size:1.1rem;">฿0</span>
-                            </div>
+                            <h2 id="seller-orders-heading" tabindex="-1" class="dash-card-title">รายการคำสั่งซื้อ</h2>
                         </div>
                         <div class="seller-order-filters">
                             <label>ค้นหาคำสั่งซื้อ<input type="search" id="seller-order-search" placeholder="เลขออเดอร์ ชื่อผู้ซื้อ หรือเลขพัสดุ" oninput="filterSellerOrders()"></label>
                             <label>สถานะคำสั่งซื้อ<select id="seller-order-status" onchange="filterSellerOrders()">
-                                <option value="all">ทุกสถานะ</option><option value="pending">รอยืนยัน</option><option value="paid">ชำระเงินแล้ว</option><option value="preparing">กำลังเตรียมสินค้า</option><option value="shipped">กำลังขนส่ง</option><option value="completed">จัดส่งสำเร็จ</option><option value="cancelled">ยกเลิก</option>
+                                <option value="all">ทุกสถานะ</option><option value="dispatch">ต้องเตรียมจัดส่ง</option><option value="pending">รอดำเนินการ</option><option value="paid">รอเตรียมสินค้า</option><option value="preparing">กำลังเตรียมสินค้า</option><option value="shipped">กำลังขนส่ง</option><option value="completed">จัดส่งสำเร็จ</option><option value="cancelled">ยกเลิกแล้ว</option>
                             </select></label>
                         </div>
-                        <p id="seller-order-filter-result" role="status" style="padding:0 1.5rem 1rem;"></p>
+                        <p id="seller-order-filter-result" role="status" aria-atomic="true" style="padding:0 1.5rem 1rem;"></p>
                         <div id="seller-orders-container">
                             <div style="text-align:center; padding:2rem; color:var(--dash-text-muted);">กำลังโหลดคำสั่งซื้อ...</div>
                         </div>
@@ -424,11 +417,11 @@
                 <!-- VIEW 5: จัดการโปรไฟล์และบัญชีร้านค้า (PROFILE & ACCOUNT) -->
                 <div id="view-profile" class="dash-panel">
                     <!-- Subtabs Navigation -->
-                    <div class="dash-subtabs" role="tablist">
+                    <div class="dash-subtabs" role="tablist" aria-label="การตั้งค่าโปรไฟล์">
                         <button type="button" class="dash-subtab-btn active" id="btn-subtab-info" role="tab" aria-controls="subtab-content-info" aria-selected="true" onclick="switchProfileSubTab('info')">
                             ข้อมูลส่วนตัวและรูปภาพ
                         </button>
-                        <button type="button" class="dash-subtab-btn" id="btn-subtab-security" role="tab" aria-controls="subtab-content-security" aria-selected="false" onclick="switchProfileSubTab('security')">
+                        <button type="button" class="dash-subtab-btn" id="btn-subtab-security" role="tab" aria-controls="subtab-content-security" aria-selected="false" tabindex="-1" onclick="switchProfileSubTab('security')">
                             ความปลอดภัยและรหัสผ่าน
                         </button>
                     </div>
@@ -457,16 +450,17 @@
                             <p style="font-size: 1rem; color: var(--dash-text-muted); margin: 0 0 1.5rem 0;">อัปเดตข้อมูลผู้ติดต่อและรูปถ่ายประจำตัวของคุณ</p>
 
                             <form id="dash-profile-form" onsubmit="handleDashUpdateProfile(event)">
+                                    <p class="seller-field-hint">ช่องที่มีเครื่องหมาย * ต้องกรอก</p>
                                 <div class="dash-form-group">
-                                     <label class="dash-form-label">รูปภาพประจำตัว (Avatar)</label>
+                                     <label class="dash-form-label" for="dash-avatar-file">รูปภาพประจำตัว (Avatar)</label>
                                     <div class="dash-avatar-upload-box">
-                                        <div class="seller-profile-upload-avatar"><span class="seller-profile-initial" aria-hidden="true">?</span><img id="dash-avatar-preview" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80" alt="Preview" class="dash-avatar-preview-img"></div>
+                                        <div class="seller-profile-upload-avatar"><span class="seller-profile-initial" aria-hidden="true">?</span><img id="dash-avatar-preview" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80" alt="ตัวอย่างรูปภาพประจำตัว" class="dash-avatar-preview-img"></div>
                                         <div style="flex: 1;">
-                                            <input type="file" id="dash-avatar-file" accept="image/*" style="display: none;" onchange="handleDashAvatarFileSelect(event)">
-                                            <button type="button" class="btn btn-sm btn-outline-dark" onclick="document.getElementById('dash-avatar-file').click()" style="padding: 6px 14px; font-weight: 700; border-radius: 8px;">
+                                            <input type="file" id="dash-avatar-file" accept="image/jpeg,image/png,image/webp" style="display: none;" onchange="handleDashAvatarFileSelect(event)">
+                                            <button type="button" class="btn btn-sm btn-outline-dark" aria-describedby="dash-selected-avatar-name" onclick="document.getElementById('dash-avatar-file').click()" style="padding: 6px 14px; font-weight: 700; border-radius: 8px;">
                                                 เลือกรูปภาพใหม่
                                             </button>
-                                            <div id="dash-selected-avatar-name" style="font-size: 1rem; color: var(--dash-text-muted); margin-top: 6px;">
+                                            <div id="dash-selected-avatar-name" role="status" style="font-size: 1rem; color: var(--dash-text-muted); margin-top: 6px;">
                                                 รองรับ JPG, PNG, WebP (ขนาดไฟล์ไม่เกิน 5MB)
                                             </div>
                                             <input type="hidden" id="dash-avatar-url">
@@ -477,17 +471,18 @@
                                 <div class="dash-form-grid">
                                     <div class="dash-form-group">
                                         <label class="dash-form-label" for="dash-edit-fullname">ชื่อ - นามสกุล *</label>
-                                        <input type="text" id="dash-edit-fullname" class="dash-form-input" required placeholder="ชื่อ-นามสกุล">
+                                        <input type="text" id="dash-edit-fullname" autocomplete="name" class="dash-form-input" required placeholder="ชื่อ-นามสกุล">
                                     </div>
                                     <div class="dash-form-group">
                                         <label class="dash-form-label" for="dash-edit-phone">เบอร์โทรศัพท์ติดต่อ</label>
-                                        <input type="tel" inputmode="numeric" data-max-digits="10" id="dash-edit-phone" class="dash-form-input" placeholder="08xxxxxxxx">
+                                        <input type="tel" inputmode="numeric" data-max-digits="10" id="dash-edit-phone" autocomplete="tel-national" pattern="[0-9]{1,10}" aria-describedby="seller-phone-help" class="dash-form-input" placeholder="08xxxxxxxx">
+                                            <p id="seller-phone-help" class="seller-field-hint">ถ้าระบุ ให้กรอกตัวเลขไม่เกิน 10 หลัก เช่น 0812345678</p>
                                     </div>
                                 </div>
 
                                 <div class="dash-form-group">
                                     <label class="dash-form-label" for="dash-edit-email">อีเมลล็อกอิน (ไม่สามารถเปลี่ยนได้)</label>
-                                    <div class="seller-email-control"><input type="email" id="dash-edit-email" class="dash-form-input" readonly><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+                                    <div class="seller-email-control"><input type="email" id="dash-edit-email" autocomplete="email" class="dash-form-input" readonly><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
                                 </div>
 
                                 <div class="dash-form-group">
@@ -500,7 +495,8 @@
                                         บันทึกข้อมูลส่วนตัว
                                     </button>
                                 </div>
-                            </form>
+                                    <p class="seller-feedback" role="status" aria-atomic="true"></p>
+                                </form>
                         </div>
                     </div>
 
@@ -511,19 +507,21 @@
                             <p style="font-size: 1rem; color: var(--dash-text-muted); margin: 0 0 1.5rem 0;">เพื่อความปลอดภัยของบัญชีร้านค้า แนะนำให้ใช้รหัสผ่านที่คาดเดายากอย่างน้อย 6 ตัวอักษร</p>
 
                             <form id="dash-password-form" onsubmit="handleDashChangePassword(event)">
+                                    <p class="seller-field-hint">ช่องที่มีเครื่องหมาย * ต้องกรอก</p>
                                 <div class="dash-form-group">
                                     <label class="dash-form-label" for="dash-pwd-current">รหัสผ่านปัจจุบัน *</label>
-                                    <input type="password" id="dash-pwd-current" class="dash-form-input" required placeholder="กรอกรหัสผ่านปัจจุบันเพื่อยืนยัน">
+                                    <input type="password" id="dash-pwd-current" autocomplete="current-password" class="dash-form-input" required placeholder="กรอกรหัสผ่านปัจจุบันเพื่อยืนยัน">
                                 </div>
 
                                 <div class="dash-form-grid">
                                     <div class="dash-form-group">
                                         <label class="dash-form-label" for="dash-pwd-new">รหัสผ่านใหม่ *</label>
-                                        <input type="password" id="dash-pwd-new" class="dash-form-input" required minlength="6" placeholder="รหัสผ่านใหม่อย่างน้อย 6 ตัวอักษร">
+                                        <input type="password" id="dash-pwd-new" autocomplete="new-password" class="dash-form-input" required minlength="6" aria-describedby="seller-password-help">
+                                            <p id="seller-password-help" class="seller-field-hint">ใช้รหัสผ่านอย่างน้อย 6 ตัวอักษร</p>
                                     </div>
                                     <div class="dash-form-group">
                                         <label class="dash-form-label" for="dash-pwd-confirm">ยืนยันรหัสผ่านใหม่ *</label>
-                                        <input type="password" id="dash-pwd-confirm" class="dash-form-input" required minlength="6" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
+                                        <input type="password" id="dash-pwd-confirm" autocomplete="new-password" class="dash-form-input" required minlength="6" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
                                     </div>
                                 </div>
 
@@ -532,7 +530,8 @@
                                         ยืนยันเปลี่ยนรหัสผ่าน
                                     </button>
                                 </div>
-                            </form>
+                                    <p class="seller-feedback" role="status" aria-atomic="true"></p>
+                                </form>
                         </div>
                     </div>
 
@@ -546,31 +545,33 @@
                             <p style="font-size: 1rem; color: var(--dash-text-muted); margin: 0 0 1.5rem 0;">ข้อมูลเหล่านี้จะปรากฏบนหน้าร้านค้าของคุณ เพื่อให้ผู้ซื้อเข้าใจและร่วมสนับสนุนช่างฝีมือ</p>
 
                             <form id="store-profile-form" onsubmit="handleSaveStoreProfile(event)">
+                                <p class="seller-field-hint">ช่องที่มีเครื่องหมาย * ต้องกรอก</p>
                                 <div class="dash-form-group">
                                     <label class="dash-form-label" for="store-cover-file">ภาพปกร้านค้า</label>
                                     <div class="store-image-upload">
                                         <div class="store-cover-preview-frame"><span class="seller-profile-initial" aria-hidden="true">?</span><img id="store-cover-preview" alt="ตัวอย่างภาพปกบนการ์ดร้านค้า" hidden></div>
                                         <div>
                                             <input type="file" id="store-cover-file" accept="image/jpeg,image/png,image/webp" hidden onchange="handleStoreImageSelect(event)">
-                                            <button type="button" class="btn btn-outline-dark" onclick="document.getElementById('store-cover-file').click()">เปลี่ยนภาพปกร้านค้า</button>
+                                            <button type="button" class="btn btn-outline-dark" aria-describedby="store-cover-hint" onclick="document.getElementById('store-cover-file').click()">เปลี่ยนภาพปกร้านค้า</button>
                                             <p id="store-cover-hint" aria-live="polite">รองรับ JPG, PNG, WebP ขนาดไม่เกิน 5MB กดบันทึกข้อมูลร้านค้าเพื่อยืนยัน</p>
                                         </div>
                                     </div>
                                 </div>
                                 <div class="dash-form-group">
                                     <label class="dash-form-label" for="store-name-input">ชื่อร้านค้า / แบรนด์ช่างฝีมือ *</label>
-                                    <input type="text" id="store-name-input" class="dash-form-input" required>
+                                    <input type="text" id="store-name-input" autocomplete="organization" class="dash-form-input" required>
                                 </div>
 
                                 <fieldset class="dash-form-group store-disability-fieldset" aria-describedby="store-disability-help">
                                     <legend class="dash-form-label">ข้อมูลประเภทความพิการ (ไม่บังคับ)</legend>
                                     <p id="store-disability-help" class="consent-help">ข้อมูลอ่อนไหวตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล มาตรา 26 ถ้าไม่ระบุ ร้านยังขายสินค้าได้ตามปกติ แต่จะไม่แสดงในการค้นหาตามกลุ่มความพิการและระบบจับคู่ ถอนความยินยอมได้ที่ <a href="/profile.html?tab=account#privacy-settings">ตั้งค่าความเป็นส่วนตัว</a></p>
+                                    <p id="store-disability-status" role="status">กำลังโหลดกลุ่มความพิการ…</p>
                                     <label class="dash-form-label" for="store-disability-type">กลุ่มความพิการ</label>
-                                    <select id="store-disability-type" class="dash-form-input">
+                                    <select id="store-disability-type" aria-describedby="store-disability-help" disabled class="dash-form-input">
                                         <option value="">ไม่ระบุ</option>
                                     </select>
                                     <div class="consent-check">
-                                        <input type="checkbox" id="store-disability-consent" aria-describedby="store-disability-consent-error">
+                                        <input type="checkbox" id="store-disability-consent" disabled aria-describedby="store-disability-consent-error">
                                         <label for="store-disability-consent">ยินยอมให้เก็บข้อมูลประเภทความพิการ เพื่อใช้แสดงเรื่องราวของร้านและระบบจับคู่ <a href="/privacy" target="_blank" rel="noopener">อ่านนโยบายความเป็นส่วนตัว<span class="sr-only"> (เปิดในแท็บใหม่)</span></a></label>
                                     </div>
                                     <p id="store-disability-consent-error" class="consent-error" role="alert"></p>
@@ -583,18 +584,20 @@
                                     </div>
                                     <div class="dash-form-group">
                                         <label class="dash-form-label" for="store-goal-target">ยอดเป้าหมายระดมทุน (บาท) *</label>
-                                        <input type="number" id="store-goal-target" class="dash-form-input" required min="1000" step="500">
+                                        <input type="number" id="store-goal-target" class="dash-form-input" required min="1000" step="500" aria-describedby="store-goal-target-help">
+                                    <p id="store-goal-target-help" class="seller-field-hint">เริ่มที่ 1,000 บาท เพิ่มครั้งละ 500 บาท เช่น 1,500 หรือ 2,000 บาท</p>
                                     </div>
                                 </div>
 
                                 <div class="dash-form-group">
                                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                                         <label class="dash-form-label" style="margin-bottom:0;" for="store-story-input">เรื่องราวความเป็นมาและแรงบันดาลใจ (Storytelling)</label>
-                                        <button type="button" onclick="aiGenerateStoreStory()" class="btn btn-sm btn-outline-dark" style="font-size: 1rem; padding:4px 12px; border-radius:9999px; border-color:var(--color-primary); color:var(--color-accent); font-weight:700; cursor:pointer;">
+                                        <button type="button" onclick="aiGenerateStoreStory(this)" class="btn btn-sm btn-outline-dark" style="font-size: 1rem; padding:4px 12px; border-radius:9999px; border-color:var(--color-primary); color:var(--color-accent); font-weight:700; cursor:pointer;">
                                             ให้น้องใจดีช่วยแต่งเรื่องราว
                                         </button>
                                     </div>
                                     <textarea id="store-story-input" rows="4" class="dash-form-textarea"></textarea>
+                                    <p class="seller-story-status" role="status"></p>
                                 </div>
 
                                 <div class="dash-form-group">
@@ -604,22 +607,26 @@
 
                                 <fieldset class="dash-form-group store-video-field" aria-describedby="store-video-help">
                                     <legend class="dash-form-label">วิดีโอเล่าเรื่องราวของร้าน (ไม่บังคับ)</legend>
-                                    <p id="store-video-help" class="store-video-help">แสดงในหน้าร้านค้า ใต้หัวข้อ "เกี่ยวกับร้าน" อัปโหลดไฟล์ MP4 / WebM ไม่เกิน 50MB หรือวางลิงก์ YouTube</p>
+                                    <p id="store-video-help" class="store-video-help">เลือกไฟล์ MP4 หรือ WebM ขนาดไม่เกิน 50 MB หรือวางลิงก์ YouTube แล้วกดบันทึกข้อมูลร้านค้า</p>
                                     <div id="store-video-preview" class="store-video-preview" hidden></div>
+                                    <p id="store-video-status" role="status" aria-atomic="true"></p>
+                                    <button type="button" id="store-video-captions" class="btn btn-outline-dark" aria-pressed="false" hidden>คำบรรยายไทย (CC) <span aria-hidden="true"></span></button>
+                                    <button type="button" id="store-video-check" class="btn btn-outline-dark" hidden>ตรวจสถานะคำบรรยาย</button>
                                     <div class="store-video-inputs">
                                         <label class="store-video-upload" for="store-video-file">
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
                                             <span id="store-video-file-name">อัปโหลดไฟล์วิดีโอ</span>
+                                            <input type="file" id="store-video-file" class="store-video-file-input" accept="video/mp4,video/webm,.mp4,.webm,.m4v" aria-describedby="store-video-help store-video-error">
                                         </label>
-                                        <input type="file" id="store-video-file" class="store-video-file-input" accept="video/mp4,video/webm,.mp4,.webm,.m4v">
-                                        <span class="store-video-or" aria-hidden="true">หรือ</span>
-                                        <label for="store-video-url" class="sr-only">ลิงก์วิดีโอ YouTube</label>
-                                        <input type="url" id="store-video-url" class="dash-form-input" placeholder="https://www.youtube.com/watch?v=...">
+                                        <label for="store-video-url" class="store-video-or">หรือวางลิงก์ YouTube</label>
+                                        <input type="url" id="store-video-url" class="dash-form-input" placeholder="https://www.youtube.com/watch?v=..." aria-describedby="store-video-error">
                                     </div>
-                                    <p class="store-video-help store-video-auto">ระบบสร้างคำบรรยายภาษาไทยใต้วิดีโอให้อัตโนมัติด้วย AI หลังบันทึก (ใช้เวลาประมาณ 1 นาที) สำหรับวิดีโอที่อัปโหลด ส่วนลิงก์ YouTube จะใช้คำบรรยายของ YouTube</p>
-                                    <label class="dash-form-label store-video-transcript-label" for="store-video-transcript">สรุปเนื้อหาวิดีโอ (ไม่บังคับ ถ้าเว้นว่าง ระบบจะสรุปให้อัตโนมัติ)</label>
-                                    <textarea id="store-video-transcript" rows="3" maxlength="5000" class="dash-form-textarea" placeholder="สรุปสิ่งที่พูดและสิ่งที่เห็นในวิดีโอ เช่น ช่างกำลังสานผักตบชวา เล่าถึงจุดเริ่มต้นของร้าน..."></textarea>
+                                    <p id="store-video-error" role="alert"></p>
                                     <button type="button" id="store-video-remove" class="btn btn-sm store-video-remove" hidden>นำวิดีโอออก</button>
+                                    <p class="store-video-help">ระบบสร้างคำบรรยายไทยสำหรับไฟล์ที่อัปโหลดหลังบันทึก ลิงก์ YouTube ใช้คำบรรยายจาก YouTube</p>
+                                    <label class="dash-form-label store-video-transcript-label" for="store-video-transcript">สรุปคำพูดและภาพในวิดีโอ (ไม่บังคับ)</label>
+                                    <p id="store-video-transcript-help" class="store-video-help">เขียนได้สูงสุด 5,000 ตัวอักษร เมื่อเปลี่ยนวิดีโอให้ตรวจสรุปอีกครั้ง การแก้สรุปจะไม่มีผลต่อคำบรรยาย CC</p>
+                                    <textarea id="store-video-transcript" rows="3" maxlength="5000" class="dash-form-textarea" aria-describedby="store-video-transcript-help" placeholder="เช่น ช่างกำลังสานผักตบชวาและเล่าถึงจุดเริ่มต้นของร้าน"></textarea>
                                 </fieldset>
 
                                 <div class="seller-profile-actions">
@@ -627,6 +634,7 @@
                                         บันทึกข้อมูลร้านค้า
                                     </button>
                                 </div>
+                                <p class="seller-feedback" role="status" aria-atomic="true"></p>
                             </form>
                         </div>
                     </div>
@@ -636,7 +644,7 @@
                     <div class="dash-followers-head">
                         <div>
                             <h2 class="dash-followers-title">ผู้ติดตามร้านค้า</h2>
-                            <p class="dash-followers-sub">ผู้ซื้อที่กดติดตามร้านของคุณ จะได้รับแจ้งเตือนเมื่อร้านลงสินค้าใหม่</p>
+                            <p class="dash-followers-sub">ผู้ติดตามจะได้รับแจ้งเตือนเมื่อร้านลงสินค้าใหม่ คุณตอบข้อความได้เมื่อลูกค้าเคยทักร้านแล้ว</p>
                         </div>
                         <button type="button" class="btn btn-sm btn-outline-dark" id="followers-refresh">รีเฟรชข้อมูล</button>
                     </div>
@@ -648,15 +656,17 @@
                     </div>
                     <div class="dash-followers-card">
                         <div class="dash-followers-toolbar">
-                            <label for="followers-search" class="sr-only">ค้นหาผู้ติดตาม</label>
-                            <input type="search" id="followers-search" placeholder="ค้นหาชื่อผู้ติดตาม" autocomplete="off">
-                            <label for="followers-sort" class="sr-only">เรียงลำดับ</label>
-                            <select id="followers-sort">
+                            <label class="seller-search-label" for="followers-search">ค้นหาผู้ติดตาม
+                                <input type="search" id="followers-search" placeholder="ค้นหาชื่อผู้ติดตาม" autocomplete="off" aria-controls="followers-list">
+                            </label>
+                            <label class="seller-search-label" for="followers-sort">เรียงลำดับ
+                            <select id="followers-sort" aria-controls="followers-list">
                                 <option value="recent">ติดตามล่าสุด</option>
                                 <option value="spent">ยอดซื้อมากที่สุด</option>
                                 <option value="orders">สั่งซื้อบ่อยที่สุด</option>
                                 <option value="name">ชื่อ ก-ฮ</option>
                             </select>
+                            </label>
                         </div>
                         <p id="followers-status" class="dash-followers-status" role="status" aria-live="polite">กำลังโหลด...</p>
                         <ul id="followers-list" class="dash-followers-list" aria-label="รายชื่อผู้ติดตาม"></ul>
@@ -672,7 +682,7 @@
                             </div>
                             <div class="dash-profile-meta">
                                 <span class="dash-profile-role-badge">เป้าหมายพัฒนาอาชีพช่างฝีมือ</span>
-                                <h2 id="dash-goal-page-title" style="margin:4px 0 6px 0;">ระดมทุนสนับสนุนพัฒนาอาชีพ</h2>
+                                <h2 id="dash-goal-page-title" tabindex="0" style="margin:4px 0 6px 0;">ระดมทุนสนับสนุนพัฒนาอาชีพ</h2>
                                 <p style="font-size: 1rem; color:var(--dash-text-muted);">
                                     เป้าหมายนี้จะแสดงบนหน้าร้านค้า เพื่อให้ผู้ซื้อและผู้สนับสนุนร่วมสมทบทุนผ่านการซื้อสินค้าและให้เงินสนับสนุนโดยตรง
                                 </p>
@@ -820,6 +830,7 @@
                             <p style="font-size: 1rem; color:var(--dash-text-muted); margin-bottom:1.5rem;">คุณสามารถแก้ไขชื่อเป้าหมาย ยอดเงินที่ต้องการ และเรื่องราวร้านค้าได้ตลอดเวลา</p>
 
                             <form id="dash-dedicated-goal-form" onsubmit="handleSaveGoalForm(event)">
+                                <p class="seller-field-hint">ช่องที่มีเครื่องหมาย * ต้องกรอก</p>
                                 <div class="dash-form-group">
                                     <label class="dash-form-label" for="store-goal-title-dedicated">ชื่อเป้าหมายการรับการสนับสนุน (Support Goal) *</label>
                                     <input type="text" id="store-goal-title-dedicated" class="dash-form-input" required placeholder="เช่น ระดมทุนซื้อเครื่องอบแห้งผักตบชวาพลังงานแสงอาทิตย์">
@@ -827,27 +838,30 @@
 
                                 <div class="dash-form-group">
                                     <label class="dash-form-label" for="store-goal-target-dedicated">ยอดเป้าหมายระดมทุน (บาท) *</label>
-                                    <input type="number" id="store-goal-target-dedicated" class="dash-form-input" required min="1000" step="500">
+                                    <input type="number" id="store-goal-target-dedicated" class="dash-form-input" required min="1000" step="500" aria-describedby="store-goal-target-dedicated-help">
+                                    <p id="store-goal-target-dedicated-help" class="seller-field-hint">เริ่มที่ 1,000 บาท เพิ่มครั้งละ 500 บาท เช่น 1,500 หรือ 2,000 บาท</p>
                                 </div>
 
                                 <div class="dash-form-group">
                                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                                         <label class="dash-form-label" style="margin-bottom:0;" for="store-story-input-dedicated">เรื่องราวความเป็นมาและแรงบันดาลใจ (Storytelling)</label>
-                                        <button type="button" onclick="aiGenerateStoreStoryForGoal()" class="btn btn-sm btn-outline-dark" style="font-size: 1rem; padding:4px 12px; border-radius:9999px; border-color:var(--color-primary); color:var(--color-accent); font-weight:700; cursor:pointer;">
+                                        <button type="button" onclick="aiGenerateStoreStory(this)" class="btn btn-sm btn-outline-dark" style="font-size: 1rem; padding:4px 12px; border-radius:9999px; border-color:var(--color-primary); color:var(--color-accent); font-weight:700; cursor:pointer;">
                                             ให้น้องใจดีช่วยแต่งเรื่องราว
                                         </button>
                                     </div>
                                     <textarea id="store-story-input-dedicated" rows="4" class="dash-form-textarea" placeholder="บอกเล่าความตั้งใจที่จะนำเงินสนับสนุนไปใช้พัฒนาอาชีพ..."></textarea>
+                                    <p class="seller-story-status" role="status"></p>
                                 </div>
 
                                 <div style="display:flex; justify-content:space-between; align-items:center; margin-top:1.5rem; flex-wrap:wrap; gap:10px;">
                                     <a id="dash-store-public-link" href="/store-detail.html" target="_blank" class="dash-btn-goal-preview">
-                                        ดูการแสดงผลบนหน้าร้านค้า
+                                        ดูการแสดงผลบนหน้าร้านค้า<span class="sr-only"> (เปิดในแท็บใหม่)</span>
                                     </a>
                                     <button type="submit" id="btn-save-dedicated-goal" class="btn btn-primary" style="padding:10px 24px; font-weight:700; border-radius:8px;">
                                         บันทึกเป้าหมาย
                                     </button>
                                 </div>
+                                <p class="seller-feedback" role="status" aria-atomic="true"></p>
                             </form>
                         </div>
 
@@ -856,7 +870,7 @@
                             <h3 class="dash-card-title" style="font-size:1.15rem; margin-bottom:0.5rem;">ผู้สนับสนุนใจดีล่าสุด</h3>
                             <p style="font-size: 1rem; color:var(--dash-text-muted); margin-bottom:1rem;">ยอดเงินสมทบทุนที่ได้รับจากคำสั่งซื้อของผู้ซื้อ</p>
 
-                            <div id="dash-goal-supporters-list" style="max-height:380px; overflow-y:auto;">
+                            <div id="dash-goal-supporters-list" role="region" tabindex="0" aria-label="รายการผู้สนับสนุนล่าสุด" style="max-height:380px; overflow-y:auto;">
                                 <div style="text-align:center; padding:2rem; color:var(--dash-text-muted); font-size: 1rem;">ยังไม่มีรายการสมทบทุน</div>
                             </div>
                         </div>
@@ -899,7 +913,8 @@
     <script src="/js/chatbot.js"></script>
     <script src="/js/main.js"></script>
     <script src="/js/dashboard-shell.js"></script>
+    <script src="/js/seller-navigation.js"></script>
     <script src="/js/dashboard-overview.js"></script>
-    <script src="/js/seller.js?v=20261025-overview"></script>
+    <script src="/js/seller.js?v=20261218-4"></script>
 </body>
 </html>

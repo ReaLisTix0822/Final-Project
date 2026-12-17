@@ -1,4 +1,12 @@
 let managedOrder = null;
+const shippingForm = document.getElementById('ship-form');
+const shippingStatus = document.getElementById('ship-status-select');
+const shippingCourier = document.getElementById('ship-courier');
+const shippingTracking = document.getElementById('ship-tracking');
+const saveButton = shippingForm.querySelector('button[type="submit"]');
+const saveStatus = document.getElementById('order-save-status');
+const saveError = document.getElementById('order-save-error');
+
 async function initSellerOrder() {
     if (!Auth.isLoggedIn()) {
         window.location.replace('/login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search));
@@ -10,19 +18,59 @@ async function initSellerOrder() {
         return;
     }
     const id = new URLSearchParams(window.location.search).get('id');
-    if (!id || !/^\d+$/.test(id)) { status.textContent = 'ไม่พบหมายเลขคำสั่งซื้อที่ถูกต้อง'; return; }
+    const actions = document.getElementById('order-load-actions');
+    if (!id || !/^\d+$/.test(id)) {
+        status.textContent = 'ไม่พบหมายเลขคำสั่งซื้อที่ถูกต้อง กรุณาเลือกคำสั่งซื้อจากรายการอีกครั้ง';
+        status.tabIndex = 0;
+        actions.hidden = false;
+        return;
+    }
     try {
         const result = await API.get('/orders/' + encodeURIComponent(id));
         if (!result.success || !result.data) throw new Error(result.message || 'ไม่พบคำสั่งซื้อ');
         managedOrder = result.data;
         renderOrderDetails(managedOrder);
         document.getElementById('order-page-content').hidden = false;
-        status.textContent = '';
-    } catch (error) { status.textContent = 'โหลดคำสั่งซื้อไม่สำเร็จ: ' + error.message; }
+        status.textContent = 'โหลดคำสั่งซื้อ #ORD-' + managedOrder.id + ' แล้ว';
+        status.classList.add('sr-only');
+    } catch (error) {
+        status.textContent = 'โหลดคำสั่งซื้อไม่สำเร็จ: ' + error.message;
+        status.tabIndex = 0;
+        actions.hidden = false;
+        document.getElementById('order-retry').hidden = false;
+    }
 }
+document.getElementById('order-retry').addEventListener('click', () => window.location.reload());
+
+function updateShippingHint() {
+    const saved = managedOrder.status;
+    const selected = shippingStatus.value;
+    document.getElementById('ship-status-hint').textContent = 'สถานะที่บันทึกไว้ ' + TJFormat.sellerShippingLabel(saved) +
+        (selected && selected !== saved ? ' เปลี่ยนเป็น ' + TJFormat.sellerShippingLabel(selected) : '');
+}
+shippingStatus.addEventListener('change', updateShippingHint);
+
+function renderSavedOrderStatus(order) {
+    const status = TJFormat.sellerShippingLabel(order.status);
+    document.getElementById('order-shipping-state').textContent = status;
+    updateShippingHint();
+    document.getElementById('order-courier-state').textContent = order.courier_name || 'ยังไม่ระบุ';
+    document.getElementById('order-tracking-state').textContent = order.tracking_number || 'ยังไม่ระบุ';
+    document.getElementById('order-payment-state').textContent = TJFormat.sellerPaymentLabel(
+        order.payment?.method || order.payment_method, order.payment?.status
+    );
+    const summary = document.getElementById('order-status-summary');
+    summary.setAttribute('aria-label', 'คำสั่งซื้อ ' + order.id + ' ' +
+        Array.from(summary.querySelectorAll('dt'), term => term.textContent + ' ' + term.nextElementSibling.textContent).join(', '));
+}
+
 function renderOrderDetails(order) {
     const setText = (id, value) => { document.getElementById(id).textContent = value || '—'; };
     const money = value => TJFormat.money(value);
+    document.getElementById('seller-order-title').textContent = 'รายละเอียดคำสั่งซื้อ #ORD-' + order.id;
+    shippingStatus.value = order.status;
+    if (shippingStatus.selectedIndex < 0) shippingStatus.value = '';
+    renderSavedOrderStatus(order);
     setText('order-recipient-name', order.shipping_name || order.buyer_name);
     setText('order-recipient-phone', order.shipping_phone);
     setText('order-recipient-address', order.shipping_address);
@@ -62,11 +110,14 @@ function renderOrderDetails(order) {
         const amount = document.createElement('strong');
         amount.className = 'order-item-amount';
         amount.textContent = money(item.subtotal);
+        row.tabIndex = 0;
+        row.setAttribute('aria-label', `${item.product_name || 'สินค้า'} จำนวน ${Number(item.quantity) || 0} ชิ้น ราคาชิ้นละ ${TJFormat.number(item.unit_price)} บาท รวม ${TJFormat.number(item.subtotal)} บาท`);
         row.append(product, quantity, amount);
         items.append(row);
     });
     if (!items.children.length) {
         const empty = document.createElement('li');
+        empty.tabIndex = 0;
         empty.textContent = 'ไม่มีรายการสินค้า';
         items.append(empty);
     }
@@ -74,34 +125,100 @@ function renderOrderDetails(order) {
     setText('order-shipping-cost', money(order.shipping_cost));
     setText('order-tip', money(order.tip_amount));
     setText('order-grand-total', money(order.grand_total));
+    const totals = document.querySelector('.order-totals');
+    totals.setAttribute('aria-label', Array.from(totals.querySelectorAll('dt'), term =>
+        term.textContent + ' ' + term.nextElementSibling.textContent.replace('฿', '') + ' บาท').join(', '));
     document.getElementById('order-notes-section').hidden = !order.notes;
     setText('order-notes', order.notes);
     document.getElementById('order-breadcrumb').textContent = 'รายละเอียด #ORD-' + order.id;
     document.title = 'รายละเอียดคำสั่งซื้อ #ORD-' + order.id + ' | ตลาดใจ';
     document.getElementById('ship-order-id').value = order.id;
-    document.getElementById('ship-status-select').value = order.status;
-    document.getElementById('ship-tracking').value = order.tracking_number || '';
-    document.getElementById('ship-courier').value = order.courier_name || '';
+    shippingTracking.value = order.tracking_number || '';
+    shippingCourier.value = order.courier_name || '';
 }
+
+function validateShippingField(field) {
+    let error = '';
+    if (field === shippingStatus) {
+        if (!field.value) error = 'กรุณาเลือกสถานะการจัดส่งก่อนบันทึก';
+    } else if (Array.from(field.value.trim()).length > 100) {
+        error = field === shippingTracking
+            ? 'กรุณาตรวจสอบหมายเลขพัสดุให้ยาวไม่เกิน 100 ตัวอักษร'
+            : 'กรุณาย่อชื่อบริษัทขนส่งให้เหลือไม่เกิน 100 ตัวอักษร';
+    }
+    document.getElementById(field.id + '-error').textContent = error;
+    if (error) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+    return !error;
+}
+
+const shippingFields = [shippingStatus, shippingCourier, shippingTracking];
+let shippingEdited = false;
+shippingFields.forEach(field => field.addEventListener('input', () => {
+    shippingEdited = true;
+    if (field.hasAttribute('aria-invalid')) validateShippingField(field);
+    if (!saveButton.hasAttribute('aria-disabled')) {
+        saveStatus.textContent = '';
+        saveError.textContent = '';
+    }
+}));
+
+function confirmShippingChange(order, status) {
+    if (status === order.status) return true;
+    const delivered = value => ['delivered', 'completed'].includes(value);
+    const cancelled = status === 'cancelled' || order.status === 'cancelled';
+    const cod = (order.payment?.method || order.payment_method) === 'cod';
+    if (!cancelled && !(cod && delivered(status) !== delivered(order.status))) return true;
+    const payment = status === 'cancelled' ? 'ยกเลิก' : cod && !delivered(status) ? 'รอชำระเงิน' : 'ชำระแล้ว';
+    const paymentNotice = order.payment
+        ? `ระบบจะบันทึกสถานะการชำระเงินเป็น “${payment}”`
+        : 'คำสั่งซื้อนี้ยังไม่มีข้อมูลยืนยันการชำระเงิน';
+    return window.confirm(
+        `ยืนยันเปลี่ยนสถานะคำสั่งซื้อ #ORD-${order.id} จาก “${TJFormat.sellerShippingLabel(order.status)}” เป็น “${TJFormat.sellerShippingLabel(status)}” และแจ้งผู้ซื้อหรือไม่?\n${paymentNotice}`
+    );
+}
+
 async function handleSaveShipping(event) {
     event.preventDefault();
-    if (!managedOrder) return;
-    const button = event.target.querySelector('button[type="submit"]');
-    const message = document.getElementById('order-save-status');
-    button.disabled = true;
-    message.textContent = 'กำลังบันทึก...';
+    if (!managedOrder || saveButton.hasAttribute('aria-disabled')) return;
+    saveError.textContent = '';
+    saveStatus.textContent = '';
+    const invalid = shippingFields.filter(field => !validateShippingField(field));
+    if (invalid.length) {
+        invalid[0].focus();
+        saveError.textContent = `กรุณาแก้ไขข้อมูล ${invalid.length} ช่องก่อนบันทึก ` +
+            document.getElementById(invalid[0].id + '-error').textContent;
+        return;
+    }
+    const payload = {
+        status: shippingStatus.value,
+        tracking_number: shippingTracking.value.trim(),
+        courier_name: shippingCourier.value.trim()
+    };
+    if (!confirmShippingChange(managedOrder, payload.status)) {
+        saveStatus.textContent = 'ยังไม่ได้บันทึกการเปลี่ยนแปลง';
+        shippingStatus.focus();
+        return;
+    }
+    // Keep keyboard focus on the button while preventing duplicate submissions.
+    saveButton.setAttribute('aria-disabled', 'true');
+    shippingEdited = false;
+    saveStatus.textContent = 'กำลังบันทึก...';
     try {
-        const payload = {
-            status: document.getElementById('ship-status-select').value,
-            tracking_number: document.getElementById('ship-tracking').value.trim(),
-            courier_name: document.getElementById('ship-courier').value.trim()
-        };
-        if (!payload.status) throw new Error('กรุณาเลือกสถานะคำสั่งซื้อ');
         const result = await API.put('/orders/' + encodeURIComponent(managedOrder.id) + '/status', payload);
-        if (!result.success) throw new Error(result.message || 'บันทึกไม่สำเร็จ');
-        managedOrder = { ...managedOrder, ...payload };
-        message.textContent = 'บันทึกคำสั่งซื้อเรียบร้อยแล้ว';
-    } catch (error) { message.textContent = 'บันทึกไม่สำเร็จ: ' + error.message; }
-    finally { button.disabled = false; }
+        if (!result.success || !result.data) throw new Error(result.message || 'ไม่พบข้อมูลยืนยันจากระบบ');
+        managedOrder = result.data;
+        renderSavedOrderStatus(managedOrder);
+        saveStatus.textContent = `บันทึกคำสั่งซื้อ #ORD-${managedOrder.id} แล้ว สถานะการจัดส่ง · ${TJFormat.sellerShippingLabel(managedOrder.status)} การชำระเงิน · ${document.getElementById('order-payment-state').textContent}` +
+            (shippingEdited ? ' ข้อมูลที่แก้ไขระหว่างรอบันทึกยังไม่ได้ส่ง กรุณาตรวจสอบและบันทึกอีกครั้ง' : '');
+    } catch (error) {
+        saveStatus.textContent = '';
+        saveError.textContent = 'บันทึกไม่สำเร็จ: ' + error.message + ' ข้อมูลยังอยู่ในแบบฟอร์ม กรุณาลองบันทึกอีกครั้ง';
+    } finally {
+        saveButton.removeAttribute('aria-disabled');
+        if (document.activeElement === saveButton) {
+            (saveError.textContent ? saveError : saveStatus).scrollIntoView({ block: 'nearest' });
+        }
+    }
 }
 initSellerOrder();

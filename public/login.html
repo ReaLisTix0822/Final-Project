@@ -512,11 +512,11 @@
         .reg-docs-help { margin: 0 0 10px; font-size: 1rem; line-height: 1.6; color: var(--color-text-muted); }
         .reg-doc-field + .reg-doc-field { margin-top: 10px; }
         .reg-doc-field > label:first-child { display: block; font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
-        .reg-doc-drop { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-divider); border-radius: 8px; background: var(--color-surface); color: var(--color-primary); cursor: pointer; font-size: 1rem; }
+        .reg-doc-drop { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-primary); cursor: pointer; font-size: 1rem; }
         .reg-doc-drop:hover { border-color: var(--color-primary); background: var(--color-primary-soft); }
         .reg-doc-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-        .reg-doc-input:focus-visible + * , .reg-doc-field:focus-within .reg-doc-drop { outline: 3px solid var(--color-focus); outline-offset: 2px; }
-        .reg-doc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-muted); }
+        .reg-doc-field:has(.reg-doc-input:focus) .reg-doc-drop { outline: 3px solid var(--color-focus); outline-offset: 2px; box-shadow: 0 0 0 7px var(--color-focus-line); }
+        .reg-doc-name { min-width: 0; overflow-wrap: anywhere; color: var(--color-text-muted); }
         .reg-doc-drop.has-file { border-color: var(--color-primary); background: var(--color-primary-soft); }
         .reg-doc-drop.has-file .reg-doc-name { color: var(--color-primary-hover); font-weight: 700; }
 
@@ -524,7 +524,7 @@
         .seller-pending-panel { text-align: center; padding: 0.5rem 0 0; }
         .seller-pending-icon { display: inline-grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--color-warning-bg); color: var(--color-accent); margin-bottom: 0.75rem; }
         .seller-pending-panel h3 { margin: 0 0 0.5rem; font-size: 1.25rem; color: var(--brand-dark, var(--color-primary-hover)); }
-        .seller-pending-panel h3:focus { outline: none; }
+        .seller-pending-panel h3:focus { outline: 3px solid var(--color-primary); outline-offset: 3px; }
         .seller-pending-panel > p { margin: 0 auto 1.25rem; max-width: 380px; color: var(--color-text-muted); line-height: 1.7; font-size: 1rem; }
         .seller-pending-panel dl { margin: 0 0 1.25rem; padding: 0.25rem 1rem; text-align: left; background: var(--color-primary-soft); border: 1px solid var(--color-divider); border-radius: 14px; }
         .seller-pending-panel dl div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--color-divider); font-size: 1rem; }
@@ -586,18 +586,55 @@
         .password-strength-text { margin: 0; font-size: 1rem; color: var(--color-text-muted); }
         .password-strength-text b { color: var(--color-text); }
         /* Seller section */
-        .seller-field { margin-bottom: 12px; }
+        .seller-field { min-width: 0; margin-bottom: 12px; }
+        #seller-fields { overflow-wrap: anywhere; }
+        #seller-fields .seller-input { min-width: 0; min-height: 44px; }
+        #seller-fields :is(input, select, button) { scroll-margin-block: 8rem; }
+        #seller-consent-row[hidden] { display: none; }
         .seller-input { width: 100%; padding: 10px 12px; border: 1.5px solid var(--color-border); border-radius: 10px; background: var(--color-surface); font-size: 1rem; font-family: inherit; color: var(--color-text); }
-        .seller-goal-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 10px; }
-        @media (max-width: 480px) { .seller-goal-grid { grid-template-columns: 1fr; } }
+        .seller-goal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 10px; margin-top: .75rem; }
         .reg-doc-picked { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-        .reg-doc-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 4px 4px 12px; border: 1.5px solid var(--color-primary); border-radius: 999px; background: var(--color-surface); font-size: 1rem; color: var(--color-text); }
-        .reg-doc-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .reg-doc-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; padding: 8px; border: 1.5px solid var(--color-primary); border-radius: 10px; background: var(--color-surface); font-size: 1rem; color: var(--color-text); }
+        .reg-doc-chip span { min-width: 0; overflow-wrap: anywhere; }
         .reg-doc-remove { min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--color-error-soft); color: var(--color-error); font: inherit; font-weight: 700; cursor: pointer; }
         .reg-doc-remove:hover { background: var(--color-error); color: var(--color-on-primary); }
         .remember-row { display: flex; align-items: center; gap: 8px; margin-bottom: 1.25rem; min-height: 44px; }
         .remember-row label { font-size: 1rem; color: var(--color-text-muted); cursor: pointer; }
         .btn-auth-submit[aria-busy="true"] { cursor: progress; }
+        /* Keep the registration form usable with large text on narrow screens. */
+        #register-form:has(#reg-role-seller:checked) .role-cards-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+        #register-form .role-card-option, #seller-fields, #seller-fields .reg-docs,
+        #seller-fields .seller-field { min-width: 0; overflow-wrap: anywhere; }
+        .seller-optional { margin-top: 1rem; border-block: 1px solid var(--color-divider); }
+        .seller-optional summary { cursor: pointer; min-height: 44px; padding-block: .65rem; font-weight: 700; color: var(--color-primary); }
+        .seller-optional summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+        #seller-account-title { margin-bottom: .75rem; font-size: 1.125rem; }
+        .auth-card-header:has(#chatbot-trigger-btn) { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+        .auth-card-header #chatbot-trigger-btn { max-width: 100%; min-height: 44px; }
+        .auth-card-header .cb-trigger-badge { display: none; }
+        #register-form:not(:has(#reg-role-seller:checked)) #seller-account-title { display: none; }
+        @media (min-width: 961px) {
+            .auth-showcase-grid:has(#register-panel:not([hidden]) #reg-role-seller:checked) { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+        }
+        @media (max-width: 520px) {
+            .auth-page-wrapper > .container:has(#register-panel:not([hidden]) #reg-role-seller:checked) {
+                min-width: 0; padding-inline: 0; overflow-wrap: anywhere;
+            }
+            #seller-fields, #seller-fields .reg-docs { padding-inline: 10px; }
+            #seller-fields .reg-doc-drop svg { display: none; }
+            .auth-form-card:has(#register-panel:not([hidden]) #reg-role-seller:checked) .auth-segmented-tabs {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+                border-radius: 20px;
+            }
+        }
+        @media (max-width: 400px) {
+            body:has(#register-panel:not([hidden]) #reg-role-seller:checked) .brand-logo {
+                min-width: 44px;
+                min-height: 44px;
+            }
+            body:has(#register-panel:not([hidden]) #reg-role-seller:checked) .taladjai-logo-word { display: none; }
+        }
     </style>
     <link rel="stylesheet" href="/css/brand.css">
     <link rel="stylesheet" href="/css/card-theme.css">
@@ -787,13 +824,14 @@
                                 <label id="role-card-seller" class="role-card-option">
                                     <input type="radio" id="reg-role-seller" value="seller" class="role-card-radio" aria-describedby="reg-role-seller-desc" onchange="onRoleChange('seller')">
                                     <span>
-                                        <span class="role-card-text">ช่างฝีมือ<wbr><span class="nowrap">ผู้ที่มีความพิการ</span></span>
+                                        <span class="role-card-text">ผู้ขาย (ช่างฝีมือที่มีความพิการ)</span>
                                         <span class="role-card-desc" id="reg-role-seller-desc">เปิดร้านขายงานคราฟต์</span>
                                     </span>
                                 </label>
                             </div>
                         </fieldset>
 
+                        <h2 id="seller-account-title">1. ข้อมูลบัญชี</h2>
                         <div class="modern-form-group">
                             <label class="modern-form-label" for="reg-fullname">ชื่อ - นามสกุล <span class="req-mark" aria-hidden="true">*</span></label>
                             <div class="input-icon-wrapper">
@@ -846,11 +884,11 @@
                         </div>
 
                         <!-- Seller details: shown only for "ช่างฝีมือ" (hidden attribute + required set by login.js) -->
-                        <div id="seller-fields" class="seller-details-box" hidden>
-                            <div class="seller-box-title">
+                <div id="seller-fields" class="seller-details-box" data-read-hints role="group" aria-labelledby="seller-fields-title" hidden>
+                            <h2 class="seller-box-title" id="seller-fields-title">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--color-primary)" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-                                <span>ข้อมูลร้านค้าและเป้าหมายพัฒนาอาชีพ</span>
-                            </div>
+                                <span>2. ข้อมูลร้านค้า</span>
+                            </h2>
 
                             <div class="seller-field">
                                 <label class="modern-form-label" for="reg-store-name">ชื่อร้านค้า / แบรนด์งานคราฟต์ <span class="req-mark" aria-hidden="true">*</span></label>
@@ -868,29 +906,36 @@
                                     <option value="physical">ผู้บกพร่องทางร่างกาย</option>
                                     <option value="organization">องค์กรสำหรับผู้ที่มีความพิการ</option>
                                 </select>
-                                <p id="reg-disability-help" class="consent-help">ข้อมูลนี้เป็นข้อมูลอ่อนไหว ถ้าไม่ระบุหรือไม่ยินยอม คุณยังเปิดร้านและขายสินค้าได้ตามปกติ แต่ร้านจะไม่แสดงในการค้นหาตามกลุ่มความพิการและระบบจับคู่</p>
-                                <div class="consent-check">
-                                    <input type="checkbox" id="reg-disability-consent" aria-describedby="reg-disability-consent-error">
+                                <p id="reg-disability-help" class="consent-help">หากเลือกกลุ่มความพิการ ต้องให้ความยินยอมในการเก็บข้อมูลนี้ หากไม่ยินยอม ให้เลือก “ไม่ระบุ” คุณยังสมัครขายสินค้าได้ แต่ร้านจะไม่แสดงในการค้นหาตามกลุ่มความพิการและระบบจับคู่</p>
+                                <div id="seller-consent-row" class="consent-check" hidden>
+                                    <input type="checkbox" id="reg-disability-consent" aria-describedby="reg-disability-help reg-disability-consent-error">
                                     <label for="reg-disability-consent">ยินยอมให้เก็บข้อมูลประเภทความพิการ เพื่อใช้แสดงเรื่องราวของร้านและระบบจับคู่ <a href="/privacy" target="_blank" rel="noopener">อ่านนโยบายความเป็นส่วนตัว<span class="sr-only"> (เปิดในแท็บใหม่)</span></a></label>
                                 </div>
                                 <p id="reg-disability-consent-error" class="field-error"></p>
                             </div>
 
-                            <div class="seller-goal-grid">
-                                <div class="seller-field">
-                                    <label class="modern-form-label" for="reg-goal-title">เป้าหมายที่ต้องการพัฒนา</label>
-                                    <input type="text" id="reg-goal-title" data-voice-input class="seller-input" placeholder="เช่น ซื้อเครื่องตัดไม้ไผ่" aria-describedby="reg-goal-title-hint">
-                                    <p id="reg-goal-title-hint" class="field-hint">เช่น ซื้อเครื่องตัดไม้ไผ่</p>
+                            <details class="seller-optional">
+                                <summary>ปรับเป้าหมายการสนับสนุน (ไม่บังคับ)</summary>
+                                <div class="seller-goal-grid">
+                                    <div class="seller-field">
+                                        <label class="modern-form-label" for="reg-goal-title">เป้าหมายที่ต้องการพัฒนา</label>
+                                        <input type="text" id="reg-goal-title" data-voice-input class="seller-input" placeholder="เช่น ซื้อเครื่องตัดไม้ไผ่" aria-describedby="reg-goal-title-hint">
+                                        <p id="reg-goal-title-hint" class="field-hint">เช่น ซื้อเครื่องตัดไม้ไผ่</p>
+                                    </div>
+                                    <div class="seller-field">
+                                        <label class="modern-form-label" for="reg-goal-target">เป้าหมาย (บาท)</label>
+                                        <input type="number" id="reg-goal-target" class="seller-input" value="20000" min="0.01" step="0.01" inputmode="decimal" aria-describedby="reg-goal-target-hint reg-goal-target-error">
+                                        <p id="reg-goal-target-hint" class="field-hint">ระบุยอดมากกว่า 0 บาท หากเว้นว่างจะใช้ 20,000 บาท</p>
+                                        <p id="reg-goal-target-error" class="field-error"></p>
+                                    </div>
                                 </div>
-                                <div class="seller-field">
-                                    <label class="modern-form-label" for="reg-goal-target">เป้าหมาย (บาท)</label>
-                                    <input type="number" id="reg-goal-target" class="seller-input" value="20000" min="0" inputmode="numeric">
-                                </div>
-                            </div>
+                            </details>
+                            <p class="field-hint">หากไม่ระบุยอด ระบบจะตั้งเป้าหมายไว้ที่ 20,000 บาท</p>
 
                             <fieldset class="reg-docs" aria-describedby="reg-docs-help">
-                                <legend class="reg-docs-title">เอกสารยืนยันตัวตน</legend>
+                                <legend class="reg-docs-title">3. เอกสารยืนยันตัวตน</legend>
                                 <p id="reg-docs-help" class="reg-docs-help">ผู้ดูแลระบบใช้ตรวจสอบก่อนอนุมัติร้านค้า ไม่แสดงต่อสาธารณะ · รองรับ PDF, JPG, PNG, WebP ไม่เกิน 5 MB ต่อไฟล์</p>
+                                <p id="seller-doc-status" class="sr-only" role="status" aria-atomic="true"></p>
 
                                 <div class="reg-doc-field">
                                     <label for="reg-id-document"><span id="reg-id-document-label">บัตรประจำตัวคนพิการ</span> <span class="req-mark" aria-hidden="true">*</span></label>
