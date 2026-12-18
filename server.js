@@ -4,6 +4,7 @@ const cors = require('cors');
 const path = require('path');
 const db = require('./config/database');
 const errorHandler = require('./middleware/errorHandler');
+const { warnIfDemoFlagInProduction } = require('./services/demoMode');
 
 // Route modules
 const authRoutes = require('./routes/auth');
@@ -134,6 +135,7 @@ app.use(errorHandler);
 async function startServer() {
     try {
         console.log('🚀 Initializing Database and Marketplace Data...');
+        warnIfDemoFlagInProduction();
         await db.init();
         
         app.listen(PORT, () => {

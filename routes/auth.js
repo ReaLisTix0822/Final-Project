@@ -13,6 +13,7 @@ const { documentUpload, hasIdDocument, saveStoreDocuments } = require('../servic
 const { withStoreVideo } = require('../services/storeVideos');
 const { CONSENT_REQUIRED_MESSAGE, isConsentGiven, giveConsent, withdrawConsent, getConsent } = require('../services/consent');
 const { deleteStoreDocuments } = require('../services/storeDocuments');
+const { isDemoModeEnabled } = require('../services/demoMode');
 
 // Multer Storage Configuration for User Avatars
 const uploadDir = path.join(__dirname, '../public/uploads/avatars');
@@ -196,7 +197,7 @@ async function sendLoginSuccess(req, res, user) {
 }
 
 // Demo accounts for the 1-click buttons on the login page. Only the KEY is sent from the browser;
-// e-mails stay on the server and no password is needed. Works only when DEMO_MODE=true in .env.
+// e-mails stay on the server and no password is needed. Works only when DEMO_MODE=true AND NODE_ENV is not production.
 const DEMO_ACCOUNTS = {
     admin: 'admin@inclusive-market.org',
     buyer: 'buyer.anurak@gmail.com',
@@ -207,14 +208,17 @@ const DEMO_ACCOUNTS = {
 };
 
 // GET /api/auth/demo-accounts - Is 1-click demo login available?
+// (เปิดได้เฉพาะตอนพัฒนา: ใน production ตอบ enabled: false เสมอ)
 router.get('/demo-accounts', (req, res) => {
-    res.json({ success: true, enabled: process.env.DEMO_MODE === 'true', accounts: process.env.DEMO_MODE === 'true' ? Object.keys(DEMO_ACCOUNTS) : [] });
+    const enabled = isDemoModeEnabled();
+    res.json({ success: true, enabled, accounts: enabled ? Object.keys(DEMO_ACCOUNTS) : [] });
 });
 
 // POST /api/auth/demo-login { account: 'admin' | 'buyer' | 'seller_visual' | ... }
+// เข้าสู่ระบบโดยไม่ใช้รหัสผ่าน จึงต้องปิดใน production เสมอ (ตอบ 404 เหมือนไม่มี route นี้)
 router.post('/demo-login', async (req, res, next) => {
     try {
-        if (process.env.DEMO_MODE !== 'true') {
+        if (!isDemoModeEnabled()) {
             return res.status(404).json({ success: false, message: 'ปิดการเข้าสู่ระบบด่วน (Demo) อยู่' });
         }
         const email = DEMO_ACCOUNTS[String(req.body.account || req.body.role || '')];

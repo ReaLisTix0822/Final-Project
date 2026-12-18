@@ -1,6 +1,17 @@
 const fs = require('fs');
 const path = require('path');
 const { getSeedData } = require('../db/seed');
+// บัญชีและรหัสผ่านเดโมที่เขียนไว้ใน db/seed.js (เปิดเผยอยู่ใน repo จึงห้ามมีใน production)
+const DEMO_DEFAULT_PASSWORDS = ['admin123', 'password123'];
+const DEMO_ACCOUNT_EMAILS = [
+    'admin@inclusive-market.org',
+    'somchai.blindcraft@gmail.com',
+    'wilai.deafcraft@gmail.com',
+    'ekkachai.woodart@gmail.com',
+    'nattapong.artheart@gmail.com',
+    'buyer.anurak@gmail.com',
+    'buyer.kanokwan@gmail.com'
+];
 
 let dbDriver = null; // 'mysql' or 'sqlite'
 let pool = null;
@@ -60,6 +71,7 @@ class Database {
         }
 
         await this.backfillLinkedTables();
+        await this.assertNoDemoAccountsInProduction();
     }
 
     // Fill the linked tables (payments, tips, shipping_tracking, product_images, product_3d_models)
@@ -379,6 +391,8 @@ class Database {
     }
 
     async seedAll() {
+        // production ห้ามใส่ข้อมูลเดโม (มีบัญชี admin123 / password123) ให้สร้างเฉพาะแอดมินคนแรก
+        if (process.env.NODE_ENV === 'production') return this.seedProduction();
         const seed = await getSeedData();
 
         for (const u of seed.users) {
@@ -520,6 +534,73 @@ class Database {
         // above by alignWith32TableDesign() right after seeding
 
         console.log('✅ [Database] Seed data successfully populated!');
+    }
+
+        // ใช้เฉพาะ NODE_ENV=production ตอนฐานข้อมูลยังว่าง: ไม่ใส่ข้อมูลเดโมเลย
+    // สร้างแค่ผู้ดูแลระบบคนแรก (จาก ADMIN_EMAIL / ADMIN_PASSWORD ใน .env) กับหมวดหมู่สินค้าพื้นฐาน
+    async seedProduction() {
+        const email = String(process.env.ADMIN_EMAIL || '').trim();
+        const password = String(process.env.ADMIN_PASSWORD || '');
+
+        let problem = null;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            problem = 'ยังไม่ได้ตั้งค่า ADMIN_EMAIL หรืออีเมลไม่ถูกต้อง';
+        } else if (password.length < 12) {
+            problem = 'ADMIN_PASSWORD ต้องยาวอย่างน้อย 12 ตัวอักษร (หรือยังไม่ได้ตั้งค่า)';
+        } else if (DEMO_DEFAULT_PASSWORDS.includes(password)) {
+            problem = 'ADMIN_PASSWORD เป็นรหัสผ่านตัวอย่างที่เปิดเผยอยู่ใน repo';
+        }
+        if (problem) {
+            throw new Error(
+                `${problem} — ฐานข้อมูลยังว่างและอยู่ในโหมด production จึงยังไม่มีผู้ดูแลระบบคนแรก\n` +
+                'ตั้งค่าใน .env: ADMIN_EMAIL=<อีเมลแอดมิน> และ ADMIN_PASSWORD=<รหัสผ่านยาวอย่างน้อย 12 ตัวอักษร>\n' +
+                'ใช้ครั้งแรกครั้งเดียว หลังเริ่มระบบสำเร็จให้ลบ ADMIN_PASSWORD ออกจาก .env'
+            );
+        }
+
+        const bcrypt = require('bcryptjs');
+        await this.run(
+            `INSERT INTO users (email, password_hash, full_name, role, avatar_url, bio)
+             VALUES (?, ?, ?, 'admin', '/images/default-avatar.svg', ?)`,
+            [email, await bcrypt.hash(password, 10), 'ผู้ดูแลระบบ', 'ผู้ดูแลระบบแพลตฟอร์มตลาดใจ']
+        );
+
+        // หมวดหมู่เป็นข้อมูลอ้างอิงของระบบ (ไม่ใช่ข้อมูลเดโม) ผู้ขายต้องใช้เลือกตอนลงสินค้า
+        const { categories } = await getSeedData();
+        for (const c of categories) {
+            await this.run('INSERT INTO categories (id, name, description, icon) VALUES (?, ?, ?, ?)',
+                [c.id, c.name, c.description, c.icon]);
+        }
+        console.log('✅ [Database] production: สร้างผู้ดูแลระบบคนแรกและหมวดหมู่สินค้าแล้ว (ไม่มีข้อมูลเดโม)');
+    }
+
+    // production: ถ้ายังมีบัญชีเดโมที่ใช้รหัสผ่านตัวอย่างอยู่ในฐานข้อมูล ไม่ยอมเริ่มเซิร์ฟเวอร์
+    // (กรณีฐานข้อมูลเก่าที่เคย seed ตอนพัฒนาไว้) เช็คเฉพาะอีเมลเดโม 7 บัญชี จึงเริ่มระบบได้เร็ว
+    async assertNoDemoAccountsInProduction() {
+        if (process.env.NODE_ENV !== 'production') return;
+
+        const bcrypt = require('bcryptjs');
+        const placeholders = DEMO_ACCOUNT_EMAILS.map(() => '?').join(', ');
+        const accounts = await this.all(
+            `SELECT email, password_hash FROM users WHERE email IN (${placeholders})`, DEMO_ACCOUNT_EMAILS);
+
+        const exposed = [];
+        for (const account of accounts) {
+            for (const demoPassword of DEMO_DEFAULT_PASSWORDS) {
+                if (await bcrypt.compare(demoPassword, account.password_hash)) {
+                    exposed.push(account.email);
+                    break;
+                }
+            }
+        }
+        if (exposed.length) {
+            throw new Error(
+                `พบบัญชีเดโมที่ยังใช้รหัสผ่านตัวอย่างในฐานข้อมูล: ${exposed.join(', ')}\n` +
+                'ไม่ยอมเริ่มเซิร์ฟเวอร์ในโหมด production เพราะรหัสผ่านเหล่านี้เปิดเผยอยู่ใน repo\n' +
+                'วิธีแก้: (1) ใช้ฐานข้อมูลใหม่ที่ว่าง แล้วตั้ง ADMIN_EMAIL / ADMIN_PASSWORD ใน .env หรือ ' +
+                '(2) เปิดในโหมดพัฒนา แล้วเปลี่ยนรหัสผ่านหรือลบบัญชีเหล่านี้ออกก่อน'
+            );
+        }
     }
 
 
