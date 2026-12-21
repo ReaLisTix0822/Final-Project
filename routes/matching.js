@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
 const { PUBLIC_DISABILITY_SQL } = require('../services/consent');
+const { IMAGE_ALT_SQL } = require('../services/productImages');
+const { SUPPORTER_COUNT_SQL } = require('../services/orderRecordService');
 const { optionalUserId } = require('../middleware/auth');
 
 // Save the chosen disability types and the categories behind the chosen product types
@@ -50,6 +52,7 @@ router.post('/recommend', async (req, res, next) => {
         const products = await db.all(`
             SELECT 
                 p.*,
+                ${IMAGE_ALT_SQL} as image_alt,
                 c.name as category_name,
                 c.icon as category_icon,
                 s.id as store_id,
@@ -60,6 +63,7 @@ router.post('/recommend', async (req, res, next) => {
                 s.support_goal_title,
                 s.support_goal_target,
                 s.support_goal_current,
+                ${SUPPORTER_COUNT_SQL} as supporter_count,
                 s.province,
                 s.created_at as store_created_at,
                 AVG(r.rating) as average_rating,   -- NULL when there are no reviews (no fake 5 stars)
@@ -138,6 +142,7 @@ router.post('/recommend', async (req, res, next) => {
                     support_goal_title: p.support_goal_title,
                     support_goal_target: p.support_goal_target,
                     support_goal_current: p.support_goal_current,
+                    supporter_count: p.supporter_count,
                     province: p.province,
                     top_product_name: p.name,
                     top_product_image: p.image_url,

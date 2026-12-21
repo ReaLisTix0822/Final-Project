@@ -12,6 +12,8 @@ const { cleanPhone, PHONE_ERROR } = require('../services/phone');
 const { documentUpload, hasIdDocument, saveStoreDocuments } = require('../services/storeDocuments');
 const { withStoreVideo } = require('../services/storeVideos');
 const { CONSENT_REQUIRED_MESSAGE, isConsentGiven, giveConsent, withdrawConsent, getConsent } = require('../services/consent');
+const passwordReset = require('../services/passwordReset');
+const { CONTACT_WAYS, requestReset, resetPassword } = passwordReset;
 const { deleteStoreDocuments } = require('../services/storeDocuments');
 
 // Multer Storage Configuration for User Avatars
@@ -54,7 +56,7 @@ router.post('/register', documentUpload, async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน (อีเมล, รหัสผ่าน, ชื่อ-นามสกุล)' });
         }
         if (!isConsentGiven(req.body.accept_terms)) {
-            return res.status(400).json({ success: false, message: 'กรุณายอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว' });
+            return res.status(400).json({ success: false, message: 'กรุณาติ๊กรับทราบนโยบายความเป็นส่วนตัว' });
         }
 
         const phoneDigits = cleanPhone(req.body.phone);
@@ -113,10 +115,11 @@ router.post('/register', documentUpload, async (req, res, next) => {
                     userId,
                     store_name || `ร้านค้าของ ${full_name}`,
                     disabilityType,
-                    story || 'ช่างฝีมือผู้สร้างสรรค์ผลงานด้วยความมุ่งมั่นและประณีต',
-                    craft_technique || 'งานฝีมือแฮนด์เมดประณีต',
-                    support_goal_title || 'ระดมทุนสนับสนุนอุปกรณ์และวัตถุดิบในการผลิต',
-                    parseFloat(support_goal_target) || 10000.00,
+                    // Left blank by the seller = stays blank (pages hide a missing story or goal; nothing is made up)
+                    String(story || '').trim(),
+                    String(craft_technique || '').trim() || null,
+                    String(support_goal_title || '').trim().slice(0, 200) || null,
+                    Math.max(0, parseFloat(support_goal_target) || 0),
                     phoneDigits,
                     '/images/default-avatar.svg'
                 ]
@@ -162,7 +165,7 @@ router.post('/register', documentUpload, async (req, res, next) => {
 // One row per sign-in attempt on a known account (never throws: logging must not block a login)
 async function recordLogin(req, userId, status) {
     try {
-        const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64);
+        const ip = String(req.ip || '').slice(0, 64);
         await db.run('INSERT INTO login_history (user_id, status, ip_address, user_agent) VALUES (?, ?, ?, ?)',
             [userId, status, ip, String(req.headers['user-agent'] || '').slice(0, 255)]);
         if (status === 'success') await db.run('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?', [userId]);
@@ -247,6 +250,75 @@ router.post('/login', async (req, res, next) => {
         }
 
         await sendLoginSuccess(req, res, user);
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /api/auth/forgot-password { email, contact_by: 'call' | 'sms' | 'email' } - Asks an admin for a one-time code.
+// The answer is always the same, so it does not show which e-mails have an account.
+router.post('/forgot-password', async (req, res, next) => {
+    try {
+        const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+        if (!email || email.length > 191) return res.status(400).json({ success: false, message: 'กรุณากรอกอีเมลที่ใช้สมัคร' });
+        const contactBy = req.body.contact_by ?? 'call';
+        if (!CONTACT_WAYS.includes(contactBy)) return res.status(400).json({ success: false, message: 'กรุณาเลือกวิธีติดต่อกลับ' });
+        await requestReset(email, contactBy);
+        res.json({ success: true, message: 'รับคำขอแล้ว ถ้าอีเมลนี้มีบัญชีอยู่ ผู้ดูแลระบบจะติดต่อกลับตามช่องทางที่เลือก เพื่อยืนยันตัวตนและแจ้งรหัส' });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /api/auth/forgot-password/email { email } - Mails a 6-digit code at once (the usual way, no admin needed).
+// The answer is the same for every e-mail and is sent before the mail goes out, so neither the words nor the timing
+// show which e-mails have an account.
+router.post('/forgot-password/email', async (req, res, next) => {
+    try {
+        const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+        if (!email || email.length > 191) return res.status(400).json({ success: false, message: 'กรุณากรอกอีเมลที่ใช้สมัคร' });
+        if (!passwordReset.ipAllowed(req.ip)) return res.status(429).json({ success: false, message: 'ขอรหัสบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่' });
+        res.json({
+            success: true,
+            message: `ถ้ามีบัญชีที่ใช้อีเมลนี้ เราส่งรหัส 6 หลักไปให้แล้ว ใช้ได้ ${passwordReset.EMAIL_VALID_MINUTES} นาที ถ้าไม่เห็นอีเมล ให้ดูในโฟลเดอร์จดหมายขยะ`,
+            resend_after: passwordReset.EMAIL_RESEND_SECONDS
+        });
+        passwordReset.emailCode(email).catch(err => console.warn('[Mail] Code not sent:', err.message));
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /api/auth/verify-reset-code { email, code } - Step 2 of the page: tells whether the code is right, does not use it up
+router.post('/verify-reset-code', async (req, res, next) => {
+    try {
+        const { email, code } = req.body;
+        if (![email, code].every(value => typeof value === 'string' && value.trim())) {
+            return res.status(400).json({ success: false, message: 'กรุณากรอกรหัส 6 หลักที่ได้รับทางอีเมล' });
+        }
+        if (!await passwordReset.checkCode(email.trim(), code)) {
+            return res.status(400).json({ success: false, message: 'รหัสไม่ถูกต้องหรือหมดอายุแล้ว ถ้ากรอกผิดครบ 5 ครั้งต้องขอรหัสใหม่' });
+        }
+        res.json({ success: true, message: 'รหัสถูกต้อง ตั้งรหัสผ่านใหม่ได้เลย' });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /api/auth/reset-password { email, code, new_password }
+router.post('/reset-password', async (req, res, next) => {
+    try {
+        const { email, code, new_password } = req.body;
+        if (![email, code, new_password].every(value => typeof value === 'string' && value.trim())) {
+            return res.status(400).json({ success: false, message: 'กรุณากรอกอีเมล รหัส และรหัสผ่านใหม่ให้ครบ' });
+        }
+        if (new_password.length < 8 || Buffer.byteLength(new_password) > 72) {
+            return res.status(400).json({ success: false, message: 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร และไม่ยาวเกินไป (ภาษาอังกฤษไม่เกิน 72 ตัว)' });
+        }
+        if (!await resetPassword(email.trim(), code, new_password)) {
+            return res.status(400).json({ success: false, message: 'รหัสไม่ถูกต้องหรือหมดอายุแล้ว ถ้ากรอกผิดครบ 5 ครั้งต้องส่งคำขอใหม่' });
+        }
+        res.json({ success: true, message: 'ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย' });
     } catch (err) {
         next(err);
     }
@@ -475,9 +547,12 @@ router.delete('/account', authenticate, async (req, res, next) => {
             await db.run("UPDATE stores SET phone = NULL, address = NULL, verification_status = 'closed' WHERE id = ?", [store.id]);
             await db.run('UPDATE products SET is_active = 0 WHERE store_id = ?', [store.id]);
         }
-        for (const table of ['addresses', 'cart_items', 'favorites', 'notifications', 'login_history', 'matching_preferences', 'accessibility_settings']) {
+        for (const table of ['addresses', 'cart_items', 'favorites', 'notifications', 'login_history', 'matching_preferences', 'accessibility_settings', 'password_resets', 'product_questions',
+                           'review_votes', 'notification_preferences', 'push_subscriptions']) {
             await db.run(`DELETE FROM ${table} WHERE user_id = ?`, [userId]);
         }
+        // Reports about the website stay, without who sent them
+        await db.run('UPDATE accessibility_feedback SET user_id = NULL WHERE user_id = ?', [userId]);
         // Finished orders stay for the accounts, without the buyer's name, phone and address
         await db.run(`UPDATE orders SET shipping_name = 'ผู้ใช้ที่ลบบัญชีแล้ว', shipping_phone = '-',
                       shipping_address = '(ลบตามคำขอของเจ้าของข้อมูล)' WHERE buyer_id = ?`, [userId]);

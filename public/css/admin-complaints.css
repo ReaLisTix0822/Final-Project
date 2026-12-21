@@ -49,3 +49,7 @@
 .acm-tab-count { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: var(--bg-card-hover); font-size: 0.875rem; text-align: center; }
 .acm-tabs button[aria-selected="true"] .acm-tab-count { background: var(--brand-dark); color: var(--color-on-primary); }
 [role="tabpanel"][hidden] { display: none; }
+
+/* Accessibility reports tab (accessibility_feedback) */
+.a11y-fb-heading { margin: 0 0 4px; font-size: 1.15rem; color: var(--brand-dark); }
+.a11y-fb-text { min-width: 16rem; white-space: pre-wrap; overflow-wrap: anywhere; }

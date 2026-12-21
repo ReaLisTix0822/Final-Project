@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const history = initSearchHistory(form, input);
     form.addEventListener('submit', (event) => {
         input.value = input.value.trim();
+        if (!input.value && !input.required && event.defaultPrevented) return;   // products page: an empty box shows everything
         if (!input.value) {
             event.preventDefault();
             input.setCustomValidity('กรุณาพิมพ์คำที่ต้องการค้นหา');

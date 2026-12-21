@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../config/database');
 const { authenticate } = require('../middleware/auth');
 const { notify } = require('../services/notificationService');
+const { SUPPORTER_COUNT_SQL } = require('../services/orderRecordService');
 
 // POST /api/tips - Send a direct tip to a store (outside of an order)
 router.post('/', authenticate, async (req, res, next) => {
@@ -28,13 +29,14 @@ router.post('/', authenticate, async (req, res, next) => {
             link: '/seller-dashboard.html?tab=goal'
         });
 
-        const updated = await db.get('SELECT support_goal_current, support_goal_target FROM stores WHERE id = ?', [storeId]);
+        const updated = await db.get(`SELECT s.support_goal_current, s.support_goal_target, ${SUPPORTER_COUNT_SQL} as supporter_count FROM stores s WHERE s.id = ?`, [storeId]);
         res.status(201).json({
             success: true,
             message: `ขอบพระคุณที่ร่วมสนับสนุน ฿${amount.toLocaleString()} แก่ ${store.store_name}`,
             data: {
                 support_goal_current: Number(updated.support_goal_current),
-                support_goal_target: Number(updated.support_goal_target)
+                support_goal_target: Number(updated.support_goal_target),
+                supporter_count: Number(updated.supporter_count)
             }
         });
     } catch (err) {

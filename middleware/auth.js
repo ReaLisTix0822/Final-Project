@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const db = require('../config/database');
+const { lastResetAt } = require('../services/passwordReset');
 
 // ===== JWT_SECRET =====
 // ห้ามมีค่าสำรองที่เขียนไว้ในโค้ด: ถ้าไม่ตั้งค่า / ตั้งสั้นไป / ใช้ค่าตัวอย่าง
@@ -67,6 +68,11 @@ const authenticate = async (req, res, next) => {
             return res.status(401).json({ success: false, message: 'ไม่พบบัญชีผู้ใช้งานในระบบ' });
         }
         delete user.deleted_at;
+        // "Forgot password" was used: everyone who signed in before that must sign in again
+        const resetAt = await lastResetAt(user.id);
+        if (resetAt && decoded.iat < resetAt) {
+            return res.status(401).json({ success: false, message: 'รหัสผ่านถูกตั้งใหม่แล้ว กรุณาเข้าสู่ระบบอีกครั้ง' });
+        }
 
         req.user = user;
 

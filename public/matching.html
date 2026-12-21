@@ -55,21 +55,22 @@
         }
 
         .step-dot {
-            width: 8px;
-            height: 8px;
+            width: 10px;
+            height: 10px;
             border-radius: 50%;
-            background-color: var(--color-surface-alt);
+            background-color: var(--color-surface);
+            border: 1.5px solid var(--color-border);
             transition: all 0.25s ease;
         }
 
         .step-dot.active {
             background-color: var(--primary);
-            width: 10px;
-            height: 10px;
+            border-color: var(--primary);
         }
 
         .step-dot.completed {
             background-color: var(--brand-dark);
+            border-color: var(--brand-dark);
         }
 
         .step-divider-line {
@@ -202,7 +203,6 @@
         .match-store-goal .goal-progress-bar { height:8px; }
         .match-store-goal-meta { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin:8px 0 0; font-size: 0.875rem; color:var(--text-muted); }
         .match-store-goal-meta b { color:var(--brand-dark); }
-        .match-store-goal-meta .match-store-goal-percent { color:var(--primary); font-size:.95rem; }
         .match-store-cta { width:100%; margin-top:auto; font-size: 1rem; border-radius:9999px; justify-content:center; }
         body.matching-page {
             min-height:100vh;
@@ -298,7 +298,7 @@
 <div id="step-panel-2" class="wizard-panel" style="display:none;"><div class="step-num-label">คำถามที่ 2 จาก 5</div><h2 class="step-question-text">ซื้อไปเพื่ออะไร?</h2><div class="step-help-text">เลือก 1 ข้อที่ตรงกับคุณ</div><div class="pill-options-wrap" role="group" aria-label="ซื้อไปเพื่ออะไร?"><button type="button" class="option-pill-btn selected" aria-pressed="true" onclick="selectSinglePill(this, 'purpose', 'self')">ใช้เอง</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="selectSinglePill(this, 'purpose', 'gift')">เป็นของขวัญ</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="selectSinglePill(this, 'purpose', 'support')">สนับสนุนช่างฝีมือ</button></div></div>
 <div id="step-panel-3" class="wizard-panel" style="display:none;"><div class="step-num-label">คำถามที่ 3 จาก 5</div><h2 class="step-question-text">มีงบประมาณเท่าไหร่?</h2><div class="step-help-text">งบประมาณต่อชิ้น ไม่รวมค่าจัดส่ง</div><div class="pill-options-wrap" role="group" aria-label="มีงบประมาณเท่าไหร่?"><button type="button" class="option-pill-btn" aria-pressed="false" onclick="selectSinglePill(this, 'budget', '300')">ไม่เกิน ฿300</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="selectSinglePill(this, 'budget', '800')">ไม่เกิน ฿800</button><button type="button" class="option-pill-btn selected" aria-pressed="true" onclick="selectSinglePill(this, 'budget', '1500')">ไม่เกิน ฿1,500</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="selectSinglePill(this, 'budget', '3000')">ไม่เกิน ฿3,000</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="selectSinglePill(this, 'budget', '99999')">ไม่จำกัดงบประมาณ</button></div></div>
 <div id="step-panel-4" class="wizard-panel" style="display:none;"><div class="step-num-label">คำถามที่ 4 จาก 5</div><h2 class="step-question-text">อยากสนับสนุนร้านค้าแบบไหน?</h2><div class="step-help-text">เลือก 1 ข้อ เราจะใช้ช่วยเรียงร้านค้าที่แนะนำ</div><div class="pill-options-wrap" role="group" aria-label="อยากสนับสนุนร้านค้าแบบไหน?"><button type="button" class="option-pill-btn" aria-pressed="false" onclick="selectSinglePill(this, 'storePreference', 'new')">ร้านเปิดใหม่</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="selectSinglePill(this, 'storePreference', 'near_goal')">ร้านใกล้ถึงเป้าหมาย</button><button type="button" class="option-pill-btn selected" aria-pressed="true" onclick="selectSinglePill(this, 'storePreference', 'all')">ทุกร้านเท่าเทียมกัน</button></div></div>
-<div id="step-panel-5" class="wizard-panel" style="display:none;"><div class="step-num-label">คำถามที่ 5 จาก 5</div><h2 class="step-question-text">อยากสนับสนุนช่างฝีมือกลุ่มไหน?</h2><div class="step-help-text">เลือกได้มากกว่า 1 ข้อ ร้านของช่างฝีมือกลุ่มที่เลือกจะแสดงก่อน</div><div class="pill-options-wrap" id="disability-type-options" role="group" aria-label="อยากสนับสนุนช่างฝีมือกลุ่มไหน?"><button type="button" class="option-pill-btn" aria-pressed="false" onclick="togglePill(this, 'disabilityTypes', 'visual')">ผู้บกพร่องทางสายตา</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="togglePill(this, 'disabilityTypes', 'hearing')">ผู้บกพร่องทางการได้ยิน</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="togglePill(this, 'disabilityTypes', 'physical')">ผู้บกพร่องทางร่างกาย</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="togglePill(this, 'disabilityTypes', 'organization')">องค์กรสำหรับผู้ที่มีความพิการ</button><button type="button" class="option-pill-btn selected" aria-pressed="true" onclick="togglePill(this, 'disabilityTypes', 'all')">ทุกกลุ่ม</button></div></div>
+<div id="step-panel-5" class="wizard-panel" style="display:none;"><div class="step-num-label">คำถามที่ 5 จาก 5</div><h2 class="step-question-text">อยากสนับสนุนช่างฝีมือกลุ่มไหน?</h2><div class="step-help-text">เลือกได้มากกว่า 1 ข้อ ร้านของช่างฝีมือกลุ่มที่เลือกจะแสดงก่อน</div><div class="pill-options-wrap" id="disability-type-options" role="group" aria-label="อยากสนับสนุนช่างฝีมือกลุ่มไหน?"><button type="button" class="option-pill-btn" aria-pressed="false" onclick="togglePill(this, 'disabilityTypes', 'visual')">ผู้บกพร่องทางการมองเห็น</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="togglePill(this, 'disabilityTypes', 'hearing')">ผู้บกพร่องทางการได้ยิน</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="togglePill(this, 'disabilityTypes', 'physical')">ผู้บกพร่องทางร่างกาย</button><button type="button" class="option-pill-btn" aria-pressed="false" onclick="togglePill(this, 'disabilityTypes', 'organization')">องค์กรสำหรับผู้ที่มีความพิการ</button><button type="button" class="option-pill-btn selected" aria-pressed="true" onclick="togglePill(this, 'disabilityTypes', 'all')">ทุกกลุ่ม</button></div></div>
             <!-- Footer Action Controls (Matches Screenshot) -->
             <div class="wizard-footer-nav">
                 <button type="button" id="wizard-prev-btn" class="btn-prev-pill" onclick="wizardPrev()" disabled>
@@ -349,7 +349,7 @@
         <div class="container">
             <div class="footer-bottom">
                 <div>© 2569 ตลาดใจ (TaladJai) - IT 2569/WEB06 มหาวิทยาลัยขอนแก่น</div>
-                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · WCAG 2.1 Level AA Compliant</div>
+                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>

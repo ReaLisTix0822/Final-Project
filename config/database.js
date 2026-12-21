@@ -1,10 +1,13 @@
 const fs = require('fs');
 const path = require('path');
+const { AsyncLocalStorage } = require('async_hooks');
 const { getSeedData } = require('../db/seed');
 
 let dbDriver = null; // 'mysql' or 'sqlite'
 let pool = null;
 let sqliteDb = null;
+const transaction = new AsyncLocalStorage();     // the MySQL connection of the transaction this code runs in
+let sqliteQueue = Promise.resolve();             // SQLite has one connection: transactions wait for each other
 
 class Database {
     async init() {
@@ -41,7 +44,8 @@ class Database {
                 port,
                 waitForConnections: true,
                 connectionLimit: 10,
-                queueLimit: 0
+                queueLimit: 0,
+                stringifyObjects: true   // a JSON object sent in place of text stays text, never SQL
             });
 
             const [rows] = await pool.query('SELECT 1 as test');
@@ -60,22 +64,24 @@ class Database {
         }
 
         if (!mysqlConnected) {
-            const sqlite3 = require('sqlite3').verbose();
-            const dbPath = path.join(__dirname, '../db/marketplace.sqlite');
-            
-            await new Promise((resolve, reject) => {
-                sqliteDb = new sqlite3.Database(dbPath, (err) => {
-                    if (err) return reject(err);
-                    dbDriver = 'sqlite';
-                    console.log(`✅ [Database] SQLite relational database initialized at ${dbPath}`);
-                    resolve();
-                });
-            });
-
+            await this.openSqlite(path.join(__dirname, '../db/marketplace.sqlite'));
             await this.initSQLiteTables();
         }
 
         await this.backfillLinkedTables();
+    }
+
+    // The tests open ':memory:' with this, so they never touch the real database
+    async openSqlite(dbPath) {
+        const sqlite3 = require('sqlite3').verbose();
+        await new Promise((resolve, reject) => {
+            sqliteDb = new sqlite3.Database(dbPath, (err) => {
+                if (err) return reject(err);
+                dbDriver = 'sqlite';
+                console.log(`✅ [Database] SQLite relational database initialized at ${dbPath}`);
+                resolve();
+            });
+        });
     }
 
     // Fill the linked tables (payments, tips, shipping_tracking, product_images, product_3d_models)
@@ -87,6 +93,10 @@ class Database {
         await this.ensureColumn('products', 'removed_by_admin', 'INTEGER DEFAULT 0');
         await this.ensureColumn('products', 'removal_reason', 'TEXT');
         await this.ensureColumn('products', 'removed_at', 'DATETIME NULL');
+        // complaints.target_type / target_id: already in MariaDB (migration 20261019); old SQLite files lacked them
+        await this.ensureColumn('complaints', 'target_type', dbDriver === 'mysql' ? "ENUM('store', 'product', 'review', 'message', 'order') NULL AFTER order_id" : 'TEXT');
+        await this.ensureColumn('complaints', 'target_id', dbDriver === 'mysql' ? 'INT NULL AFTER target_type' : 'INTEGER');
+        await this.ensureColumn('password_resets', 'contact_by', dbDriver === 'mysql' ? "ENUM('call', 'sms', 'email', 'auto_email') NOT NULL DEFAULT 'call' AFTER status" : "TEXT NOT NULL DEFAULT 'call'");
         await this.moveStoreVideosToOwnTable();
         // PDPA s.26: explicit consent for disability data + soft delete (see db/migrations/2026-10-15-pdpa-consent.sql)
         await this.ensureColumn('users', 'disability_consent', 'BOOLEAN NOT NULL DEFAULT FALSE');
@@ -94,6 +104,9 @@ class Database {
         await this.ensureColumn('users', 'deleted_at', 'DATETIME NULL');
         if (dbDriver === 'mysql') {
             await this.run('ALTER TABLE stores MODIFY disability_type VARCHAR(100) NULL').catch(e => console.warn('[Database]', e.message));
+            // 'email': members without a phone number (migration 20261218_password_reset_email.sql)
+            // 'auto_email': a 6-digit code mailed at once, no admin (migration 20261218_password_reset_auto_email.sql)
+            await this.run("ALTER TABLE password_resets MODIFY contact_by ENUM('call', 'sms', 'email', 'auto_email') NOT NULL DEFAULT 'call'").catch(e => console.warn('[Database]', e.message));
         }
 
         const statements = [
@@ -123,6 +136,10 @@ class Database {
              FROM products p
              WHERE p.model_3d_url IS NOT NULL AND p.model_3d_url != ''
                AND NOT EXISTS (SELECT 1 FROM product_3d_models m WHERE m.product_id = p.id)`,
+            // Stock history starts with the stock the product has now
+            `INSERT INTO stock_movements (product_id, change_qty, stock_after, reason)
+             SELECT p.id, p.stock, p.stock, 'initial' FROM products p
+             WHERE NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.product_id = p.id)`,
             // Support goal progress = real tips received (direct tips + order tips, cancelled orders excluded)
             `UPDATE stores SET support_goal_current = (
                 SELECT COALESCE(SUM(t.amount), 0) FROM tips t
@@ -546,7 +563,7 @@ class Database {
 
     async all(sql, params = []) {
         if (dbDriver === 'mysql') {
-            const [rows] = await pool.query(sql, params);
+            const [rows] = await (transaction.getStore() || pool).query(sql, params);
             return rows;
         } else {
             return new Promise((resolve, reject) => {
@@ -560,7 +577,7 @@ class Database {
 
     async get(sql, params = []) {
         if (dbDriver === 'mysql') {
-            const [rows] = await pool.query(sql, params);
+            const [rows] = await (transaction.getStore() || pool).query(sql, params);
             return rows[0] || null;
         } else {
             return new Promise((resolve, reject) => {
@@ -574,7 +591,7 @@ class Database {
 
     async run(sql, params = []) {
         if (dbDriver === 'mysql') {
-            const [result] = await pool.query(sql, params);
+            const [result] = await (transaction.getStore() || pool).query(sql, params);
             return {
                 insertId: result.insertId,
                 affectedRows: result.affectedRows
@@ -590,6 +607,38 @@ class Database {
                 });
             });
         }
+    }
+
+    // Everything fn does through db.get / db.all / db.run is saved together, or not at all when fn throws
+    async withTransaction(fn) {
+        if (transaction.getStore()) return fn();     // already inside one
+        if (dbDriver === 'mysql') {
+            const connection = await pool.getConnection();
+            try {
+                await connection.beginTransaction();
+                const result = await transaction.run(connection, fn);
+                await connection.commit();
+                return result;
+            } catch (err) {
+                await connection.rollback().catch(() => {});
+                throw err;
+            } finally {
+                connection.release();
+            }
+        }
+        const turn = sqliteQueue.then(async () => {
+            await this.run('BEGIN');
+            try {
+                const result = await fn();
+                await this.run('COMMIT');
+                return result;
+            } catch (err) {
+                await this.run('ROLLBACK').catch(() => {});
+                throw err;
+            }
+        });
+        sqliteQueue = turn.catch(() => {});
+        return turn;
     }
 
     getDriver() {

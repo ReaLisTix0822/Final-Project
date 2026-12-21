@@ -1,0 +1,58 @@
+/* sell.html: how to open a shop. Uses the site tokens only (main.css :root), no new colours. */
+
+.sell-section { padding: 3.5rem 0; }
+.sell-section--alt { background: var(--color-surface); border-top: 1px solid var(--color-divider); border-bottom: 1px solid var(--color-divider); }
+.sell-section-head { max-width: 760px; margin: 0 0 2rem; }
+.sell-section-head p { color: var(--color-text-muted); margin: 6px 0 0; }
+
+/* Steps: numbered list, 4 across on desktop, 2 on tablets, 1 on phones */
+.sell-steps { list-style: none; counter-reset: sell-step; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; }
+.sell-step { counter-increment: sell-step; position: relative; background: var(--color-surface); border: 1.5px solid var(--color-divider); border-radius: var(--radius-lg); padding: 1.5rem 1.25rem 1.25rem; box-shadow: var(--shadow-sm); min-width: 0; }
+.sell-step::before {
+    content: counter(sell-step); display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; border-radius: 50%; margin-bottom: .75rem;
+    background: var(--color-primary); color: var(--color-on-primary); font-weight: 800; font-size: 1.15rem;
+}
+.sell-step h3 { font-size: 1.1rem; margin: 0 0 .4rem; color: var(--color-text); }
+.sell-step p { margin: 0; color: var(--color-text-muted); overflow-wrap: anywhere; }
+
+/* Tools: icon + text, not links (no hover lift) */
+.sell-tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.25rem; }
+.sell-tool { display: flex; gap: 1rem; align-items: flex-start; background: var(--color-surface); border: 1.5px solid var(--color-divider); border-radius: var(--radius-lg); padding: 1.25rem; min-width: 0; }
+.sell-tool .category-icon { flex-shrink: 0; width: 52px; height: 52px; margin: 0; }
+.sell-tool h3 { font-size: 1.05rem; margin: 0 0 .3rem; color: var(--color-text); }
+.sell-tool p { margin: 0; color: var(--color-text-muted); overflow-wrap: anywhere; }
+
+/* FAQ */
+.sell-faq { max-width: 860px; display: grid; gap: .75rem; }
+.sell-faq details { background: var(--color-surface); border: 1.5px solid var(--color-divider); border-radius: var(--radius-md); }
+.sell-faq summary {
+    cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    min-height: 44px; padding: .75rem 1.25rem; font-weight: 700; color: var(--color-text); border-radius: var(--radius-md);
+}
+.sell-faq summary::-webkit-details-marker { display: none; }
+.sell-faq summary svg { flex-shrink: 0; color: var(--color-primary); transition: transform .2s ease; }
+.sell-faq details[open] summary svg { transform: rotate(180deg); }
+.sell-faq details > div { padding: 0 1.25rem 1rem; color: var(--color-text-muted); }
+.sell-faq details > div p { margin: 0; }
+
+/* Closing call to action */
+.sell-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; background: var(--color-primary-soft); border-radius: var(--radius-lg); padding: 1.75rem 2rem; }
+.sell-cta h2 { margin: 0; font-size: clamp(1.25rem, 1.05rem + .8vw, 1.5rem); color: var(--color-primary-hover); }
+.sell-cta p { margin: 4px 0 0; color: var(--color-text); }
+.sell-cta .btn { min-height: 48px; display: inline-flex; align-items: center; }
+
+/* Homepage band that points here */
+.home-sell-band { padding: 2.5rem 0 3.5rem; }
+
+@media (max-width: 1099.98px) { .sell-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 599.98px) {
+    .sell-section { padding: 2.5rem 0; }
+    .sell-steps { grid-template-columns: minmax(0, 1fr); }
+    .sell-cta { padding: 1.25rem; }
+}
+html.font-size-xl .sell-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+/* Narrow screens and very large text: icon above the text, so the text gets the full card width */
+@media (max-width: 599.98px) { .sell-tool { flex-direction: column; gap: .6rem; } .sell-tool .category-icon { width: 44px; height: 44px; } }
+@media (max-width: 899.98px) { html.font-size-xl .sell-tool { flex-direction: column; gap: .6rem; } }
+.sell-keys { white-space: nowrap; }

@@ -3,6 +3,8 @@ const router = express.Router();
 const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const { notify } = require('../services/notificationService');
+const { logAdmin, ACTIONS, TARGETS } = require('../services/adminLog');
+const { openRequests, issueCode, cancelRequest } = require('../services/passwordReset');
 const { cleanPhone } = require('../services/phone');
 const { DOC_TYPE_LABELS, sendStoreDocument, recordVerificationDecision } = require('../services/storeDocuments');
 const { getSellerRevenueDaily } = require('../services/salesStats');
@@ -19,17 +21,20 @@ const DB_VIEWER_TABLES = [
     'notifications', 'chatbot_logs', 'search_history',
     // ตารางที่เหลือจากรายงาน 32 ตาราง (db/migrations/20261019_align_32_tables.md)
     'complaints', 'store_videos', 'accessibility_settings', 'store_verifications',
-    'support_goals', 'order_status_history', 'chat_rooms', 'bot_sessions', 'bot_messages'
+    'support_goals', 'order_status_history', 'chat_rooms', 'bot_sessions', 'bot_messages',
+    // เพิ่มเมื่อ 14 ธ.ค. 2569 (db/migrations/20261214_four_new_tables.sql)
+    'password_resets', 'stock_movements', 'admin_actions', 'product_questions'
 ];
 
 // ตารางที่เพิ่มจากรายงานใช้ชื่อ primary key ต่างจาก id
 const DB_VIEWER_PRIMARY_KEYS = {
     accessibility_settings: 'setting_id', store_verifications: 'verification_id', support_goals: 'goal_id',
-    order_status_history: 'history_id', chat_rooms: 'chat_id', bot_sessions: 'session_id', bot_messages: 'bot_message_id'
+    order_status_history: 'history_id', chat_rooms: 'chat_id', bot_sessions: 'session_id', bot_messages: 'bot_message_id',
+    password_resets: 'reset_id', stock_movements: 'movement_id', admin_actions: 'action_id', product_questions: 'question_id'
 };
 
 // คอลัมน์ที่ห้ามส่งออกไปหน้าเว็บ ไม่ว่าตารางไหน
-const DB_VIEWER_HIDDEN_COLUMNS = new Set(['password_hash']);
+const DB_VIEWER_HIDDEN_COLUMNS = new Set(['password_hash', 'code_hash']);
 
 // ถ้าปิดตัวดูฐานข้อมูล ให้ตอบ 404 เหมือนไม่มีหน้านี้อยู่
 const requireDbViewer = (req, res, next) => {
@@ -103,6 +108,83 @@ router.get('/stats', authenticate, authorize('admin'), async (req, res, next) =>
                 database_driver: db.getDriver()
             }
         });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /api/admin/actions?before=<action_id> (what admins did, newest first, 10 at a time)
+router.get('/actions', authenticate, authorize('admin'), async (req, res, next) => {
+    try {
+        const before = Number(req.query.before);
+        const older = Number.isSafeInteger(before) && before > 0;
+        const rows = await db.all(`
+            SELECT a.action_id, a.action, a.target_type, a.target_id, a.detail, a.created_at, u.full_name AS admin_name
+            FROM admin_actions a JOIN users u ON u.id = a.admin_id
+            ${older ? 'WHERE a.action_id < ?' : ''} ORDER BY a.action_id DESC LIMIT 11`, older ? [before] : []);
+        res.json({
+            success: true,
+            data: rows.slice(0, 10).map(row => ({ ...row, action_label: ACTIONS[row.action] || row.action, target_label: `${TARGETS[row.target_type] || row.target_type} #${row.target_id}` })),
+            has_more: rows.length > 10
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /api/admin/password-resets (members waiting for a code; the code itself is never sent again)
+router.get('/password-resets', authenticate, authorize('admin'), async (req, res, next) => {
+    try {
+        res.json({ success: true, data: await openRequests() });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /api/admin/password-resets/:id/issue - Makes the one-time code. This answer is the only time it can be read.
+router.post('/password-resets/:id/issue', authenticate, authorize('admin'), async (req, res, next) => {
+    try {
+        const issued = await issueCode(Number(req.params.id) || 0, req.user.id);
+        if (!issued) return res.status(404).json({ success: false, message: 'คำขอนี้หมดอายุหรือถูกใช้ไปแล้ว ให้สมาชิกส่งคำขอใหม่' });
+        await logAdmin(req, 'password_issue', issued.user_id);
+        res.set('Cache-Control', 'no-store').json({ success: true, code: issued.code, minutes: issued.minutes });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// PUT /api/admin/password-resets/:id/cancel - The admin could not confirm who is asking
+router.put('/password-resets/:id/cancel', authenticate, authorize('admin'), async (req, res, next) => {
+    try {
+        const cancelled = await cancelRequest(Number(req.params.id) || 0);
+        if (!cancelled) return res.status(404).json({ success: false, message: 'ไม่พบคำขอที่ยังเปิดอยู่' });
+        await logAdmin(req, 'password_cancel', cancelled.user_id);
+        res.json({ success: true, message: 'ยกเลิกคำขอแล้ว' });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /api/admin/usage (how the website is used: totals only, never who searched or asked what)
+router.get('/usage', authenticate, authorize('admin'), async (req, res, next) => {
+    try {
+        const recent = db.getDriver() === 'mysql' ? 'created_at >= NOW() - INTERVAL 30 DAY' : "created_at >= datetime('now', '-30 days')";
+        const part = (name, condition) => `
+            SUM(CASE WHEN ${condition} THEN 1 ELSE 0 END) as ${name}_all,
+            SUM(CASE WHEN ${condition} AND ${recent} THEN 1 ELSE 0 END) as ${name}_recent`;
+        const [logins, searches, chatbot, topSearches, emptySearches] = await Promise.all([
+            db.get(`SELECT ${part('logins', "status = 'success'")},
+                           COUNT(DISTINCT CASE WHEN status = 'success' THEN user_id END) as people_all,
+                           COUNT(DISTINCT CASE WHEN status = 'success' AND ${recent} THEN user_id END) as people_recent
+                    FROM login_history`),
+            db.get(`SELECT ${part('typed', "input_type = 'text'")}, ${part('voice', "input_type = 'voice'")} FROM search_history`),
+            db.get(`SELECT ${part('questions', '1 = 1')}, ${part('gemini', "source LIKE 'gemini%'")} FROM chatbot_logs`),
+            db.all('SELECT query, COUNT(*) as searches FROM search_history GROUP BY query ORDER BY searches DESC, MAX(created_at) DESC LIMIT 5'),
+            db.all('SELECT query, COUNT(*) as searches FROM search_history WHERE results_count = 0 GROUP BY query ORDER BY searches DESC, MAX(created_at) DESC LIMIT 5')
+        ]);
+        const totals = Object.fromEntries(Object.entries({ ...logins, ...searches, ...chatbot }).map(([key, value]) => [key, Number(value) || 0]));
+        const terms = rows => rows.map(row => ({ query: row.query, searches: Number(row.searches) }));
+        res.json({ success: true, data: { totals, top_searches: terms(topSearches), empty_searches: terms(emptySearches) } });
     } catch (err) {
         next(err);
     }
@@ -270,11 +352,16 @@ router.put('/users/:id', authenticate, authorize('admin'), async (req, res, next
             typeof phone !== 'string' || cleanPhone(phone) === null) {
             return res.status(400).json({ success: false, message: 'กรุณาระบุชื่อ อีเมล และเบอร์โทรให้ถูกต้อง' });
         }
-        if (!await db.get('SELECT id FROM users WHERE id = ?', [id])) return res.status(404).json({ success: false, message: 'ไม่พบสมาชิก' });
+        const before = await db.get('SELECT full_name, email, phone FROM users WHERE id = ?', [id]);
+        if (!before) return res.status(404).json({ success: false, message: 'ไม่พบสมาชิก' });
         if (await db.get('SELECT id FROM users WHERE email = ? AND id <> ?', [email.trim(), id])) {
             return res.status(409).json({ success: false, message: 'อีเมลนี้ถูกใช้งานแล้ว' });
         }
         await db.run('UPDATE users SET full_name = ?, email = ?, phone = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [full_name.trim(), email.trim(), cleanPhone(phone), id]);
+        // Which fields, not the values: the log keeps no personal data
+        const changed = [['ชื่อ', before.full_name, full_name.trim()], ['อีเมล', before.email, email.trim()], ['เบอร์โทร', before.phone || '', cleanPhone(phone) || '']]
+            .filter(([, old, now]) => old !== now).map(([label]) => label);
+        if (changed.length) await logAdmin(req, 'user_edit', id, `แก้: ${changed.join(', ')}`);
         res.json({ success: true, message: 'บันทึกข้อมูลสมาชิกแล้ว' });
     } catch (err) {
         if (err.code === 'ER_DUP_ENTRY' || (err.code === 'SQLITE_CONSTRAINT' && /UNIQUE/.test(err.message))) {
@@ -307,9 +394,11 @@ router.delete('/users/:id', authenticate, authorize('admin'), async (req, res, n
 
         // Personal data only: clear it, then delete the account
         await db.run('DELETE FROM chat_messages WHERE sender_id = ? OR receiver_id = ?', [id, id]);
-        for (const table of ['favorites', 'cart_items', 'addresses', 'matching_preferences', 'notifications']) {
+        for (const table of ['favorites', 'cart_items', 'addresses', 'matching_preferences', 'notifications', 'password_resets', 'product_questions',
+                           'review_votes', 'notification_preferences', 'push_subscriptions']) {
             await db.run(`DELETE FROM ${table} WHERE user_id = ?`, [id]);
         }
+        await db.run('UPDATE accessibility_feedback SET user_id = NULL WHERE user_id = ?', [id]);
         await db.run('DELETE FROM follows WHERE buyer_id = ?', [id]);
         await db.run('DELETE FROM reports WHERE reporter_id = ?', [id]);
         await db.run('DELETE FROM complaints WHERE user_id = ?', [id]);
@@ -318,6 +407,7 @@ router.delete('/users/:id', authenticate, authorize('admin'), async (req, res, n
         await db.run('UPDATE search_history SET user_id = NULL WHERE user_id = ?', [id]);
         const result = await db.run("DELETE FROM users WHERE id = ? AND role <> 'admin'", [id]);
         if (!result.affectedRows) return res.status(404).json({ success: false, message: 'ไม่พบสมาชิก' });
+        await logAdmin(req, 'user_delete', id);
         res.json({ success: true, message: 'ลบบัญชีสมาชิกแล้ว' });
     } catch (err) {
         next(err);
@@ -394,6 +484,7 @@ router.put('/stores/:id/verify', authenticate, authorize('admin'), async (req, r
         await db.run('UPDATE stores SET verification_status = ?, rejection_reason = ? WHERE id = ?',
             [status, status === 'rejected' ? reason : null, storeId]);
         await recordVerificationDecision(storeId, status, reason, req.user.id);
+        await logAdmin(req, status === 'approved' ? 'store_approve' : 'store_reject', storeId, status === 'rejected' ? `${store.store_name} · เหตุผล: ${reason}` : store.store_name);
         if (status === 'rejected') {
             await notify(store.user_id, {
                 type: 'store_rejected',
@@ -465,6 +556,7 @@ router.put('/products/:id/remove', authenticate, authorize('admin'), async (req,
             message: `เหตุผล: ${reason}`,
             link: '/seller-dashboard.html'
         });
+        await logAdmin(req, 'product_remove', id, `${product.name} · เหตุผล: ${reason}`);
         res.json({ success: true, message: `นำ "${product.name}" ออกจากเว็บไซต์แล้ว และแจ้งผู้ขายเรียบร้อย` });
     } catch (err) {
         next(err);
@@ -486,6 +578,7 @@ router.put('/products/:id/restore', authenticate, authorize('admin'), async (req
             message: 'ผู้ดูแลระบบตรวจสอบและคืนสถานะสินค้าเรียบร้อย',
             link: `/product-detail.html?id=${id}`
         });
+        await logAdmin(req, 'product_restore', id, product.name);
         res.json({ success: true, message: `คืนสถานะ "${product.name}" แล้ว` });
     } catch (err) {
         next(err);
@@ -516,6 +609,7 @@ router.delete('/products/:id', authenticate, authorize('admin'), async (req, res
             message: reason ? `เหตุผล: ${reason}` : 'ติดต่อผู้ดูแลระบบหากมีข้อสงสัย',
             link: '/seller-dashboard.html'
         });
+        await logAdmin(req, 'product_delete', id, reason ? `${product.name} · เหตุผล: ${reason}` : product.name);
         res.json({ success: true, message: `ลบ "${product.name}" ถาวรแล้ว` });
     } catch (err) {
         next(err);
@@ -559,6 +653,7 @@ router.put('/reviews/:id/status', authenticate, authorize('admin'), async (req, 
             return res.status(404).json({ success: false, message: 'ไม่พบรีวิว' });
         }
         await db.run('UPDATE reviews SET status = ? WHERE id = ?', [status, reviewId]);
+        await logAdmin(req, status === 'hidden' ? 'review_hide' : 'review_show', reviewId);
         res.json({ success: true, message: status === 'hidden' ? 'ซ่อนรีวิวจากหน้าเว็บไซต์แล้ว' : 'แสดงรีวิวบนหน้าเว็บไซต์แล้ว' });
     } catch (err) {
         next(err);
@@ -576,6 +671,7 @@ router.delete('/reviews/:id', authenticate, authorize('admin'), async (req, res,
         if (!result.affectedRows) {
             return res.status(404).json({ success: false, message: 'ไม่พบรีวิว' });
         }
+        await logAdmin(req, 'review_delete', reviewId);
         res.json({ success: true, message: 'ลบรีวิวเรียบร้อยแล้ว' });
     } catch (err) {
         next(err);

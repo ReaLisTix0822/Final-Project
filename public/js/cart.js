@@ -5,6 +5,11 @@
 
 async function initCartPage() {
     renderCart();
+    const merged = Number(sessionStorage.getItem('cart_merge_notice'));
+    if (merged) {
+        sessionStorage.removeItem('cart_merge_notice');
+        window.showToast?.(`รวมสินค้าที่ค้างในบัญชีของคุณ ${merged} รายการไว้ในตะกร้าแล้ว กรุณาตรวจสอบก่อนชำระเงิน`, 'info', 8000);
+    }
     try {
         const changed = await Cart.refreshStock();
         renderCart();
@@ -14,7 +19,20 @@ async function initCartPage() {
     }
 }
 
+// The list is drawn again after every change, which would drop keyboard focus to the top of the page.
+// Put it back on the same control, or on the nearest one that still works.
 function renderCart() {
+    const key = document.activeElement?.dataset?.cartFocus;
+    drawCart();
+    if (!key) return;
+    const [action, id] = key.split(':');
+    const usable = [`${action}:${id}`, `minus:${id}`]
+        .map(k => document.querySelector(`[data-cart-focus="${k}"]:not(:disabled)`)).find(Boolean);
+    const target = usable || document.querySelector('[data-cart-focus^="remove:"]') || document.querySelector('#cart-empty-view a');
+    target?.focus();
+}
+
+function drawCart() {
     const items = Cart.getItems();
     const emptyView = document.getElementById('cart-empty-view');
     const contentView = document.getElementById('cart-content-view');
@@ -22,6 +40,8 @@ function renderCart() {
 
     if (!items || items.length === 0) {
         if (emptyView) emptyView.style.display = 'block';
+        const loginNote = document.getElementById('cart-login-note');
+        if (loginNote) loginNote.hidden = !!(window.Auth && Auth.isLoggedIn());
         if (contentView) contentView.style.display = 'none';
         const countText = document.getElementById('cart-item-count-text');
         if (countText) countText.innerText = '';
@@ -43,15 +63,15 @@ function renderCart() {
         return `
             <div class="cart-item-row">
                 <a href="/product-detail.html?id=${item.id}" class="cart-item-thumb">
-                    <img loading="lazy" decoding="async" src="${item.image_url}" alt="${item.name}" style="width:84px; height:84px; object-fit:cover; border-radius:var(--radius-md); border:1px solid var(--border-color);">
+                    <img loading="lazy" decoding="async" src="${TJFormat.esc(item.image_url)}" alt="${TJFormat.esc(item.name)}" style="width:84px; height:84px; object-fit:cover; border-radius:var(--radius-md); border:1px solid var(--border-color);">
                 </a>
                 <div class="cart-item-info">
                     <div style="font-size: 1rem; color:var(--primary); font-weight:700; margin-bottom:2px;">
-                        ${item.store_name || 'ช่างฝีมือตลาดใจ'}
+                        ${TJFormat.esc(item.store_name || 'ช่างฝีมือตลาดใจ')}
                     </div>
                     <h3 style="font-size:1.05rem; margin:0 0 4px; line-height:1.4;">
                         <a href="/product-detail.html?id=${item.id}" style="color:var(--brand-dark); text-decoration:none;">
-                            ${item.name}
+                            ${TJFormat.esc(item.name)}
                         </a>
                     </h3>
                     <div style="font-size: 1rem; color:var(--text-muted);">
@@ -64,11 +84,11 @@ function renderCart() {
                 <!-- Quantity Control -->
                 <div class="cart-item-qty">
                     <div style="display:flex; align-items:center; border:1px solid var(--border-color); border-radius:var(--radius-full); overflow:hidden; background:var(--color-surface);">
-                        <button type="button" onclick="changeQty(${item.id}, -1)" class="btn btn-sm" style="padding:4px 10px; min-height:32px; border-radius:0; border:none; background:var(--bg-secondary); color:var(--brand-dark);" aria-label="ลดจำนวน">
+                        <button type="button" data-cart-focus="minus:${item.id}" onclick="changeQty(${item.id}, -1)" class="btn btn-sm" style="padding:4px 10px; min-height:32px; border-radius:0; border:none; background:var(--bg-secondary); color:var(--brand-dark);" aria-label="ลดจำนวน">
                             -
                         </button>
                         <span style="font-weight:700; min-width:32px; text-align:center; font-size: 1rem;" aria-live="polite">${item.quantity}</span>
-                        <button type="button" onclick="changeQty(${item.id}, 1)" class="btn btn-sm cart-qty-plus" style="padding:4px 10px; min-height:32px; border-radius:0; border:none; background:var(--bg-secondary); color:var(--brand-dark);" ${atMax || soldOut ? `disabled aria-disabled="true" title="มีในสต็อกเพียง ${hasStock ? item.stock : ''} ชิ้น"` : ''} aria-label="เพิ่มจำนวน ${item.name}${atMax ? ` (ครบจำนวนคงเหลือ ${item.stock} ชิ้นแล้ว)` : ''}">
+                        <button type="button" data-cart-focus="plus:${item.id}" onclick="changeQty(${item.id}, 1)" class="btn btn-sm cart-qty-plus" style="padding:4px 10px; min-height:32px; border-radius:0; border:none; background:var(--bg-secondary); color:var(--brand-dark);" ${atMax || soldOut ? `disabled aria-disabled="true" title="มีในสต็อกเพียง ${hasStock ? item.stock : ''} ชิ้น"` : ''} aria-label="เพิ่มจำนวน ${TJFormat.esc(item.name)}${atMax ? ` (ครบจำนวนคงเหลือ ${item.stock} ชิ้นแล้ว)` : ''}">
                             +
                         </button>
                     </div>
@@ -78,7 +98,7 @@ function renderCart() {
                 </div>
 
                 <!-- Delete button -->
-                <button type="button" onclick="removeItem(${item.id})" class="btn btn-sm cart-item-delete" style="color:var(--color-error); background:transparent; border:none; padding:6px; cursor:pointer;" title="ลบสินค้านี้ออกจากตะกร้า" aria-label="ลบสินค้านี้">
+                <button type="button" data-cart-focus="remove:${item.id}" onclick="removeItem(${item.id})" class="btn btn-sm cart-item-delete" style="color:var(--color-error); background:transparent; border:none; padding:6px; cursor:pointer;" title="ลบสินค้านี้ออกจากตะกร้า" aria-label="ลบสินค้านี้">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                 </button>
             </div>
@@ -137,6 +157,7 @@ function updateTotals() {
     if (subtotalEl) subtotalEl.innerText = `${TJFormat.money(subtotal)}`;
     if (itemsCountEl) itemsCountEl.innerText = `${items.length} รายการ`;
     if (piecesCountEl) piecesCountEl.innerText = `${pieces} ชิ้น`;
+    Cart.renderStoreSplit(document.getElementById('store-split-note'));
 }
 
 function goToShipping() {
@@ -156,11 +177,7 @@ function goToShipping() {
                        (!!localStorage.getItem('token') && !!localStorage.getItem('user'));
 
     if (!isLoggedIn) {
-        if (window.showToast) window.showToast('กรุณาเข้าสู่ระบบก่อนระบุข้อมูลจัดส่งและชำระเงิน', 'warning');
-        setTimeout(() => {
-            window.location.href = `/login.html?redirect=${encodeURIComponent('/shipping.html')}`;
-        }, 800);
-        return;
+        return Auth.goToLogin('กรุณาเข้าสู่ระบบก่อนชำระเงิน สินค้าในตะกร้ายังอยู่ครบ', '/shipping.html');
     }
 
     window.location.href = '/shipping.html';

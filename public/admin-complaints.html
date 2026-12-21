@@ -42,7 +42,8 @@
                 <a href="/admin-complaints.html" class="admin-menu-link active" aria-current="page"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v4M12 14h.01"/></svg><span class="dash-nav-label">เรื่องร้องเรียน</span></a>
                 <a href="/admin-reviews.html" class="admin-menu-link"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg><span class="dash-nav-label">รีวิวทั้งหมด</span></a>
                 <a href="/admin-ai-settings.html" class="admin-menu-link"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-.5 3-2 .9-2.5-1-2 3.4 2 2v2.4l-2 2 2 3.4 2.5-1 2 .9.5 3h4l.5-3 2-.9 2.5 1 2-3.4-2-2v-2.4l2-2-2-3.4-2.5 1-2-.9-.5-3Z"/><circle cx="11" cy="12.5" r="3"/></svg><span class="dash-nav-label">ตั้งค่าระบบ AI</span></a>
-                <a href="/admin-campaigns.html" class="admin-menu-link"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM8 2v6M16 2v6M4 10h16M8 14h3M8 17h7"/></svg><span class="dash-nav-label">สร้างแคมเปญ</span></a>
+                <a href="/admin-campaigns.html" class="admin-menu-link"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM8 2v6M16 2v6M4 10h16M8 14h3M8 17h7"/></svg><span class="dash-nav-label">จัดการแคมเปญ</span></a>
+                <a href="/admin-content.html" class="admin-menu-link"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg><span class="dash-nav-label">เนื้อหาเว็บไซต์</span></a>
                 <div class="admin-menu-divider"></div>
                 <a href="/admin-profile.html" class="admin-menu-link"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><span class="dash-nav-label">บัญชีของฉัน</span></a>
                 <button type="button" class="admin-menu-link" onclick="Auth.logout()"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v18h6M13 7l5 5-5 5M7 12h14"/></svg><span class="dash-nav-label">ออกจากระบบ</span></button>
@@ -88,6 +89,7 @@
         <div class="acm-tabs" role="tablist" aria-label="ประเภทเรื่องที่แจ้งเข้ามา">
             <button type="button" role="tab" id="acm-tab-complaints" aria-controls="acm-panel-complaints" aria-selected="true" data-acm-tab="complaints">เรื่องร้องเรียนจากสมาชิก <span class="acm-tab-count" id="acm-tab-count-complaints">0</span></button>
             <button type="button" role="tab" id="acm-tab-reports" aria-controls="acm-panel-reports" aria-selected="false" data-acm-tab="reports">รายงานสินค้า / ร้านค้า / รีวิว <span class="acm-tab-count" id="acm-tab-count-reports">0</span></button>
+            <button type="button" role="tab" id="acm-tab-a11y" aria-controls="acm-panel-a11y" aria-selected="false" data-acm-tab="a11y">ปัญหาการเข้าถึง <span class="acm-tab-count" id="acm-tab-count-a11y">0</span></button>
         </div>
 
         <div role="tabpanel" id="acm-panel-complaints" aria-labelledby="acm-tab-complaints">
@@ -147,6 +149,20 @@
                 <button type="button" class="btn btn-sm btn-outline-dark" onclick="loadAdminReports()">รีเฟรชข้อมูล</button>
             </div>
             <div id="admin-reports-table-container"></div>
+        </section>
+        </div>
+
+        <!-- Reports sent from the accessibility menu on any page (table accessibility_feedback) -->
+        <div role="tabpanel" id="acm-panel-a11y" aria-labelledby="acm-tab-a11y" hidden>
+        <section class="admin-section admin-users-card" aria-labelledby="a11y-fb-heading">
+            <div class="admin-users-toolbar">
+                <div>
+                    <h2 id="a11y-fb-heading" class="a11y-fb-heading">ปัญหาการเข้าถึงที่ผู้ใช้แจ้ง</h2>
+                    <p id="a11y-fb-status" role="status" aria-live="polite">กำลังโหลด...</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-dark" id="a11y-fb-refresh">รีเฟรชข้อมูล</button>
+            </div>
+            <div id="a11y-fb-table"></div>
         </section>
         </div>
         </div>

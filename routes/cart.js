@@ -43,13 +43,17 @@ router.put('/', authenticate, async (req, res, next) => {
             qtyByProduct.set(productId, (qtyByProduct.get(productId) || 0) + qty);
         }
 
-        await db.run('DELETE FROM cart_items WHERE user_id = ?', [userId]);
+        await db.withTransaction(async () => {
+            // Locks this user's row: two saves at the same time (fast clicks, two tabs) run one after the other
+            await db.run('UPDATE users SET id = id WHERE id = ?', [userId]);
+            await db.run('DELETE FROM cart_items WHERE user_id = ?', [userId]);
 
-        for (const [productId, qty] of qtyByProduct) {
-            const product = await db.get('SELECT id FROM products WHERE id = ? AND is_active = 1', [productId]);
-            if (!product) continue;
-            await db.run('INSERT INTO cart_items (user_id, product_id, qty) VALUES (?, ?, ?)', [userId, productId, qty]);
-        }
+            for (const [productId, qty] of qtyByProduct) {
+                const product = await db.get('SELECT id FROM products WHERE id = ? AND is_active = 1', [productId]);
+                if (!product) continue;
+                await db.run('INSERT INTO cart_items (user_id, product_id, qty) VALUES (?, ?, ?)', [userId, productId, qty]);
+            }
+        });
 
         const row = await db.get('SELECT COUNT(*) as count FROM cart_items WHERE user_id = ?', [userId]);
         res.json({ success: true, count: Number(row.count) });

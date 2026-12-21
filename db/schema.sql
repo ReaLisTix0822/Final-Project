@@ -244,7 +244,7 @@ CREATE TABLE IF NOT EXISTS disability_types (
 -- intellectual: kept for old records but closed (is_active 0), as these sellers cannot list products by themselves
 -- (their work is sold through organizations), see db/migrations/20261027_close_intellectual_seller_group.sql
 INSERT IGNORE INTO disability_types (code, name, label, is_active) VALUES
-    ('visual', 'ทางสายตา', 'ผู้บกพร่องทางสายตา', 1),
+    ('visual', 'ทางสายตา', 'ผู้บกพร่องทางการมองเห็น', 1),
     ('hearing', 'การได้ยิน', 'ผู้บกพร่องทางการได้ยิน', 1),
     ('physical', 'ทางร่างกาย', 'ผู้บกพร่องทางร่างกาย', 1),
     ('organization', 'องค์กรสำหรับผู้ที่มีความพิการ', 'องค์กรสำหรับผู้ที่มีความพิการ', 1),
@@ -606,6 +606,199 @@ CREATE TABLE IF NOT EXISTS bot_messages (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_bot_messages_session (session_id, created_at),
     CONSTRAINT fk_bot_messages_session FOREIGN KEY (session_id) REFERENCES bot_sessions(session_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===== Added 2026-12-14 (db/migrations/20261214_four_new_tables.sql) =====
+-- Password_Resets: "forgot password". The website cannot send e-mail, so an admin checks who is asking
+-- and hands over a one-time code. Only the bcrypt hash of the code is stored
+CREATE TABLE IF NOT EXISTS password_resets (
+    reset_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    status ENUM('requested', 'issued', 'used', 'cancelled') NOT NULL DEFAULT 'requested',
+    contact_by ENUM('call', 'sms', 'email', 'auto_email') NOT NULL DEFAULT 'call',
+    code_hash VARCHAR(255) NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    issued_by INT NULL,
+    requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NULL,
+    used_at DATETIME NULL,
+    KEY idx_password_resets_user (user_id, status),
+    KEY idx_password_resets_issued_by (issued_by),
+    CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_password_resets_issued_by FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Stock_Movements: one row for every change of products.stock, and the stock after it
+CREATE TABLE IF NOT EXISTS stock_movements (
+    movement_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    change_qty INT NOT NULL,
+    stock_after INT NOT NULL,
+    reason ENUM('initial', 'sale', 'cancel', 'adjust') NOT NULL,
+    order_id INT NULL,
+    changed_by INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_stock_movements_product (product_id, movement_id),
+    KEY idx_stock_movements_order (order_id),
+    KEY idx_stock_movements_user (changed_by),
+    CONSTRAINT fk_stock_movements_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    CONSTRAINT fk_stock_movements_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL,
+    CONSTRAINT fk_stock_movements_user FOREIGN KEY (changed_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Admin_Actions: what admins did. target_id has no foreign key because the target may be deleted
+CREATE TABLE IF NOT EXISTS admin_actions (
+    action_id INT AUTO_INCREMENT PRIMARY KEY,
+    admin_id INT NOT NULL,
+    action VARCHAR(40) NOT NULL,
+    target_type VARCHAR(30) NOT NULL,
+    target_id INT NOT NULL,
+    detail VARCHAR(500) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_admin_actions_admin (admin_id),
+    KEY idx_admin_actions_target (target_type, target_id),
+    CONSTRAINT fk_admin_actions_admin FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Product_Questions: public questions and answers on the product page
+CREATE TABLE IF NOT EXISTS product_questions (
+    question_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    user_id INT NOT NULL,
+    question VARCHAR(500) NOT NULL,
+    answer VARCHAR(1000) NULL,
+    answered_by INT NULL,
+    answered_at DATETIME NULL,
+    is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_product_questions_product (product_id, is_hidden),
+    KEY idx_product_questions_user (user_id),
+    KEY idx_product_questions_answered_by (answered_by),
+    CONSTRAINT fk_product_questions_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    CONSTRAINT fk_product_questions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_product_questions_answered_by FOREIGN KEY (answered_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Support_Goal_Updates: short progress notes a store posts under its support goal
+CREATE TABLE IF NOT EXISTS support_goal_updates (
+    update_id INT AUTO_INCREMENT PRIMARY KEY,
+    store_id INT NOT NULL,
+    goal_id INT NULL,
+    message VARCHAR(300) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_support_goal_updates_store (store_id, update_id),
+    KEY idx_support_goal_updates_goal (goal_id),
+    CONSTRAINT fk_support_goal_updates_store FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE,
+    CONSTRAINT fk_support_goal_updates_goal FOREIGN KEY (goal_id) REFERENCES support_goals(goal_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Store_Announcements: news from a store, followers are notified
+CREATE TABLE IF NOT EXISTS store_announcements (
+    announcement_id INT AUTO_INCREMENT PRIMARY KEY,
+    store_id INT NOT NULL,
+    title VARCHAR(100) NOT NULL,
+    body VARCHAR(500) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_store_announcements_store (store_id, announcement_id),
+    CONSTRAINT fk_store_announcements_store FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Review_Votes: "this review was helpful", one vote per member and review
+CREATE TABLE IF NOT EXISTS review_votes (
+    vote_id INT AUTO_INCREMENT PRIMARY KEY,
+    review_id INT NOT NULL,
+    user_id INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_review_votes (review_id, user_id),
+    KEY idx_review_votes_user (user_id),
+    CONSTRAINT fk_review_votes_review FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE CASCADE,
+    CONSTRAINT fk_review_votes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Product_Tags: words a seller puts on products, each name once
+CREATE TABLE IF NOT EXISTS product_tags (
+    tag_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(30) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_product_tags_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Product_Tag_Map: which tags a product has (many-to-many)
+CREATE TABLE IF NOT EXISTS product_tag_map (
+    product_id INT NOT NULL,
+    tag_id INT NOT NULL,
+    PRIMARY KEY (product_id, tag_id),
+    KEY idx_product_tag_map_tag (tag_id),
+    CONSTRAINT fk_product_tag_map_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    CONSTRAINT fk_product_tag_map_tag FOREIGN KEY (tag_id) REFERENCES product_tags(tag_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Accessibility_Feedback: accessibility problems reported from the accessibility menu
+CREATE TABLE IF NOT EXISTS accessibility_feedback (
+    feedback_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NULL,
+    category ENUM('visual', 'hearing', 'motor', 'cognitive', 'other') NOT NULL,
+    page_url VARCHAR(255) NOT NULL DEFAULT '/',
+    description VARCHAR(1000) NOT NULL,
+    status ENUM('new', 'in_progress', 'resolved') NOT NULL DEFAULT 'new',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_accessibility_feedback_status (status, feedback_id),
+    KEY idx_accessibility_feedback_user (user_id),
+    CONSTRAINT fk_accessibility_feedback_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Notification_Preferences: which kinds of notification a member wants, in the website and as push
+CREATE TABLE IF NOT EXISTS notification_preferences (
+    pref_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    category ENUM('orders', 'messages', 'stores', 'reviews') NOT NULL,
+    in_app BOOLEAN NOT NULL DEFAULT TRUE,
+    push BOOLEAN NOT NULL DEFAULT TRUE,
+    UNIQUE KEY uq_notification_preferences (user_id, category),
+    CONSTRAINT fk_notification_preferences_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Push_Subscriptions: browsers that receive push notifications (Web Push), one row per device
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    subscription_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    endpoint VARCHAR(500) NOT NULL,
+    p256dh VARCHAR(255) NOT NULL,
+    auth VARCHAR(100) NOT NULL,
+    user_agent VARCHAR(255) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_push_subscriptions_endpoint (endpoint),
+    KEY idx_push_subscriptions_user (user_id),
+    CONSTRAINT fk_push_subscriptions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- FAQs: questions and answers on the help page, written by admins
+CREATE TABLE IF NOT EXISTS faqs (
+    faq_id INT AUTO_INCREMENT PRIMARY KEY,
+    category VARCHAR(50) NOT NULL,
+    question VARCHAR(200) NOT NULL,
+    answer TEXT NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    is_published BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_faqs_published (is_published, category, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Site_Announcements: one short notice on the home page, set by admins for a date range
+CREATE TABLE IF NOT EXISTS site_announcements (
+    announcement_id INT AUTO_INCREMENT PRIMARY KEY,
+    message VARCHAR(200) NOT NULL,
+    link_url VARCHAR(255) NULL,
+    starts_on DATE NOT NULL,
+    ends_on DATE NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_site_announcements_active (is_active, starts_on),
+    KEY idx_site_announcements_created_by (created_by),
+    CONSTRAINT fk_site_announcements_created_by FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

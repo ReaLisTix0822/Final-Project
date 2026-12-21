@@ -2,7 +2,47 @@
 // LOGIN & REGISTRATION CONTROLLER (MODERN AUTH & WCAG AA COMPLIANT)
 // ==============================================================================
 
+// ?redirect=… is only followed inside this site (a link could otherwise send people elsewhere after signing in)
+function getSafeRedirect() {
+    const value = new URLSearchParams(window.location.search).get('redirect');
+    if (!value) return '';
+    try {
+        const url = new URL(value, window.location.origin);
+        return url.origin === window.location.origin ? url.pathname + url.search + url.hash : '';
+    } catch {
+        return '';
+    }
+}
+
+// Signed in: join the visitor cart with the account's cart, then go back to the page the person came from.
+// A slow network never blocks the sign-in: the merge is retried on the next page.
+async function leaveLoginPage(fallbackUrl, delay) {
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const [added] = await Promise.all([
+        Promise.race([window.Cart ? Cart.mergeAfterLogin() : 0, wait(4000).then(() => 0)]),
+        wait(delay)
+    ]);
+    let target = getSafeRedirect() || fallbackUrl;
+    // Older items from the account joined the order: show the cart first so nobody pays for something unexpected
+    if (added > 0 && target.startsWith('/shipping.html')) {
+        sessionStorage.setItem('cart_merge_notice', String(added));
+        target = '/cart.html';
+    }
+    window.location.href = target;
+}
+
+// Real number of verified stores (same endpoint as the homepage); the sentence also works without it
+async function showStoreCount() {
+    const el = document.getElementById('login-store-count');
+    if (!el) return;
+    try {
+        const { data } = await API.get('/marketplace/stats');
+        if (data.verified_stores > 0) el.textContent = ` จาก ${TJFormat.number(data.verified_stores)} ร้านที่ยืนยันตัวตนแล้ว`;
+    } catch { /* keep the sentence without a number */ }
+}
+
 function initLoginPage() {
+    showStoreCount();
     const isLoggedIn = (window.Auth && Auth.isLoggedIn && Auth.isLoggedIn()) || 
                        (typeof Auth !== 'undefined' && Auth.isLoggedIn && Auth.isLoggedIn()) || 
                        (!!localStorage.getItem('token') && !!localStorage.getItem('user'));
@@ -61,6 +101,7 @@ function setAuthTab(tab) {
     const regPanel = document.getElementById('register-panel');
     if (loginPanel) loginPanel.hidden = !isLogin;
     if (regPanel) regPanel.hidden = isLogin;
+    updateSellerRegistrationHeader();
     if (loginForm) loginForm.hidden = false;
     if (regForm) regForm.hidden = false;
     tabLogin?.classList.toggle('active', isLogin);
@@ -74,6 +115,15 @@ function setAuthTab(tab) {
     // Demo accounts belong to signing in only
     const demo = document.getElementById('quick-demo-container');
     if (demo) demo.hidden = !isLogin || demo.dataset.enabled !== 'true';
+    const title = document.querySelector('.auth-card-title');
+    if (title) title.textContent = isLogin ? 'ยินดีต้อนรับสู่ตลาดใจ' : 'สมัครสมาชิกตลาดใจ';
+    updateShowcaseSteps();
+}
+
+// Left panel: the steps after applying are shown only while a seller is signing up
+function updateShowcaseSteps() {
+    const steps = document.getElementById('showcase-seller-steps');
+    if (steps) steps.hidden = document.getElementById('register-panel')?.hidden !== false || !isSeller();
 }
 
 // Arrow keys move between the two account-type cards and choose the one they land on
@@ -89,8 +139,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
         e.preventDefault();
         const next = radios[(i + 1) % radios.length];
-        next.focus();
         onRoleChange(next.value);
+        next.focus();
     }));
 });
 
@@ -106,52 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }));
 });
 
-// ==============================================================================
-// ONE ERROR SYSTEM FOR BOTH FORMS (WCAG 3.3.1 / 3.3.3)
-// - a message under the field: <p id="<field id>-error" class="field-error">, linked with aria-describedby
-// - the field gets aria-invalid="true" (red border + ⚠ icon in the message, not colour alone)
-// - on submit: a summary box above the form lists every problem as a link to the field
-// ==============================================================================
-const FormErrors = {
-    set(field, message) {
-        const box = document.getElementById(`${field.id}-error`);
-        if (box) box.textContent = message;
-        field.setAttribute('aria-invalid', 'true');
-    },
-    clear(field) {
-        const box = document.getElementById(`${field.id}-error`);
-        if (box) box.textContent = '';
-        field.removeAttribute('aria-invalid');
-    },
-    // errors: [{ field, message }] (field may be null for a message that belongs to no field)
-    showSummary(summaryId, errors) {
-        const summary = document.getElementById(summaryId);
-        if (!summary) return;
-        const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        summary.innerHTML = `
-            <h2><span aria-hidden="true">⚠</span> พบข้อผิดพลาด ${errors.length} รายการ</h2>
-            <ul>${errors.map(err => err.field
-                ? `<li><a href="#${err.field.id}" data-error-target="${err.field.id}">${esc(err.label)}: ${esc(err.message)}</a></li>`
-                : `<li>${esc(err.message)}</li>`).join('')}</ul>`;
-        summary.hidden = false;
-        summary.focus();
-    },
-    hideSummary(summaryId) {
-        const summary = document.getElementById(summaryId);
-        if (summary) { summary.hidden = true; summary.innerHTML = ''; }
-    }
-};
-
-// Summary links move focus to the field (file inputs are visually hidden: focus them all the same)
-document.addEventListener('click', e => {
-    const link = e.target.closest('[data-error-target]');
-    if (!link) return;
-    e.preventDefault();
-    const field = document.getElementById(link.dataset.errorTarget);
-    if (!field) return;
-    field.scrollIntoView({ block: 'center' });
-    field.focus();
-});
+// Error messages under fields + summary box: FormErrors in /js/form-errors.js (shared by every form)
 
 const PHONE_PATTERN = /^0\d{9}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -170,6 +175,13 @@ function checkDocumentFiles(files, max) {
 const FIELD_RULES = {
     'login-email': { label: 'อีเมล', check: v => !v.trim() ? 'กรุณากรอกอีเมล' : !EMAIL_PATTERN.test(v.trim()) ? 'รูปแบบอีเมลไม่ถูกต้อง เช่น name@example.com' : '' },
     'login-password': { label: 'รหัสผ่าน', check: v => !v ? 'กรุณากรอกรหัสผ่าน' : '' },
+    'forgot-email': { label: 'อีเมล', check: v => FIELD_RULES['login-email'].check(v) },
+    'reset-email': { label: 'อีเมล', check: v => FIELD_RULES['login-email'].check(v) },
+    'fp-email': { label: 'อีเมล', check: v => FIELD_RULES['login-email'].check(v) },
+    'fp-code': { label: 'รหัส 6 หลัก', check: v => !/^\d{6}$/.test(v.replace(/\s/g, '')) ? 'กรุณากรอกรหัสตัวเลข 6 หลักจากอีเมล' : '' },
+    'fp-password': { label: 'รหัสผ่านใหม่', check: v => !v ? 'กรุณากรอกรหัสผ่านใหม่' : v.length < 8 ? 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร' : '' },
+    'reset-code': { label: 'รหัส', check: v => v.replace(/[^A-Za-z0-9]/g, '').length !== 8 ? 'กรุณากรอกรหัส 8 ตัวที่ได้จากผู้ดูแลระบบ' : '' },
+    'reset-password': { label: 'รหัสผ่านใหม่', check: v => v.length < 8 ? 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร' : '' },
     'reg-fullname': { label: 'ชื่อ - นามสกุล', check: v => !v.trim() ? 'กรุณากรอกชื่อ-นามสกุล' : '' },
     'reg-email': { label: 'อีเมล', check: v => !v.trim() ? 'กรุณากรอกอีเมล เช่น name@example.com' : !EMAIL_PATTERN.test(v.trim()) ? 'รูปแบบอีเมลไม่ถูกต้อง เช่น name@example.com' : '' },
     'reg-phone': { label: 'เบอร์โทรศัพท์', check: v => v.trim() && !PHONE_PATTERN.test(v.replace(/[\s-]/g, '')) ? 'เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0' : '' },
@@ -179,14 +191,21 @@ const FIELD_RULES = {
         label: 'ความยินยอมข้อมูลความพิการ', when: isSeller,
         check: (v, el) => document.getElementById('reg-disability-type')?.value && !el.checked ? 'เลือกกลุ่มความพิการแล้ว กรุณาติ๊กยินยอมให้เก็บข้อมูล หรือเลือก "ไม่ระบุ"' : ''
     },
+    // Optional, but a goal needs both a name and an amount (1,000 baht or more, same as the seller dashboard)
+    'reg-goal-title': { label: 'เป้าหมาย', when: isSeller, check: v => !v.trim() && document.getElementById('reg-goal-target').value ? 'กรอกยอดเงินแล้ว กรุณาบอกด้วยว่าจะนำเงินไปทำอะไร หรือลบยอดเงินออก' : '' },
+    'reg-goal-target': {
+        label: 'ยอดเงินเป้าหมาย', when: isSeller,
+        check: v => !v ? (document.getElementById('reg-goal-title').value.trim() ? 'กรุณากรอกยอดเงิน หรือลบชื่อเป้าหมายออกถ้ายังไม่แน่ใจ' : '')
+            : Number(v) < 1000 ? 'ยอดเงินเป้าหมายต้องไม่ต่ำกว่า 1,000 บาท' : ''
+    },
     'reg-id-document': {
         label: 'เอกสารยืนยันตัวตน', when: isSeller,
         check: (v, el) => !el.files.length
-            ? (document.getElementById('reg-disability-type')?.value === 'organization' ? 'กรุณาแนบหนังสือรับรองการจดทะเบียนองค์กร (PDF, JPG, PNG ไม่เกิน 5 MB)' : 'กรุณาแนบบัตรประจำตัวคนพิการ (PDF, JPG, PNG ไม่เกิน 5 MB)')
+            ? 'กรุณาแนบ' + document.getElementById('reg-id-document-label').textContent + ' (PDF, JPG, PNG หรือ WebP ไม่เกิน 5 MB)'
             : checkDocumentFiles(Array.from(el.files), 1)
     },
     'reg-extra-documents': { label: 'เอกสารเพิ่มเติม', when: isSeller, check: (v, el) => checkDocumentFiles(Array.from(el.files), 2) },
-    'reg-accept-terms': { label: 'เงื่อนไขการใช้งาน', check: (v, el) => !el.checked ? 'กรุณาติ๊กยอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว' : '' }
+    'reg-accept-terms': { label: 'นโยบายความเป็นส่วนตัว', check: (v, el) => !el.checked ? 'กรุณาติ๊กว่ารับทราบนโยบายความเป็นส่วนตัวแล้ว' : '' }
 };
 
 // Check one field: show or clear its message. Returns { field, label, message } or null.
@@ -215,11 +234,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const isChoice = field.type === 'checkbox' || field.type === 'file';
         field.addEventListener('blur', () => { if (!isChoice && (field.value || field.hasAttribute('aria-invalid'))) validateField(field); });
         field.addEventListener(isChoice ? 'change' : 'input', () => { if (field.hasAttribute('aria-invalid')) validateField(field); });
-    });
-    // Choosing "ไม่ระบุ" removes the reason for the consent error
-    document.getElementById('reg-disability-type')?.addEventListener('change', () => {
-        const consent = document.getElementById('reg-disability-consent');
-        if (consent?.hasAttribute('aria-invalid')) validateField(consent);
     });
 });
 
@@ -255,6 +269,22 @@ function onRoleChange(role) {
     document.getElementById('role-card-seller')?.classList.toggle('selected', role === 'seller');
     document.getElementById('role-card-buyer')?.classList.toggle('selected', role !== 'seller');
     toggleSellerFields(role === 'seller');
+    updateShowcaseSteps();
+}
+
+// Keep the floating assistant clear of inputs while completing the long seller form.
+function updateSellerRegistrationHeader() {
+    const header = document.querySelector('.auth-card-header');
+    const panel = document.getElementById('register-panel');
+    if (!header || !panel) return;
+    const registering = !panel.hidden && isSeller();
+    const title = header.querySelector('h1');
+    title.dataset.originalTitle ??= title.textContent;
+    title.textContent = registering ? 'สมัครเป็นผู้ขาย' : title.dataset.originalTitle;
+    header.querySelector('.auth-card-subtitle').hidden = registering;
+    const assistant = document.getElementById('chatbot-trigger-btn');
+    if (assistant && registering) header.append(assistant);
+    else if (assistant && header.contains(assistant)) document.getElementById('chatbot-widget-container').prepend(assistant);
 }
 
 function toggleSellerFields(show) {
@@ -262,10 +292,13 @@ function toggleSellerFields(show) {
     if (!fields) return;
     const wasShown = !fields.hidden;
     fields.hidden = !show;
+    updateSellerRegistrationHeader();
+    document.querySelector('#register-submit-btn span').textContent = show ? 'ส่งคำขอเปิดร้าน' : 'สมัครสมาชิก';
     ['reg-store-name', 'reg-id-document'].forEach(id => {
         const field = document.getElementById(id);
         if (field) field.required = show;
     });
+    updateSellerRequirements();
     if (!show) fields.querySelectorAll('[aria-invalid]').forEach(field => FormErrors.clear(field));
     const live = document.getElementById('reg-live');
     if (live && show !== wasShown) {
@@ -277,10 +310,22 @@ function toggleSellerFields(show) {
 }
 
 // Verification documents: label follows the chosen group; picked files are listed with a "ลบไฟล์" button
-function updateIdDocumentLabel() {
-    const isOrg = document.getElementById('reg-disability-type')?.value === 'organization';
+// The consent box shows only once a group is chosen (it is only needed then)
+function updateSellerRequirements() {
+    const type = document.getElementById('reg-disability-type').value;
+    const consent = document.getElementById('reg-disability-consent');
+    consent.required = isSeller() && Boolean(type);
+    document.getElementById('seller-consent-row').hidden = !consent.required;
+    if (!type) {
+        consent.checked = false;
+        FormErrors.clear(consent);
+    }
     const label = document.getElementById('reg-id-document-label');
-    if (label) label.textContent = isOrg ? 'หนังสือรับรองการจดทะเบียนองค์กร' : 'บัตรประจำตัวคนพิการ';
+    label.textContent = type === 'organization' ? 'หนังสือรับรองการจดทะเบียนองค์กร' : 'บัตรประจำตัวคนพิการ';
+    const orgHint = document.getElementById('reg-org-hint');
+    if (orgHint) orgHint.hidden = type === 'organization';
+    const primary = document.getElementById('reg-id-document');
+    if (primary.hasAttribute('aria-invalid')) validateField(primary);
 }
 
 function showPickedDocuments(input, emptyText) {
@@ -297,7 +342,10 @@ function showPickedDocuments(input, emptyText) {
                 <button type="button" class="reg-doc-remove" data-remove-file="${i}" aria-label="ลบไฟล์ ${esc(f.name)}">ลบไฟล์</button>
             </span>`).join('');
     }
-    validateField(input);
+    const error = validateField(input);
+    const title = input.id === 'reg-id-document' ? document.getElementById('reg-id-document-label').textContent : 'เอกสารเพิ่มเติม';
+    const selection = files.length ? 'เลือกแล้ว ' + files.length + ' ไฟล์' : 'ลบไฟล์แล้ว';
+    document.getElementById('seller-doc-status').textContent = [title, selection, error?.message].filter(Boolean).join(' ');
 }
 
 function removePickedDocument(input, index, emptyText) {
@@ -305,13 +353,18 @@ function removePickedDocument(input, index, emptyText) {
     Array.from(input.files).forEach((file, i) => { if (i !== index) keep.items.add(file); });
     input.files = keep.files;
     showPickedDocuments(input, emptyText);
-    if (!input.files.length) FormErrors.clear(input);
     // Focus goes back to the file picker so the keyboard user is not lost
     input.focus();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('reg-disability-type')?.addEventListener('change', updateIdDocumentLabel);
+    document.getElementById('reg-disability-type')?.addEventListener('change', () => {
+        updateSellerRequirements();
+        const consent = document.getElementById('reg-disability-consent');
+        const doc = document.getElementById('reg-id-document-label').textContent;
+        document.getElementById('seller-doc-status').textContent =
+            (consent.required ? 'กรุณาตรวจสอบความยินยอมและแนบ' : 'ไม่ต้องให้ความยินยอมเรื่องกลุ่มความพิการ กรุณาแนบ') + doc;
+    });
     const docs = { 'reg-id-document': 'เลือกไฟล์ (สำเนาหรือรูปถ่าย)', 'reg-extra-documents': 'เช่น สำเนาบัตรประชาชน ใบรับรองแพทย์' };
     Object.entries(docs).forEach(([id, emptyText]) => {
         const input = document.getElementById(id);
@@ -356,23 +409,31 @@ function setSubmitBusy(button, busyText) {
 function serverErrorField(form, message) {
     const has = (...words) => words.some(w => message.includes(w));
     const id = form.id === 'login-form'
-        ? (has('อีเมล') && !has('รหัสผ่าน') ? 'login-email' : 'login-password')
+        ? (has('รหัสผ่าน') ? 'login-password' : has('อีเมล') ? 'login-email' : null)
         : has('อีเมล') ? 'reg-email'
         : has('เบอร์', 'โทรศัพท์') ? 'reg-phone'
         : has('รหัสผ่าน') ? 'reg-password'
         : has('ชื่อร้าน') ? 'reg-store-name'
         : has('ยินยอม', 'กลุ่มความพิการ') ? 'reg-disability-consent'
         : has('แนบ', 'เอกสาร', 'ไฟล์') ? 'reg-id-document'
-        : has('เงื่อนไข') ? 'reg-accept-terms'
+        : has('นโยบาย') ? 'reg-accept-terms'
         : has('ชื่อ') ? 'reg-fullname' : null;
     return id ? form.querySelector(`#${id}`) : null;
 }
 
-function showServerError(form, summaryId, message) {
-    const field = serverErrorField(form, message);
+function showServerError(form, summaryId, message, isConnection = false) {
+    const field = isConnection ? null : serverErrorField(form, message);   // lost connection: no field is wrong
     if (field) FormErrors.set(field, message);
     FormErrors.showSummary(summaryId, [{ field, label: field ? FIELD_RULES[field.id]?.label || '' : '', message }]);
 }
+
+// Why the person was sent here (Auth.goToLogin). Filled after loading, so a screen reader reads it as news
+document.addEventListener('DOMContentLoaded', () => {
+    const message = sessionStorage.getItem('login_notice');
+    if (!message) return;
+    sessionStorage.removeItem('login_notice');
+    setTimeout(() => { document.getElementById('login-notice').textContent = message; }, 300);
+});
 
 async function handleLogin(e) {
     e.preventDefault();
@@ -393,15 +454,265 @@ async function handleLogin(e) {
             const status = document.getElementById('login-status');
             if (status) status.textContent = 'เข้าสู่ระบบสำเร็จ กำลังพาไปยังหน้าถัดไป';
             if (window.showToast) window.showToast('เข้าสู่ระบบสำเร็จ ยินดีต้อนรับสู่ระบบตลาดใจ', 'success');
-            const redirect = new URLSearchParams(window.location.search).get('redirect');
-            setTimeout(() => {
-                window.location.href = redirect || (res.user.role === 'seller' ? '/seller-dashboard.html' : res.user.role === 'admin' ? '/admin-dashboard.html' : '/index.html');
-            }, 1200);
+            await leaveLoginPage((res.user.role === 'seller' ? '/seller-dashboard.html' : res.user.role === 'admin' ? '/admin-dashboard.html' : '/index.html'), 1200);
         }
     } catch (err) {
         setSubmitBusy(submitBtn, null);
-        showServerError(form, 'login-error-summary', err.message || 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+        showServerError(form, 'login-error-summary', err.message || 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', err.isConnection);
     }
+}
+
+// ---------- Forgot password by e-mail, step by step (the usual way) ----------
+// 1 e-mail -> a 6-digit code is mailed -> 2 the code is checked -> 3 new password -> back to sign in.
+// The admin way (#forgot-dialog below) stays as the fallback: "ขอให้ผู้ดูแลระบบช่วย".
+const FP_STEPS = {
+    email: { section: 'fp-step-email', title: 'fp-email-title', back: 'กลับไปหน้าเข้าสู่ระบบ', progress: 'ขั้นที่ 1 จาก 3' },
+    code: { section: 'fp-step-code', title: 'fp-code-title', back: 'กลับไปแก้อีเมล', progress: 'ขั้นที่ 2 จาก 3' },
+    password: { section: 'fp-step-password', title: 'fp-password-title', back: 'กลับไปกรอกรหัส', progress: 'ขั้นที่ 3 จาก 3' }
+};
+const fp = { step: 'email', email: '', code: '', timer: null, pageTitle: '' };
+
+function openForgotFlow() {
+    const card = document.querySelector('.auth-form-card');
+    fp.pageTitle = document.title;
+    card.classList.add('is-forgot');
+    document.getElementById('fp-flow').hidden = false;
+    document.title = 'ลืมรหัสผ่าน | ตลาดใจ';
+    document.getElementById('fp-email').value = document.getElementById('login-email').value.trim();
+    showFpStep('email');
+}
+
+function closeForgotFlow(focusId = 'forgot-open') {
+    clearInterval(fp.timer);
+    document.querySelector('.auth-form-card').classList.remove('is-forgot');
+    document.getElementById('fp-flow').hidden = true;
+    if (fp.pageTitle) document.title = fp.pageTitle;
+    document.getElementById(focusId)?.focus();
+}
+
+function showFpStep(step) {
+    fp.step = step;
+    for (const [name, info] of Object.entries(FP_STEPS)) document.getElementById(info.section).hidden = name !== step;
+    document.getElementById('fp-back-label').textContent = FP_STEPS[step].back;
+    document.getElementById('fp-progress').textContent = FP_STEPS[step].progress;
+    document.querySelectorAll('#fp-flow .report-error').forEach(box => { box.textContent = ''; });
+    document.getElementById(FP_STEPS[step].title).focus();
+}
+
+function fpBack() {
+    if (fp.step === 'password') showFpStep('code');
+    else if (fp.step === 'code') { clearInterval(fp.timer); showFpStep('email'); }
+    else closeForgotFlow();
+}
+
+// "ส่งรหัสใหม่ได้ใน N วินาที" -> "ส่งรหัสใหม่". The countdown is not read aloud every second (no live region)
+function startResendCountdown(seconds) {
+    const button = document.getElementById('fp-resend');
+    clearInterval(fp.timer);
+    let left = Math.max(0, Number(seconds) || 0);
+    const draw = () => {
+        button.setAttribute('aria-disabled', String(left > 0));
+        button.textContent = left > 0 ? `ส่งรหัสใหม่ได้ใน ${left} วินาที` : 'ส่งรหัสใหม่';
+    };
+    draw();
+    if (left > 0) fp.timer = setInterval(() => { left -= 1; draw(); if (left <= 0) clearInterval(fp.timer); }, 1000);
+}
+
+function drawCodeCells() {
+    const input = document.getElementById('fp-code');
+    const digits = input.value;
+    document.querySelectorAll('.otp-cells span').forEach((cell, i) => {
+        cell.textContent = digits[i] || '';
+        cell.classList.toggle('is-active', i === Math.min(digits.length, 5));
+    });
+}
+
+function resetCodeField() {
+    const input = document.getElementById('fp-code');
+    input.value = '';
+    FormErrors.clear(input);
+    document.getElementById('fp-code-status').textContent = '';
+    drawCodeCells();
+}
+
+async function fpSend(button, url, body, errorBoxId) {
+    const errorBox = errorBoxId && document.getElementById(errorBoxId);
+    if (errorBox) errorBox.textContent = '';
+    setSubmitBusy(button, 'กำลังส่ง…');
+    try {
+        return await API.post(url, body);
+    } finally {
+        setSubmitBusy(button, null);
+    }
+}
+
+async function fpRequestCode(e) {
+    e.preventDefault();
+    const form = e.target;
+    const errors = validateForm(form);
+    if (errors.length) { errors[0].field.focus(); return; }
+    fp.email = document.getElementById('fp-email').value.trim();
+    try {
+        const res = await fpSend(form.querySelector('[type="submit"]'), '/auth/forgot-password/email', { email: fp.email }, 'fp-email-form-error');
+        document.getElementById('fp-code-email').textContent = fp.email;
+        document.getElementById('fp-code-sent').firstChild.textContent = 'เราส่งรหัส 6 หลักไปที่ ';
+        resetCodeField();
+        startResendCountdown(res.resend_after);
+        showFpStep('code');
+    } catch (err) {
+        document.getElementById('fp-email-form-error').textContent = err.message || 'ส่งรหัสไม่สำเร็จ กรุณาลองอีกครั้ง';
+    }
+}
+
+// Came back later with a code from the e-mail: skip sending a new one
+function fpHaveCode() {
+    const field = document.getElementById('fp-email');
+    if (validateField(field)) { field.focus(); return; }
+    fp.email = field.value.trim();
+    document.getElementById('fp-code-email').textContent = fp.email;
+    document.getElementById('fp-code-sent').firstChild.textContent = 'กรอกรหัส 6 หลักที่ส่งไปที่ ';
+    resetCodeField();
+    startResendCountdown(0);
+    showFpStep('code');
+}
+
+async function fpResend() {
+    const button = document.getElementById('fp-resend');
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    const status = document.getElementById('fp-code-status');
+    try {
+        const res = await API.post('/auth/forgot-password/email', { email: fp.email });
+        resetCodeField();
+        status.textContent = 'ส่งรหัสใหม่แล้ว รหัสเดิมใช้ไม่ได้อีก กรุณาดูอีเมลล่าสุด';
+        startResendCountdown(res.resend_after);
+        document.getElementById('fp-code').focus();
+    } catch (err) {
+        status.textContent = err.message || 'ส่งรหัสใหม่ไม่สำเร็จ กรุณาลองอีกครั้ง';
+    }
+}
+
+async function fpCheckCode(e) {
+    e.preventDefault();
+    const form = e.target;
+    const input = document.getElementById('fp-code');
+    const errors = validateForm(form);
+    if (errors.length) { input.focus(); return; }
+    const code = input.value.replace(/\s/g, '');
+    try {
+        await fpSend(form.querySelector('[type="submit"]'), '/auth/verify-reset-code', { email: fp.email, code });
+        fp.code = code;
+        document.getElementById('fp-username').value = fp.email;
+        document.getElementById('fp-password').value = '';
+        FormErrors.clear(document.getElementById('fp-password'));
+        showFpStep('password');
+    } catch (err) {
+        FormErrors.set(input, err.message || 'รหัสไม่ถูกต้อง');
+        input.focus();
+    }
+}
+
+async function fpSavePassword(e) {
+    e.preventDefault();
+    const form = e.target;
+    const errors = validateForm(form);
+    if (errors.length) { errors[0].field.focus(); return; }
+    const password = document.getElementById('fp-password').value;
+    try {
+        await fpSend(form.querySelector('[type="submit"]'), '/auth/reset-password', { email: fp.email, code: fp.code, new_password: password }, 'fp-password-form-error');
+        fp.code = '';
+        if (typeof setAuthTab === 'function') setAuthTab('login');
+        document.getElementById('login-email').value = fp.email;
+        document.getElementById('login-password').value = '';
+        closeForgotFlow('login-password');
+        // Said in the notice above the tabs only: a toast at the bottom would cover the password field on a phone
+        document.getElementById('login-notice').textContent = 'เปลี่ยนรหัสผ่านแล้ว เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย';
+    } catch (err) {
+        document.getElementById('fp-password-form-error').textContent = err.message || 'บันทึกรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (!document.getElementById('fp-flow')) return;
+    document.getElementById('fp-back').addEventListener('click', fpBack);
+    document.getElementById('fp-email-form').addEventListener('submit', fpRequestCode);
+    document.getElementById('fp-have-code').addEventListener('click', fpHaveCode);
+    document.getElementById('fp-code-form').addEventListener('submit', fpCheckCode);
+    document.getElementById('fp-resend').addEventListener('click', fpResend);
+    document.getElementById('fp-password-form').addEventListener('submit', fpSavePassword);
+    const code = document.getElementById('fp-code');
+    code.addEventListener('input', () => { const digits = code.value.replace(/\D/g, '').slice(0, 6); if (digits !== code.value) code.value = digits; drawCodeCells(); });
+    code.addEventListener('focus', drawCodeCells);
+    code.addEventListener('blur', drawCodeCells);
+    // The admin way, with the e-mail typed so far
+    document.querySelectorAll('[data-fp-admin]').forEach(button => button.addEventListener('click', () => {
+        const email = document.getElementById('fp-email').value.trim();
+        openForgotDialog();
+        if (email) document.getElementById('forgot-email').value = email;
+    }));
+});
+
+// ---------- Forgot password, the admin way (fallback) ----------
+function openForgotDialog() {
+    const dialog = document.getElementById('forgot-dialog');
+    for (const form of dialog.querySelectorAll('form')) {
+        form.reset();
+        form.querySelectorAll('.modern-input').forEach(field => FormErrors.clear(field));
+    }
+    document.getElementById('forgot-email').value = document.getElementById('login-email').value.trim();
+    dialog.showModal();
+    showForgotStep('forgot-form');
+}
+
+function showForgotStep(formId) {
+    for (const id of ['forgot-form', 'reset-form']) document.getElementById(id).hidden = id !== formId;
+    document.getElementById('forgot-title').textContent = formId === 'reset-form' ? 'ตั้งรหัสผ่านใหม่' : 'ลืมรหัสผ่าน';
+    document.getElementById('forgot-form-status').textContent = '';
+    for (const id of ['forgot-form-error', 'reset-form-error']) document.getElementById(id).textContent = '';
+    const [from, to] = formId === 'reset-form' ? ['forgot-email', 'reset-email'] : ['reset-email', 'forgot-email'];
+    const email = document.getElementById(to);
+    email.value ||= document.getElementById(from).value;
+    (formId === 'reset-form' && email.value ? document.getElementById('reset-code') : email).focus();
+}
+
+// Both steps: check the fields, send, and show a server error above the buttons
+async function sendForgotForm(form, url, body, onDone) {
+    const errorBox = document.getElementById(`${form.id}-error`);
+    errorBox.textContent = '';
+    const errors = validateForm(form);
+    if (errors.length) { errors[0].field.focus(); return; }
+    const button = form.querySelector('[type="submit"]');
+    setSubmitBusy(button, 'กำลังส่ง…');
+    try {
+        onDone(await API.post(url, body()));
+    } catch (err) {
+        errorBox.textContent = err.message || 'ทำรายการไม่สำเร็จ กรุณาลองอีกครั้ง';
+    } finally {
+        setSubmitBusy(button, null);
+    }
+}
+
+function handleForgotRequest(e) {
+    e.preventDefault();
+    const status = document.getElementById('forgot-form-status');
+    status.textContent = '';
+    return sendForgotForm(e.target, '/auth/forgot-password', () => ({ email: document.getElementById('forgot-email').value.trim(), contact_by: e.target.elements.contact_by.value }),
+        res => { status.textContent = res.message; });
+}
+
+function handleResetPassword(e) {
+    e.preventDefault();
+    const value = id => document.getElementById(id).value;
+    return sendForgotForm(e.target, '/auth/reset-password',
+        () => ({ email: value('reset-email').trim(), code: value('reset-code'), new_password: value('reset-password') }),
+        res => {
+            document.getElementById('login-email').value = value('reset-email').trim();
+            document.getElementById('login-password').value = '';
+            document.getElementById('forgot-dialog').close();
+            if (document.querySelector('.auth-form-card.is-forgot')) closeForgotFlow('login-password');   // opened from the step-by-step page
+            window.showToast?.(res.message, 'success');
+            document.getElementById('login-status').textContent = res.message;
+            document.getElementById('login-password').focus();
+        });
 }
 
 async function handleRegister(e) {
@@ -423,8 +734,9 @@ async function handleRegister(e) {
         payload.disability_type = document.getElementById('reg-disability-type')?.value || '';
         // Terms and the disability-data consent are two separate choices (PDPA s.26)
         payload.disability_consent = Boolean(payload.disability_type && document.getElementById('reg-disability-consent')?.checked);
-        payload.support_goal_title = document.getElementById('reg-goal-title')?.value.trim() || 'ระดมทุนสนับสนุนอุปกรณ์สร้างสรรค์';
-        payload.support_goal_target = parseFloat(document.getElementById('reg-goal-target')?.value) || 20000;
+        // Left blank = no goal yet; the seller can set one later in the dashboard
+        payload.support_goal_title = document.getElementById('reg-goal-title').value.trim();
+        payload.support_goal_target = document.getElementById('reg-goal-target').value;
     }
 
     const submitBtn = document.getElementById('register-submit-btn');
@@ -447,13 +759,13 @@ async function handleRegister(e) {
             Auth.saveSession(res.token, res.user, res.store);
             // Announced before leaving the page
             const status = document.getElementById('reg-status');
-            if (status) status.textContent = 'สมัครสมาชิกสำเร็จ ยินดีต้อนรับสู่ตลาดใจ กำลังพาไปหน้าแรก';
+            if (status) status.textContent = 'สมัครสมาชิกสำเร็จ ยินดีต้อนรับสู่ตลาดใจ กำลังพาไปยังหน้าถัดไป';
             if (window.showToast) window.showToast('สมัครสมาชิกสำเร็จ ยินดีต้อนรับสู่ระบบตลาดใจ', 'success');
-            setTimeout(() => { window.location.href = '/index.html'; }, 1500);
+            await leaveLoginPage('/index.html', 1500);
         }
     } catch (err) {
         setSubmitBusy(submitBtn, null);
-        showServerError(form, 'reg-error-summary', err.message || 'การลงทะเบียนไม่สำเร็จ กรุณาตรวจสอบข้อมูล');
+        showServerError(form, 'reg-error-summary', err.message || 'การลงทะเบียนไม่สำเร็จ กรุณาตรวจสอบข้อมูล', err.isConnection);
     }
 }
 
@@ -469,13 +781,13 @@ function showSellerPending(message, storeName, email) {
             <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
         </span>
         <h3>ส่งคำขอสมัครเรียบร้อย รอการอนุมัติ</h3>
-        <p>${esc(message)}</p>
-        <dl>
+        <p tabindex="0">${esc(message)}</p>
+        <dl tabindex="0" aria-label="ร้านค้า ${esc(storeName)} อีเมล ${esc(email)} สถานะ รอผู้ดูแลระบบอนุมัติ">
             <div><dt>ร้านค้า</dt><dd>${esc(storeName)}</dd></div>
             <div><dt>อีเมล</dt><dd>${esc(email)}</dd></div>
             <div><dt>สถานะ</dt><dd><span class="seller-pending-badge">รอผู้ดูแลระบบอนุมัติ</span></dd></div>
         </dl>
-        <ol>
+        <ol tabindex="0">
             <li>ผู้ดูแลระบบตรวจสอบข้อมูลร้านค้าของคุณ</li>
             <li>เมื่ออนุมัติแล้ว เข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่สมัครไว้</li>
             <li>เริ่มลงสินค้าและเปิดร้านได้ทันที</li>
@@ -506,10 +818,7 @@ async function quickLogin(account) {
         if (!res.success) return;
         Auth.saveSession(res.token, res.user, res.store);
         if (window.showToast) window.showToast('เข้าสู่ระบบสำเร็จ ยินดีต้อนรับสู่ระบบตลาดใจ', 'success');
-        const redirect = new URLSearchParams(window.location.search).get('redirect');
-        setTimeout(() => {
-            window.location.href = redirect || (res.user.role === 'seller' ? '/seller-dashboard.html' : res.user.role === 'admin' ? '/admin-dashboard.html' : '/index.html');
-        }, 500);
+        await leaveLoginPage((res.user.role === 'seller' ? '/seller-dashboard.html' : res.user.role === 'admin' ? '/admin-dashboard.html' : '/index.html'), 500);
     } catch (err) {
         if (window.showToast) window.showToast(err.message || 'เข้าสู่ระบบด่วนไม่สำเร็จ', 'error');
     }
@@ -539,6 +848,7 @@ async function loadDisabilityTypeOptions() {
         const current = select.value;
         select.replaceChildren(new Option('ไม่ระบุ', ''), ...res.data.map(t => new Option(t.label, t.code)));
         if (res.data.some(t => t.code === current)) select.value = current;
+        if (isSeller()) updateSellerRequirements();
     } catch (err) {
         console.warn('Unable to load disability types:', err.message);
     }

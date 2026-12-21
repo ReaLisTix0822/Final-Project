@@ -9,13 +9,22 @@ const source = fs.readFileSync(path.join(__dirname, '../public/js/home-search.js
 // Exercise speech lifecycle events without requesting a real microphone.
 function setup({ supported = true, secure = true, prefixed = false, startThrows = false } = {}) {
     class Element {
-        constructor() { this.listeners = {}; this.attributes = {}; this.value = ''; }
-        addEventListener(event, handler) { this.listeners[event] = handler; }
-        emit(event, detail = {}) { this.listeners[event]?.(detail); }
+        constructor() {
+            this.listeners = {}; this.attributes = {}; this.value = '';
+            this.classList = { add() {}, remove() {}, toggle() {} };
+        }
+        addEventListener(event, handler) { (this.listeners[event] ||= []).push(handler); }
+        emit(event, detail = {}) { this.listeners[event]?.forEach(handler => handler(detail)); }
         setAttribute(name, value) { this.attributes[name] = value; }
         setCustomValidity(message) { this.validationMessage = message; }
         reportValidity() { this.reported = true; }
         focus() { this.focused = true; }
+        // used by the search history panel under the box
+        appendChild(child) { return child; }
+        querySelector() { return new Element(); }
+        querySelectorAll() { return []; }
+        contains() { return false; }
+        removeAttribute(name) { delete this.attributes[name]; }
     }
     const elements = Object.fromEntries(['form', 'input', 'voice', 'status'].map(name => [name, new Element()]));
     const label = new Element();
@@ -33,9 +42,10 @@ function setup({ supported = true, secure = true, prefixed = false, startThrows 
     if (supported) window[prefixed ? 'webkitSpeechRecognition' : 'SpeechRecognition'] = Recognition;
     const document = {
         addEventListener(event, handler) { handler(); },
+        createElement: () => new Element(),
         getElementById(id) { return elements[id.replace('home-search-', '')]; }
     };
-    vm.runInNewContext(source, { document, window });
+    vm.runInNewContext(source, { document, window, localStorage: { getItem: () => null, setItem() {} } });
     return { ...elements, sessions, window, label };
 }
 

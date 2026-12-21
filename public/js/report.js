@@ -48,8 +48,7 @@ const ReportDialog = {
 
     open(targetType, targetId, targetName = '') {
         if (!(window.Auth && Auth.isLoggedIn())) {
-            if (window.showToast) window.showToast('กรุณาเข้าสู่ระบบก่อนรายงานปัญหา', 'warning');
-            setTimeout(() => window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.href)}`, 800);
+            Auth.goToLogin('กรุณาเข้าสู่ระบบก่อนรายงานปัญหา');
             return;
         }
         this.target = { target_type: targetType, target_id: targetId };

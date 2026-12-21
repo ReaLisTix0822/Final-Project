@@ -54,14 +54,15 @@
     color: var(--brand-dark);
 }
 .seller-body .btn-primary, .admin-page .btn-primary, .product-add-page .btn-primary, .seller-body .sidebar-add-btn {
-    background: var(--primary-dark);
-    border-color: var(--primary-dark);
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    border-radius: 999px !important;
     color: var(--color-on-primary);
     box-shadow: var(--shadow-sm);
 }
 .seller-body .btn-primary:hover, .admin-page .btn-primary:hover, .product-add-page .btn-primary:hover, .seller-body .sidebar-add-btn:hover {
-    background: var(--brand-dark);
-    border-color: var(--brand-dark);
+    background: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
     color: var(--color-on-primary);
 }
 

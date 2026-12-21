@@ -54,7 +54,7 @@
 .admin-user-summary strong { display: block; font-size: 1.8rem; color: var(--brand-dark); margin-top: .4rem; }
 .admin-users-card { overflow: hidden; padding: 0 !important; }
 .admin-users-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 1rem; gap: .75rem; color: var(--text-muted); }
-.admin-users-scroll { overflow-x: auto; }
+.admin-users-scroll { overflow-x: auto; position: relative; }   /* relative: the sr-only labels inside rows stay in the scroll box instead of widening the page */
 .admin-users-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 1rem; }
 .admin-users-table th, .admin-users-table td { padding: 1rem; border-bottom: 1px solid var(--border-color); }
 .admin-users-table td { min-width: 120px; }
@@ -294,3 +294,9 @@
 .admin-user-view { display: inline-flex; align-items: center; min-height: 44px; }
 
 .admin-report-remove { display: inline-block; margin-top: .35rem; color: var(--color-error); font-size: 1rem; font-weight: 700; }
+
+/* One-time code for a member who forgot the password (admin-users.html) */
+.admin-card-title { margin: 0 0 4px; font-size: 1.2rem; color: var(--text-main); }
+#password-resets { margin-bottom: 1.5rem; }
+.reset-code-value { margin: 0 0 1rem; padding: 1rem; border-radius: var(--radius-md, 12px); background: var(--color-primary-soft); color: var(--color-text); font-size: min(1.75rem, 8.5vw); font-weight: 800; letter-spacing: .06em; text-align: center; white-space: nowrap; }
+.reset-code-value[hidden], #reset-code-confirm[hidden] { display: none; }

@@ -70,10 +70,13 @@ async function fetchStoresList() {
                 category_ids: s.category_ids || [],
                 disability_type: s.disability_type,
                 craft_tag: s.craft_technique || 'งานฝีมือแฮนด์เมด',
-                disability_label: s.disability_name || 'ช่างฝีมือตลาดใจ',
+                disability_label: TJFormat.artisanLabel(s.disability_type) || 'ช่างฝีมือตลาดใจ',
                 rating: reviews > 0 ? Number(s.average_rating) : 0,
                 reviews_count: reviews,
-                support_goal_title: s.support_goal_title || 'เป้าหมายพัฒนาอาชีพ',
+                support_goal_title: target > 0 ? (s.support_goal_title || '') : '', // no made-up goal
+                support_goal_current: s.support_goal_current,
+                support_goal_target: target,
+                supporter_count: s.supporter_count,
                 support_goal_percent: TJFormat.goalPercent(s.support_goal_current, s.support_goal_target),
                 cover_image: s.cover_image || '',
                 sample_products: s.sample_products || []
@@ -241,14 +244,13 @@ function renderStoresGrid(stores) {
 
     grid.innerHTML = stores.map(s => {
         const regionLabel = getRegionThaiLabel(s.region);
-        const percent = s.support_goal_percent || 0;
         const isFollowed = followedStores.has(s.id);
         const name = storeEsc(s.store_name);
 
         const sampleProductsHtml = s.sample_products.length
             ? s.sample_products.slice(0, 3).map(p => `
             <a class="work-thumb-box" href="/product-detail.html?id=${Number(p.id)}" title="${storeEsc(p.name)}">
-                <img src="${storeEsc(p.image_url)}" alt="${storeEsc(p.name)}" loading="lazy" data-image-store-id="${s.id}">
+                <img src="${storeEsc(p.image_url)}" alt="${storeEsc(p.image_alt || p.name)}" loading="lazy" data-image-store-id="${s.id}">
                 <span class="work-price-badge">${TJFormat.money(Number(p.price))}</span>
             </a>
         `).join('')
@@ -295,13 +297,11 @@ function renderStoresGrid(stores) {
                     </div>
 
                     <!-- Support Goal Progress -->
-                    <div class="store-goal-meta">
-                        <span class="goal-title-txt" title="${storeEsc(s.support_goal_title)}">เป้าหมาย: ${storeEsc(s.support_goal_title)}</span>
-                        <span class="goal-percent-txt">${percent}%</span>
-                    </div>
-                    <div class="store-goal-track">
-                        <div class="store-goal-fill" style="width: ${percent}%;"></div>
-                    </div>
+                    ${s.support_goal_title ? `<div class="store-goal-meta">
+                        <p class="goal-title-txt" title="${storeEsc(s.support_goal_title)}">เป้าหมาย: ${storeEsc(s.support_goal_title)}</p>
+                        ${TJFormat.goalMeter({ current: s.support_goal_current, target: s.support_goal_target, people: s.supporter_count, title: s.support_goal_title })}
+                        <p class="goal-support-txt">${TJFormat.supportText(s.support_goal_current, s.supporter_count)}</p>
+                    </div>` : ''}
 
                     <!-- Featured Works Preview -->
                     <div class="featured-works-header">ผลงานเด่นของร้าน (${Math.min(s.sample_products.length, 3)} รายการ):</div>
@@ -350,8 +350,7 @@ function renderFollowButton(btnEl, isFollowed) {
 
 async function toggleFollowStore(storeId, btnEl) {
     if (!(window.Auth && Auth.isLoggedIn())) {
-        if (window.showToast) window.showToast('กรุณาเข้าสู่ระบบก่อนติดตามร้านค้า', 'warning');
-        setTimeout(() => window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.href)}`, 800);
+        Auth.goToLogin('กรุณาเข้าสู่ระบบก่อนติดตามร้านค้า');
         return;
     }
     btnEl.disabled = true;
@@ -373,22 +372,77 @@ function openStoreChat(storeId) {
 }
 
 // Modal Functions
+// "แนะนำร้านค้าใหม่": saved as a complaint of category store_suggestion, so the admin team sees it
+// in admin-complaints.html and the sender can follow it on complaints.html (signing in is required)
+let suggestOpener = null;
 function openSuggestModal() {
+    if (!Auth.isLoggedIn()) {
+        Auth.goToLogin('เข้าสู่ระบบก่อนแนะนำร้านค้า แล้วระบบจะเปิดแบบฟอร์มให้อีกครั้ง', '/stores.html?suggest=1');
+        return;
+    }
     const modal = document.getElementById('suggest-modal');
-    if (modal) modal.classList.add('open');
+    if (!modal) return;
+    suggestOpener = document.activeElement;
+    modal.classList.add('open');
+    document.getElementById('suggest-name')?.focus();
 }
 
 function closeSuggestModal() {
     const modal = document.getElementById('suggest-modal');
-    if (modal) modal.classList.remove('open');
+    if (!modal || !modal.classList.contains('open')) return;
+    modal.classList.remove('open');
+    // Back to the button that opened it (opened by itself after sign-in: the "แนะนำร้านค้าใหม่" button)
+    const back = suggestOpener && suggestOpener !== document.body && document.contains(suggestOpener) ? suggestOpener : document.querySelector('.btn-cta-suggest');
+    back?.focus();
 }
 
-function handleSuggestStore(event) {
+// Esc closes the window, Tab stays inside it (same as the tip window on the store page)
+document.addEventListener('keydown', e => {
+    const modal = document.getElementById('suggest-modal');
+    if (!modal?.classList.contains('open')) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeSuggestModal(); return; }
+    if (e.key !== 'Tab') return;
+    const controls = [...modal.querySelectorAll('a[href], button, input, select, textarea')].filter(el => !el.disabled && el.getClientRects().length);
+    if (!controls.length) return;
+    const first = controls[0], last = controls[controls.length - 1];
+    if (!modal.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return; }
+    if (document.activeElement !== (e.shiftKey ? first : last)) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+});
+// Back from the login page with ?suggest=1: open the form again
+document.addEventListener('DOMContentLoaded', () => {
+    if (new URLSearchParams(location.search).get('suggest') === '1' && Auth.isLoggedIn()) openSuggestModal();
+});
+
+async function handleSuggestStore(event) {
     event.preventDefault();
-    const name = document.getElementById('suggest-name')?.value;
-    alert(`ขอขอบคุณที่ร่วมแนะนำร้าน "${name}" ทีมงานตลาดใจจะประสานงานและลงพื้นที่ตรวจสอบเพื่อสนับสนุนช่างฝีมือต่อไปครับ`);
-    closeSuggestModal();
-    document.getElementById('suggest-store-form')?.reset();
+    const $ = id => document.getElementById(id);
+    const ok = FormErrors.validate('suggest-error-summary', [
+        { field: $('suggest-name'), label: 'ชื่อร้านค้าหรือช่างฝีมือ', check: v => v.trim().length < 2 ? 'กรุณากรอกชื่อร้านหรือชื่อช่างฝีมือ เช่น กลุ่มจักสานบ้านดง' : '' },
+        { field: $('suggest-province'), label: 'จังหวัด / ภูมิภาค', check: v => !v.trim() ? 'กรุณากรอกจังหวัด เช่น ขอนแก่น' : '' }
+    ]);
+    if (!ok) return;
+
+    const name = $('suggest-name').value.trim();
+    const detail = [
+        `จังหวัด / ภูมิภาค: ${$('suggest-province').value.trim()}`,
+        `ประเภทงานฝีมือหรือเรื่องราว: ${$('suggest-desc').value.trim() || '-'}`,
+        `ช่องทางติดต่อ: ${$('suggest-contact').value.trim() || '-'}`
+    ].join('\n');
+    const button = $('suggest-submit');
+    button.disabled = true;
+    try {
+        const res = await API.post('/complaints', { category: 'store_suggestion', subject: `แนะนำร้าน: ${name}`, detail });
+        closeSuggestModal();
+        $('suggest-store-form').reset();
+        FormErrors.hideSummary('suggest-error-summary');
+        window.showToast?.(`ส่งข้อมูลแนะนำร้าน "${name}" ถึงผู้ดูแลแล้ว (เลขที่ #${res.data.id}) ติดตามผลได้ที่หน้าแจ้งเรื่องร้องเรียน`, 'success');
+    } catch (err) {
+        FormErrors.showMessage('suggest-error-summary', `ส่งไม่สำเร็จ: ${err.message}`);   // what was typed stays
+    } finally {
+        button.disabled = false;
+    }
 }
 
 document.addEventListener('DOMContentLoaded', initStoresPage);

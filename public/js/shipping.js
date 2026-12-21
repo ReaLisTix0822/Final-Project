@@ -4,14 +4,13 @@
 // ==============================================================================
 
 let currentTip = 0;   // no tip unless the buyer chooses one
-const shippingCost = 50;
 const shippingCarriers = { ems: 'ไปรษณีย์ไทย (EMS)', kerry: 'KERRY', flash: 'FLASH', jnt: 'J&T', best: 'BEST' };
 let selectedShippingCarrier = 'ems';
 function selectShippingCarrier(value) {
     if (!Object.hasOwn(shippingCarriers, value)) return;
     selectedShippingCarrier = value;
     document.querySelectorAll('input[name="shipping_carrier"]').forEach(input => { input.checked = input.value === value; });
-    document.getElementById('shipping-summary-label').textContent = `ค่าจัดส่งพัสดุ (${shippingCarriers[value]}):`;
+    document.getElementById('shipping-summary-label').textContent = Cart.shippingLabel(shippingCarriers[value]);
 }
 
 // Map & Geolocation State
@@ -37,9 +36,7 @@ function initShippingPage() {
                        (typeof Auth !== 'undefined' && Auth.isLoggedIn && Auth.isLoggedIn()) || 
                        (!!localStorage.getItem('token') && !!localStorage.getItem('user'));
     if (!isLoggedIn) {
-        if (window.showToast) window.showToast('กรุณาเข้าสู่ระบบก่อนระบุข้อมูลจัดส่ง', 'warning');
-        setTimeout(() => window.location.href = `/login.html?redirect=${encodeURIComponent('/shipping.html')}`, 800);
-        return;
+        return Auth.goToLogin('กรุณาเข้าสู่ระบบก่อนระบุข้อมูลจัดส่ง', '/shipping.html');
     }
 
     // 3. Render items preview
@@ -88,10 +85,10 @@ function renderItemsPreview(items) {
 
     previewContainer.innerHTML = items.map(item => `
         <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border-color);">
-            <img loading="lazy" decoding="async" src="${item.image_url}" alt="${item.name}" style="width:48px; height:48px; object-fit:cover; border-radius:6px; flex-shrink:0;">
+            <img loading="lazy" decoding="async" src="${TJFormat.esc(item.image_url)}" alt="" style="width:48px; height:48px; object-fit:cover; border-radius:6px; flex-shrink:0;">
             <div style="flex-grow:1; min-width:0;">
                 <div style="font-size:0.9rem; font-weight:700; color:var(--brand-dark); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                    ${item.name}
+                    ${TJFormat.esc(item.name)}
                 </div>
                 <div style="font-size:0.8rem; color:var(--text-muted);">
                     จำนวน: ${item.quantity} ชิ้น × ${TJFormat.money((item.price || 0))}
@@ -184,6 +181,7 @@ function setTip(amount, isCustom = false) {
 
 function updateTotals() {
     const subtotal = Cart.getSubtotal();
+    const shippingCost = Cart.getShippingCost();
     const grandTotal = subtotal + currentTip + shippingCost;
 
     const subtotalEl = document.getElementById('summary-subtotal');
@@ -192,6 +190,8 @@ function updateTotals() {
 
     if (subtotalEl) subtotalEl.innerText = `${TJFormat.money(subtotal)}`;
     if (tipEl) tipEl.innerText = `${TJFormat.money(currentTip)}`;
+    document.getElementById('summary-shipping').textContent = TJFormat.money(shippingCost);
+    Cart.renderStoreSplit(document.getElementById('store-split-note'), currentTip);
     if (grandTotalEl) grandTotalEl.innerText = `${TJFormat.money(grandTotal)}`;
 }
 
@@ -546,7 +546,6 @@ function handleShippingSubmit(e) {
         shipping_phone: phone,
         shipping_address: address,
         shipping_notes: notes,
-        shipping_cost: shippingCost,
         shipping_carrier: selectedShippingCarrier,
         courier_name: shippingCarriers[selectedShippingCarrier],
         tip_amount: currentTip,

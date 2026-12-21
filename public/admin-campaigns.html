@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Accessibility settings before the first paint (same classes as A11y.applySettings in js/accessibility.js) -->
     <script>(function () { try { var s = JSON.parse(localStorage.getItem('a11y_settings') || '{}'), c = document.documentElement.classList; var f = localStorage.getItem('a11y_font_v2') === '1' ? s.fontSize : ''; if (f === 'font-size-2xl') f = 'font-size-xl'; c.add(['font-size-lg', 'font-size-xl'].indexOf(f) >= 0 ? f : 'font-size-md'); if (s.dyslexiaFont) { c.add('dyslexia-font'); var l = document.createElement('link'); l.id = 'a11y-readable-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+Thai+Looped:wght@400;600;700&display=swap'; document.head.appendChild(l); } if (s.tooltips) c.add('a11y-tooltips'); if (s.contrast === 'high') c.add('a11y-contrast-high'); if (s.contrast === 'grayscale') c.add('a11y-grayscale'); if (s.highlightLinks) c.add('a11y-highlight-links'); if (s.textSpacing) c.add('a11y-text-spacing'); if (s.bigCursor) c.add('a11y-big-cursor'); if (s.stopMotion) c.add('a11y-stop-motion'); if (s.lineHeight === 'loose' || s.lineHeight === 'looser') c.add('a11y-line-height-' + s.lineHeight); } catch (e) {} })();</script>
-    <title>สร้างแคมเปญ | ผู้ดูแลระบบตลาดใจ</title>
+    <title>จัดการแคมเปญ | ผู้ดูแลระบบตลาดใจ</title>
     <link rel="stylesheet" href="/css/main.css">
     <link rel="stylesheet" href="/css/admin-dashboard.css">
     <link rel="stylesheet" href="/css/dashboard-theme.css">
@@ -42,7 +42,8 @@
                 <a href="/admin-complaints.html" class="admin-menu-link"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v4M12 14h.01"/></svg><span class="dash-nav-label">เรื่องร้องเรียน</span></a>
                 <a href="/admin-reviews.html" class="admin-menu-link"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg><span class="dash-nav-label">รีวิวทั้งหมด</span></a>
                 <a href="/admin-ai-settings.html" class="admin-menu-link"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-.5 3-2 .9-2.5-1-2 3.4 2 2v2.4l-2 2 2 3.4 2.5-1 2 .9.5 3h4l.5-3 2-.9 2.5 1 2-3.4-2-2v-2.4l2-2-2-3.4-2.5 1-2-.9-.5-3Z"/><circle cx="11" cy="12.5" r="3"/></svg><span class="dash-nav-label">ตั้งค่าระบบ AI</span></a>
-                <a href="/admin-campaigns.html" class="admin-menu-link active" aria-current="page"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM8 2v6M16 2v6M4 10h16M8 14h3M8 17h7"/></svg><span class="dash-nav-label">สร้างแคมเปญ</span></a>
+                <a href="/admin-campaigns.html" class="admin-menu-link active" aria-current="page"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM8 2v6M16 2v6M4 10h16M8 14h3M8 17h7"/></svg><span class="dash-nav-label">จัดการแคมเปญ</span></a>
+                <a href="/admin-content.html" class="admin-menu-link"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg><span class="dash-nav-label">เนื้อหาเว็บไซต์</span></a>
                 <div class="admin-menu-divider"></div>
                 <a href="/admin-profile.html" class="admin-menu-link"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><span class="dash-nav-label">บัญชีของฉัน</span></a>
                 <button type="button" class="admin-menu-link" onclick="Auth.logout()"><svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v18h6M13 7l5 5-5 5M7 12h14"/></svg><span class="dash-nav-label">ออกจากระบบ</span></button>
@@ -51,8 +52,8 @@
         <div class="admin-main-column">
             <header class="admin-topbar dash-topbar-v2">
                 <div class="dash-topbar-heading">
-                    <p class="dash-topbar-title">สร้างแคมเปญ</p>
-                    <nav class="site-breadcrumb admin-breadcrumb" aria-label="เส้นทางหน้า"><ol><li><a href="/index.html">หน้าแรก</a></li><li><a href="/admin-dashboard.html">ภาพรวมระบบ</a></li><li><span aria-current="page">สร้างแคมเปญ</span></li></ol></nav>
+                    <p class="dash-topbar-title">จัดการแคมเปญ</p>
+                    <nav class="site-breadcrumb admin-breadcrumb" aria-label="เส้นทางหน้า"><ol><li><a href="/index.html">หน้าแรก</a></li><li><a href="/admin-dashboard.html">ภาพรวมระบบ</a></li><li><span aria-current="page">จัดการแคมเปญ</span></li></ol></nav>
                 </div>
                 <div class="dash-topbar-tools">
                     <details class="nav-notif">
@@ -82,16 +83,24 @@
                 <span class="admin-eyebrow">
                     ศูนย์จัดการตลาดใจ
                 </span>
-                <h1 style="font-size:2rem; margin-top:4px;">สร้างแคมเปญ</h1>
-                <p class="admin-description">สร้างกิจกรรมและนิทรรศการเพื่อสนับสนุนช่างฝีมือ</p>
+                <h1 style="font-size:2rem; margin-top:4px;">จัดการแคมเปญ</h1>
+                <p class="admin-description">สร้าง แก้ไข และปิดกิจกรรมหรือนิทรรศการเพื่อสนับสนุนช่างฝีมือ</p>
             </div>
         </div>
 
+<section class="camp-card camp-list" aria-labelledby="camp-list-title">
+    <h2 id="camp-list-title" class="camp-card-title" tabindex="-1">แคมเปญทั้งหมด</h2>
+    <p id="admin-campaigns-status" class="camp-hint" role="status"></p>
+    <div id="admin-campaigns-container">กำลังโหลด...</div>
+</section>
+
+<h2 id="campaign-form-title" class="camp-form-title" tabindex="-1">สร้างแคมเปญใหม่</h2>
 <p id="campaign-status" class="camp-status" role="status" aria-live="polite"></p>
-<form id="campaign-form" class="camp-layout" onsubmit="handleCreateCampaign(event)">
+<div id="campaign-error-summary" class="form-error-summary" role="alert" tabindex="-1" hidden></div>
+<form id="campaign-form" class="camp-layout" onsubmit="handleCreateCampaign(event)" novalidate>
     <div class="camp-main">
         <section class="camp-card" aria-labelledby="camp-general-title">
-            <h2 id="camp-general-title" class="camp-card-title">ข้อมูลทั่วไป</h2>
+            <h3 id="camp-general-title" class="camp-card-title">ข้อมูลทั่วไป</h3>
             <div class="camp-field">
                 <label for="camp-title">ชื่องาน / แคมเปญ <span class="camp-req" aria-hidden="true">*</span></label>
                 <input type="text" id="camp-title" required maxlength="200" placeholder="เช่น มหกรรมหัตถศิลป์คนพิการไทย ขอนแก่น 2569">
@@ -114,7 +123,7 @@
 
         <section class="camp-card" aria-labelledby="camp-banner-title">
             <div class="camp-card-head">
-                <h2 id="camp-banner-title" class="camp-card-title">รูปภาพแบนเนอร์กิจกรรม</h2>
+                <h3 id="camp-banner-title" class="camp-card-title">รูปภาพแบนเนอร์กิจกรรม</h3>
                 <span class="camp-hint">อัปโหลดไฟล์จากเครื่อง หรือวาง URL</span>
             </div>
             <div class="camp-dropzone" id="camp-dropzone">
@@ -126,12 +135,12 @@
             </div>
             <div class="camp-field camp-field-url">
                 <label for="camp-image">หรือวาง URL ของรูปภาพ <span class="camp-req" aria-hidden="true">*</span></label>
-                <input type="url" id="camp-image" required placeholder="https://...">
+                <input type="text" inputmode="url" id="camp-image" required placeholder="https://...">
             </div>
         </section>
 
         <section class="camp-card" aria-labelledby="camp-desc-title">
-            <h2 id="camp-desc-title" class="camp-card-title">รายละเอียดและกิจกรรมภายในงาน</h2>
+            <h3 id="camp-desc-title" class="camp-card-title">รายละเอียดและกิจกรรมภายในงาน</h3>
             <div class="camp-field">
                 <label for="camp-desc" class="camp-label-soft">อธิบายกิจกรรม การออกบูธ และการสาธิตภายในงาน <span class="camp-req" aria-hidden="true">*</span></label>
                 <textarea id="camp-desc" rows="6" required placeholder="อธิบายกิจกรรม การออกบูธ และการสาธิต..."></textarea>
@@ -139,7 +148,8 @@
         </section>
 
         <div class="camp-actions">
-            <a href="/admin-dashboard.html" class="btn btn-outline">กลับภาพรวม</a>
+            <a href="/admin-dashboard.html" class="btn btn-outline" id="campaign-back">กลับภาพรวม</a>
+            <button type="button" class="btn btn-outline" id="campaign-cancel-edit" onclick="cancelCampaignEdit()" hidden>ยกเลิกการแก้ไข</button>
             <button id="campaign-submit" type="submit" class="btn btn-primary">สร้างแคมเปญ</button>
         </div>
     </div>
@@ -168,6 +178,16 @@
     </aside>
 </form>
 
+<dialog id="campaign-close-dialog" class="report-dialog" aria-labelledby="campaign-close-title" aria-describedby="campaign-close-text">
+    <h2 id="campaign-close-title">ปิดแคมเปญนี้?</h2>
+    <p id="campaign-close-text" class="report-dialog-target"></p>
+    <p class="report-error" id="campaign-close-error" role="alert"></p>
+    <div class="report-actions">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('campaign-close-dialog').close()">ไม่ปิด</button>
+        <button type="button" class="btn btn-primary" id="campaign-close-confirm" onclick="confirmCloseCampaign()">ยืนยันปิดแคมเปญ</button>
+    </div>
+</dialog>
+
         </div>
             </main>
         </div>
@@ -180,6 +200,7 @@
     <script src="/js/chatbot.js"></script>
     <script src="/js/main.js"></script>
     <script src="/js/dashboard-shell.js"></script>
+    <script src="/js/form-errors.js"></script>
     <script src="/js/admin.js"></script>
 </body>
 </html>

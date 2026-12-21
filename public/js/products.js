@@ -11,10 +11,14 @@ let currentPage = 1;
 const itemsPerPage = 8; // 8 items per page as seen in mockup
 let maxPriceFilter = Infinity;   // slider at its maximum = no price limit
 let priceSliderMax = 1200;       // set from the most expensive product (setupPriceSlider)
+let searchSubmitted = false;   // the words came from Enter / the search button / a link, not from typing
 let activeStoreId = null;   // ?store_id=… shows only that store's products
+let activeTag = '';         // ?tag=… shows only products with this tag (product_tags)
+let tagProductIds = null;   // ids the API returned for activeTag
 
 async function initProductsPage() {
     setupEventListeners();
+    setupFilterDrawer();
     readUrlParams();
     if (typeof Auth !== 'undefined' && Auth.isLoggedIn && Auth.isLoggedIn()) {
         try { favoriteIds = JSON.parse(localStorage.getItem('taladjai_favorites') || '[]'); } catch { favoriteIds = []; }
@@ -28,31 +32,135 @@ async function initProductsPage() {
             console.warn('Could not sync favorites from server:', e);
         }
     }
-    await Promise.all([loadProducts(), loadDisabilityFilters()]);
+    await Promise.all([loadProducts(), loadDisabilityFilters(), loadCatalogStats()]);
 }
 
 
 function setupEventListeners() {
-    const searchInput = document.getElementById('catalog-search-input');
-    if (searchInput) {
-        searchInput.addEventListener('input', () => {
-            currentPage = 1;
-            applyFilters();
-        });
+    const form = document.getElementById('home-search-form');
+    const searchInput = document.getElementById('home-search-input');
+    if (!form || !searchInput) return;
+    // The header search box filters this page directly: while typing, and on Enter / the search button
+    searchInput.addEventListener('input', () => {
+        searchSubmitted = false;
+        syncSearchUrl();
+        handleFilterChange();
+    });
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        searchSubmitted = true;
+        window.SearchLog?.record('', 'products');   // drop the pending "while typing" record of the same words
+        syncSearchUrl();
+        handleFilterChange();
+        focusResultsSummary();
+    });
+}
+
+// Keep ?search= in step with the box, so reload, back and shared links show the same results
+function syncSearchUrl() {
+    const url = new URL(window.location.href);
+    const value = searchBoxValue();
+    url.searchParams.delete('q');
+    if (value) url.searchParams.set('search', value);
+    else url.searchParams.delete('search');
+    history.replaceState(null, '', url);
+}
+
+function searchBoxValue() {
+    return (document.getElementById('home-search-input')?.value || '').trim();
+}
+
+function focusResultsSummary() {
+    const summary = document.getElementById('grid-results-summary');
+    summary.setAttribute('tabindex', '-1');
+    summary.focus({ preventScroll: true });
+    summary.scrollIntoView({ block: 'center' });
+}
+
+function clearSearch() {
+    document.getElementById('home-search-input').value = '';
+    syncSearchUrl();
+    handleFilterChange();
+    focusResultsSummary();
+}
+
+// Below 768px the filter panel is a modal dialog: focus stays inside, Esc closes it and focus goes back to the button.
+// Filters apply right away (as on desktop); "ดูผลลัพธ์" closes the dialog and moves to the results.
+function setupFilterDrawer() {
+    const drawer = document.getElementById('filter-drawer');
+    const openBtn = document.getElementById('filter-open-btn');
+    const closeBtn = document.getElementById('filter-drawer-close');
+    const applyBtn = document.getElementById('filter-drawer-apply');
+    if (!drawer || !openBtn) return;
+    const isOpen = () => drawer.classList.contains('is-open');
+
+    function setOpen(open) {
+        drawer.classList.toggle('is-open', open);
+        document.body.classList.toggle('filter-drawer-open', open);
+        openBtn.setAttribute('aria-expanded', String(open));
+        if (open) {
+            drawer.setAttribute('role', 'dialog');
+            drawer.setAttribute('aria-modal', 'true');
+            drawer.setAttribute('aria-labelledby', 'filter-drawer-title');
+            closeBtn.focus();
+        } else {
+            ['role', 'aria-modal', 'aria-labelledby'].forEach(name => drawer.removeAttribute(name));
+        }
     }
+
+    openBtn.addEventListener('click', () => setOpen(true));
+    closeBtn.addEventListener('click', () => { setOpen(false); openBtn.focus(); });
+    applyBtn.addEventListener('click', () => {
+        setOpen(false);
+        const summary = document.getElementById('grid-results-summary');
+        summary.setAttribute('tabindex', '-1');
+        summary.focus({ preventScroll: true });
+        const header = document.querySelector('.site-header');
+        const covered = header && getComputedStyle(header).position === 'sticky' ? header.offsetHeight : 0;
+        window.scrollTo({ top: summary.getBoundingClientRect().top + window.scrollY - covered - 16 });
+    });
+    document.addEventListener('keydown', event => {
+        if (!isOpen()) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            setOpen(false);
+            openBtn.focus();
+        } else if (event.key === 'Tab') {
+            const items = [...drawer.querySelectorAll('a[href], button, input')].filter(el => !el.disabled && el.getClientRects().length);
+            const first = items[0], last = items[items.length - 1];
+            if (!drawer.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+            else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
+    });
+    // Turned to a wider screen: the panel is a normal sidebar again
+    window.matchMedia('(min-width: 768px)').addEventListener('change', event => { if (event.matches && isOpen()) setOpen(false); });
+}
+
+// "ตัวกรอง (n)" = choices made in the panel; the dialog button says how many products they leave
+function updateFilterDrawerLabels() {
+    const count = document.querySelectorAll('input[name="disability_filter"]:checked, input[name="rating_filter"]:checked').length
+        + (document.querySelector('input[name="goal_filter"]:checked')?.value !== 'all' ? 1 : 0)
+        + (maxPriceFilter !== Infinity ? 1 : 0);
+    const set = (id, text) => { const el = document.getElementById(id); if (el && el.textContent !== text) el.textContent = text; };
+    set('filter-open-label', `ตัวกรอง (${count})`);
+    set('filter-drawer-apply', `ดูผลลัพธ์ (${filteredProducts.length} ชิ้น)`);
+    set('filter-drawer-status', `พบสินค้า ${filteredProducts.length} ชิ้น`);
 }
 
 function readUrlParams() {
     const params = new URLSearchParams(window.location.search);
     const cat = params.get('category') || params.get('cat');
     activeStoreId = parseInt(params.get('store_id'), 10) || null;
+    activeTag = (params.get('tag') || '').replace(/\s+/g, ' ').trim().slice(0, 30);
     if (cat) {
         activeCategory = cat;
     }
     const search = params.get('search') || params.get('q');
     if (search) {
-        const searchInput = document.getElementById('catalog-search-input');
+        const searchInput = document.getElementById('home-search-input');
         if (searchInput) searchInput.value = search;
+        searchSubmitted = true;
     }
     if (params.get('favorites') === 'true') {
         // Liked products now have their own page
@@ -71,7 +179,7 @@ async function loadDisabilityFilters() {
             <label class="filter-check-item">
                 <span>
                     <input type="checkbox" name="disability_filter" value="${t.code}" onchange="handleFilterChange()">
-                    ${t.label}
+                    <span class="filter-check-text">${t.label}</span>
                 </span>
                 <span class="filter-check-count" data-group-count="${t.code}">(0)</span>
             </label>`).join('');
@@ -86,7 +194,11 @@ async function loadProducts() {
     grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:4rem; color:var(--text-muted); font-size:1rem;">กำลังโหลดชิ้นงานหัตถกรรมตลาดใจ...</div>';
 
     try {
-        const res = await API.get('/products');
+        const [res, tagged] = await Promise.all([
+            API.get('/products'),
+            activeTag ? API.get(`/products?tag=${encodeURIComponent(activeTag)}`) : null
+        ]);
+        tagProductIds = tagged ? new Set(tagged.data.map(p => Number(p.id))) : null;
         if (res.success && res.data) {
             allProducts = res.data;
 
@@ -109,7 +221,7 @@ async function loadProducts() {
             grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:4rem;">ไม่พบข้อมูลสินค้า</div>';
         }
     } catch (err) {
-        grid.innerHTML = `<div style="grid-column:1/-1; color:var(--danger); text-align:center; padding:4rem;">เกิดข้อผิดพลาดในการโหลดข้อมูล: ${err.message}</div>`;
+        grid.innerHTML = `<div style="grid-column:1/-1; color:var(--danger); text-align:center; padding:4rem;">เกิดข้อผิดพลาดในการโหลดข้อมูล: ${TJFormat.esc(err.message)}</div>`;
     }
 }
 
@@ -134,21 +246,20 @@ function updateSidebarCounts() {
     const elR4 = document.getElementById('count-rating-4');
     if (elR5) elR5.innerText = `(${countR5})`;
     if (elR4) elR4.innerText = `(${countR4})`;
+}
 
-    // Banner: average of real reviews (same format as the homepage: 5/5, 4.9/5 ...)
-    const avgEl = document.getElementById('metric-avg-rating');
-    if (avgEl) {
-        let total = 0, count = 0;
-        allProducts.forEach(p => {
-            const n = Number(p.review_count) || 0;
-            if (n > 0) { total += parseFloat(p.average_rating) * n; count += n; }
-        });
-        if (!count) avgEl.textContent = '—';
-        else {
-            const avg = total / count;
-            const shown = avg >= 5 ? 5 : Math.min(Math.round(avg * 10) / 10, 4.9);
-            avgEl.textContent = `${Number.isInteger(shown) ? shown : shown.toFixed(1)}/5`;
+// Banner numbers come from the same endpoint as the homepage, so both pages always agree
+async function loadCatalogStats() {
+    try {
+        const { data } = await API.get('/marketplace/stats');
+        document.getElementById('metric-verified-stores').textContent = TJFormat.number(data.verified_stores);
+        if (data.review_count > 0) {
+            document.getElementById('metric-avg-rating').textContent = TJFormat.rating(data.average_rating);
+            document.getElementById('metric-avg-rating-label').textContent = `คะแนนเฉลี่ย (จาก\u00a0${TJFormat.number(data.review_count)}\u00a0รีวิว)`;
+            document.getElementById('metric-avg-rating-item').hidden = false;
         }
+    } catch (err) {
+        console.warn('[Catalog] Stats failed:', err.message);
     }
 }
 
@@ -207,8 +318,9 @@ function handleSortChange() {
 }
 
 function clearAllFilters() {
-    const searchInput = document.getElementById('catalog-search-input');
+    const searchInput = document.getElementById('home-search-input');
     if (searchInput) searchInput.value = '';
+    syncSearchUrl();
 
     activeCategory = 'all';
     syncCategoryChipUI();
@@ -245,8 +357,21 @@ function clearStoreFilter(refresh = true) {
     }
 }
 
+// Leave "this tag only" (?tag=) and show every product again
+function clearTagFilter() {
+    if (!activeTag) return;
+    activeTag = '';
+    tagProductIds = null;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('tag');
+    history.replaceState(null, '', url);
+    currentPage = 1;
+    applyFilters();
+    document.getElementById('product-list-title')?.focus();
+}
+
 function applyFilters() {
-    const searchVal = (document.getElementById('catalog-search-input')?.value || '').toLowerCase().trim();
+    const searchVal = searchBoxValue().toLowerCase();
     const checkedDisabilities = Array.from(document.querySelectorAll('input[name="disability_filter"]:checked')).map(cb => cb.value);
     const selectedGoal = document.querySelector('input[name="goal_filter"]:checked')?.value || 'all';
     const selectedRatingEl = document.querySelector('input[name="rating_filter"]:checked');
@@ -259,6 +384,7 @@ function applyFilters() {
 
         // Store filter (from "ชมผลงานทั้งหมดของร้านนี้")
         if (activeStoreId && Number(p.store_id) !== activeStoreId) return false;
+        if (activeTag && tagProductIds && !tagProductIds.has(Number(p.id))) return false;
 
         // Search Query: name first, then related keywords / synonyms / small typos
         if (searchVal) {
@@ -310,7 +436,7 @@ function applyFilters() {
     renderPage(currentPage);
 
     if (window.SearchLog) {
-        const fromNavbar = searchVal && searchVal === (new URLSearchParams(location.search).get('search') || '').toLowerCase().trim();
+        const fromNavbar = searchVal && searchSubmitted;
         // Filters in use when the search was made (Search_History.filters)
         const filters = {};
         if (activeCategory !== 'all') filters.category = activeCategory;
@@ -322,7 +448,7 @@ function applyFilters() {
     }
 }
 
-function handleSort(searchVal = (document.getElementById('catalog-search-input')?.value || '').trim()) {
+function handleSort(searchVal = searchBoxValue()) {
     const sortVal = document.getElementById('catalog-sort-select')?.value || 'popular';
 
     // While searching, the default order is "most relevant first"
@@ -358,6 +484,8 @@ function renderPage(page) {
     const startIdx = (currentPage - 1) * itemsPerPage;
     const pageItems = filteredProducts.slice(startIdx, startIdx + itemsPerPage);
 
+    updateFilterDrawerLabels();
+
     // Update Results Summary Text
     if (summaryEl) {
         const storeName = activeStoreId && allProducts.find(p => Number(p.store_id) === activeStoreId)?.store_name;
@@ -365,6 +493,12 @@ function renderPage(page) {
             const safeStore = String(storeName || 'ร้านนี้').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
             summaryEl.innerHTML = `กำลังแสดง: ผลงานของ<a class="grid-results-store" href="/store-detail.html?id=${activeStoreId}">${safeStore}</a> (${totalItems} ชิ้น)
                 <button type="button" class="grid-results-clear" onclick="clearStoreFilter()">ดูสินค้าทุกร้าน</button>`;
+        } else if (activeTag) {
+            summaryEl.innerHTML = `กำลังแสดง: สินค้าที่มีแท็ก <span class="grid-results-store">${TJFormat.esc(activeTag)}</span> (${totalItems} ชิ้น)
+                <button type="button" class="grid-results-clear" onclick="clearTagFilter()" aria-label="ล้างแท็ก ${TJFormat.esc(activeTag)}">✕ ล้างแท็ก</button>`;
+        } else if (searchBoxValue()) {
+            summaryEl.innerHTML = `ผลการค้นหา “${TJFormat.esc(searchBoxValue())}” (${totalItems} ชิ้น)
+                <button type="button" class="grid-results-clear" onclick="clearSearch()">ล้างคำค้นหา</button>`;
         } else {
             summaryEl.innerText = `กำลังแสดง: สินค้าทั้งหมด (${totalItems} ชิ้นจากผลลัพธ์)`;
         }
@@ -392,23 +526,24 @@ function renderPage(page) {
         return;
     }
 
-    // Render Cards
+    // Render Cards (the list is drawn again after a click on a heart: keep the keyboard focus on it)
+    const focusKey = document.activeElement?.dataset?.cardFocus;
     grid.innerHTML = pageItems.map((p, idx) => {
         const isFav = favoriteIds.includes(p.id);
         const reviewCount = Number(p.review_count) || 0;
         const rating = reviewCount > 0 ? parseFloat(p.average_rating).toFixed(1) : '';
         const goalData = getProductGoalData(p);
         const storeName = p.store_name || 'กลุ่มช่างฝีมือชุมชนตลาดใจ';
-        const storyExcerpt = p.story || p.description || 'ผลงานหัตถศิลป์ประณีตที่สืบทอดภูมิปัญญาท้องถิ่น สร้างรายได้และเสริมคุณค่าแก่ช่างฝีมือผู้ที่มีความพิการ';
+        const name = TJFormat.esc(p.name);
 
         return `
-            <article class="artisan-card" onclick="goToProductDetail(event, ${p.id})" aria-label="${p.name}">
+            <article class="artisan-card" aria-label="${name}">
                 <!-- Thumbnail Wrap -->
                 <div class="artisan-thumb-wrap">
-                    <img data-image-store-id="${p.store_id || ''}" src="${p.image_url}" alt="${p.name}" class="artisan-thumb-img" loading="lazy">
+                    <img data-image-store-id="${p.store_id || ''}" src="${TJFormat.esc(p.image_url)}" alt="${TJFormat.esc(p.image_alt || p.name)}" class="artisan-thumb-img" loading="lazy">
                     
                     <!-- Favorite Button -->
-                    <button type="button" class="artisan-fav-btn ${isFav ? 'active' : ''}" onclick="toggleFavorite(event, ${p.id})" title="${isFav ? 'นำออกจากรายการโปรด' : 'บันทึกในรายการโปรด'}" aria-label="รายการโปรด">
+                    <button type="button" class="artisan-fav-btn ${isFav ? 'active' : ''}" data-card-focus="fav:${p.id}" onclick="toggleFavorite(event, ${p.id})" title="${isFav ? 'นำออกจากรายการโปรด' : 'บันทึกในรายการโปรด'}" aria-label="รายการโปรด ${name}" aria-pressed="${isFav}">
                         <svg width="16" height="16" viewBox="0 0 24 24" style="fill:${isFav ? 'var(--color-error)' : 'none'}; stroke:${isFav ? 'var(--color-error)' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
                         </svg>
@@ -431,9 +566,7 @@ function renderPage(page) {
 
 
                 <!-- Product Title -->
-                <h3 class="artisan-card-title" title="${p.name}">
-                    ${p.name}
-                </h3>
+                <h3 class="artisan-card-title"><a class="card-link" href="/product-detail.html?id=${Number(p.id)}">${name}</a></h3>
 
                 <!-- Price right under the name -->
                 <div class="card-price-block card-price-first">
@@ -444,34 +577,27 @@ function renderPage(page) {
                 <!-- Store Info Line -->
                 <div class="artisan-store-line">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--color-success)"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                    <span>${storeName}</span>
+                    <span title="${TJFormat.esc(storeName)}">${TJFormat.esc(storeName)}</span>
                 </div>
-
-                <!-- Short Story / Description -->
-                <p class="artisan-card-desc card-story-clamp">
-                    ${storyExcerpt}
-                </p>
 
                 <!-- Support Goal Progress Bar Box (only when the store has a goal) -->
                 ${goalData.title ? `<div class="support-goal-bar-box">
-                    <div class="goal-bar-header">
-                        <span class="goal-title-txt" title="${goalData.title}">${goalData.title}</span>
-                        <span>${goalData.percent}%</span>
-                    </div>
-                    <div class="goal-track">
-                        <div class="goal-fill" style="width:${goalData.percent}%;"></div>
-                    </div>
+                    <p class="goal-title-txt" title="${TJFormat.esc(goalData.title)}">${TJFormat.esc(goalData.title)}</p>
+                    ${TJFormat.goalMeter(goalData)}
+                    <p class="goal-support-txt">${TJFormat.supportText(goalData.current, goalData.people)}</p>
                 </div>` : ''}
 
                 <!-- Card Footer -->
                 <div class="artisan-card-footer">
-                    <button type="button" class="product-purchase-btn" onclick="quickAddToCart(event, ${p.id})" title="เพิ่มชิ้นงานนี้ลงในตะกร้า">
+                    <button type="button" class="product-purchase-btn" onclick="quickAddToCart(event, ${p.id})" aria-label="ใส่ตะกร้า ${name}">
                         ใส่ตะกร้า
                     </button>
                 </div>
             </article>
         `;
     }).join('');
+
+    if (focusKey) grid.querySelector(`[data-card-focus="${focusKey}"]`)?.focus({ preventScroll: true });
 
     // Render Pagination Controls
     renderPaginationControls(totalPages);
@@ -480,8 +606,11 @@ function renderPage(page) {
 // Real goal of the product's store only (no made-up goals or default percentages)
 function getProductGoalData(p) {
     return {
-        title: p.support_goal_title || '',
-        percent: TJFormat.goalPercent(p.support_goal_current, p.support_goal_target)
+        title: Number(p.support_goal_target) > 0 ? (p.support_goal_title || '') : '',
+        current: p.support_goal_current,
+        target: p.support_goal_target,
+        people: p.supporter_count,
+        percent: TJFormat.goalPercent(p.support_goal_current, p.support_goal_target) // for the goal filter
     };
 }
 
@@ -518,12 +647,6 @@ function renderPaginationControls(totalPages) {
     container.innerHTML = html;
 }
 
-function goToProductDetail(event, prodId) {
-    // Navigate unless clicked on button
-    if (event.target.closest('button')) return;
-    window.location.href = `/product-detail.html?id=${prodId}`;
-}
-
 function quickAddToCart(event, prodId) {
     event.stopPropagation();
     event.preventDefault();
@@ -543,9 +666,7 @@ function toggleFavorite(event, prodId) {
                        (!!localStorage.getItem('token') && !!localStorage.getItem('user'));
 
     if (!isLoggedIn) {
-        if (window.showToast) window.showToast('กรุณาเข้าสู่ระบบก่อนบันทึกรายการโปรด', 'warning');
-        setTimeout(() => window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.href)}`, 800);
-        return;
+        return Auth.goToLogin('กรุณาเข้าสู่ระบบก่อนบันทึกรายการโปรด');
     }
 
     const idx = favoriteIds.indexOf(prodId);

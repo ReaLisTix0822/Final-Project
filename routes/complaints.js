@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const { notify } = require('../services/notificationService');
+const { logAdmin } = require('../services/adminLog');
 
 const CATEGORIES = {
     order: 'ปัญหาคำสั่งซื้อ / การจัดส่ง',
@@ -12,6 +13,7 @@ const CATEGORIES = {
     account: 'บัญชีผู้ใช้ / การเข้าสู่ระบบ',
     privacy: 'ข้อมูลส่วนบุคคล / ใช้สิทธิตาม PDPA',
     accessibility: 'การเข้าถึงเว็บไซต์ (ผู้ที่มีความพิการใช้งานไม่สะดวก)',
+    store_suggestion: 'แนะนำร้านค้า / ช่างฝีมือใหม่',   // the "แนะนำร้านค้าใหม่" form on stores.html
     other: 'เรื่องอื่น ๆ'
 };
 const STATUSES = {
@@ -61,7 +63,7 @@ router.post('/', authenticate, async (req, res, next) => {
         for (const admin of admins) {
             await notify(admin.id, {
                 type: 'complaint',
-                title: `เรื่องร้องเรียนใหม่: ${CATEGORIES[category]}`,
+                title: category === 'store_suggestion' ? 'มีผู้แนะนำร้านค้าหรือช่างฝีมือใหม่' : `เรื่องร้องเรียนใหม่: ${CATEGORIES[category]}`,
                 message: `${req.user.full_name}: ${subject.length > 80 ? `${subject.slice(0, 80)}…` : subject}`,
                 link: `/admin-complaints.html?id=${result.insertId}`
             });
@@ -127,6 +129,7 @@ router.put('/:id', authenticate, authorize('admin'), async (req, res, next) => {
         }
 
         if (replyChanged || status !== complaint.status) {
+            await logAdmin(req, 'complaint_update', id, `${replyChanged ? 'ตอบกลับ · ' : ''}สถานะ: ${STATUSES[status]}`);
             await notify(complaint.user_id, {
                 type: 'complaint',
                 title: replyChanged ? `ผู้ดูแลระบบตอบกลับเรื่อง #${id}` : `เรื่อง #${id}: ${STATUSES[status]}`,

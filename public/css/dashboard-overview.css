@@ -116,7 +116,7 @@
 .tjd-chart-empty { position: absolute; top: 45%; left: 0; right: 0; z-index: 1; margin: 0; padding: 0 16px; color: var(--color-text-muted); font-weight: 600; text-align: center; pointer-events: none; }
 .tjd-chart-empty:empty { display: none; }
 .tjd-bars { position: relative; min-height: 240px; }
-.tjd-bars svg { display: block; overflow: visible; }
+.tjd-bars svg { display: block; max-width: 100%; height: auto; overflow: visible; }
 .tjd-bars .tjd-gridline { stroke: var(--color-divider); stroke-dasharray: 4 6; }
 .tjd-bars .tjd-axis { fill: var(--color-text-muted); font-size: .875rem; font-family: inherit; }
 .tjd-bar-hit { fill: transparent; }
@@ -196,6 +196,18 @@
 .tjd-store-row strong { display: block; font-weight: 700; overflow-wrap: anywhere; }
 .tjd-store-row small { display: block; color: var(--color-text-muted); font-size: .875rem; }
 .tjd-store-row:hover strong { color: var(--color-primary); text-decoration: underline; }
+
+/* ---------- usage ---------- */
+.tjd-usage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 24px; margin-top: 16px; }
+.tjd-usage > * { min-width: 0; }
+.tjd-usage-terms { display: grid; align-content: start; gap: 20px; }
+.tjd-usage-terms h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 700; color: var(--color-text); }
+.tjd-usage-terms ol { margin: 0; padding-left: 1.5rem; color: var(--color-text); line-height: 1.8; overflow-wrap: anywhere; }
+.tjd-usage-terms li span { color: var(--color-text-muted); }
+
+.tjd-actions-log { margin: 16px 0; min-width: 0; }
+.tjd-action-detail { min-width: 220px; overflow-wrap: anywhere; white-space: normal !important; }
+#admin-actions-more[hidden] { display: none; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1100px) {

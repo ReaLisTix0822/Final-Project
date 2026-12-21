@@ -4,28 +4,56 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const root = path.join(__dirname, '../public');
-const source = fs.readFileSync(path.join(root, 'js/admin.js'), 'utf8');
+// Same order as the script tags in admin-dashboard.html (form-errors.js: admin-campaigns / admin-ai-settings)
+const source = ['format.js', 'dashboard-overview.js', 'form-errors.js', 'admin.js'].map(file => fs.readFileSync(path.join(root, 'js', file), 'utf8')).join('\n');
 const pages = {
-    'admin-dashboard.html': '/admin/stats',
+    'admin-dashboard.html': ['/admin/stats', '/marketplace/stats', '/admin/users', '/admin/usage', '/admin/actions'],
     'admin-stores.html': '/admin/stores',
-    'admin-users.html': '/admin/users',
+    'admin-users.html': ['/admin/users', '/admin/password-resets'],
     'admin-ai-settings.html': '/ai/status',
-    'admin-campaigns.html': null,
+    'admin-campaigns.html': '/campaigns/manage',
     'admin-profile.html': null
 };
+// A small stand-in for a DOM element: remembers its listeners and gives the same child for the same selector
 function makeNode() {
+    const listeners = {}, children = {};
     return {
-        value: '', innerHTML: '', textContent: '', style: {}, classList: { add() {}, remove() {}, toggle() {} },
-        setAttribute() {}, focus() { this.focused = true; }, reset() { this.didReset = true; },
-        replaceChildren(...children) { this.children = children; },
-        appendChild(child) { if (!this.children) this.children = []; this.children.push(child); return child; },
-        append(...children) { if (!this.children) this.children = []; this.children.push(...children); },
-        add(option) { if (!this.options) this.options = []; this.options.push(option); if (!this.children) this.children = []; this.children.push(option); }
+        value: '', innerHTML: '', textContent: '', style: {}, dataset: {}, attributes: {},
+        classList: { add() {}, remove() {}, toggle() {} },
+        setAttribute(name, value) { this.attributes[name] = value; }, getAttribute(name) { return this.attributes[name] ?? null; },
+        removeAttribute(name) { delete this.attributes[name]; },
+        addEventListener(type, handler) { (listeners[type] ||= []).push(handler); },
+        removeEventListener(type, handler) { listeners[type] = (listeners[type] || []).filter(item => item !== handler); },
+        emit(type, event = {}) { (listeners[type] || []).slice().forEach(handler => handler({ preventDefault() {}, target: this, ...event })); },
+        querySelector(selector) { return children[selector] ||= makeNode(); },
+        querySelectorAll(selector) { return this.lists?.[selector] || []; },
+        showModal() { this.open = true; }, close() { this.open = false; },
+        focus() { this.focused = true; }, reset() { this.didReset = true; },
+        closest() { return makeNode(); },
+        replaceChildren(...list) { this.children = list; },
+        appendChild(child) { (this.children ||= []).push(child); return child; },
+        append(...list) { (this.children ||= []).push(...list); },
+        add(option) { (this.options ||= []).push(option); (this.children ||= []).push(option); }
     };
 }
+// The sales chart on the dashboard. part('total') is the element with data-trend-total
+function trendCard(nodes) {
+    const root = nodes['admin-trend'];
+    root.lists = { '[data-period]': ['day', 'week', 'month', 'year', 'all'].map(period => Object.assign(makeNode(), { dataset: { period } })) };
+    const part = name => root.querySelector(`[data-trend-${name}]`);
+    return {
+        part,
+        period: name => root.lists['[data-period]'].find(button => button.dataset.period === name).emit('click'),
+        pick(value) { part('date').value = value; part('date').emit('change'); },
+        rows: () => (part('table').innerHTML.match(/<th scope="row">/g) || []).length
+    };
+}
+// Freeze "now" inside the page scripts
+const setNow = (context, iso) => vm.runInContext(`{ const Real = Date; globalThis.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super('${iso}'); } static now() { return new Real('${iso}').getTime(); } }; }`, context);
+const stats = sales_daily => ({ sales_revenue: 0, shipped_orders: 0, total_orders: 0, sales_daily });
 function setup(file, role = 'admin') {
     const html = fs.readFileSync(path.join(root, file), 'utf8');
-    const nodes = Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], makeNode()]));
+    const nodes = Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], Object.assign(makeNode(), { id: m[1] })]));
     const calls = [];
     const context = {
         document: {
@@ -35,11 +63,11 @@ function setup(file, role = 'admin') {
             addEventListener() {},
             createElement: () => makeNode()
         },
-        window: { location: { pathname: '/' + file, search: '', origin: 'http://localhost' }, showToast() {} },
+        window: { addEventListener() {}, location: { pathname: '/' + file, search: '', origin: 'http://localhost' }, showToast() {} },
         Auth: { isLoggedIn: () => role !== null, getUser: () => ({ role, full_name: 'Admin' }) },
         API: { get: async url => { calls.push(url); return { success: true, data: url === '/admin/stats' ? { sales_revenue: 0, shipped_orders: 0, sales_daily: [] } : [] }; },
             post: async (url, body) => { calls.push({ url, body }); return { success: true }; } },
-        alert() {}, console, URL, encodeURIComponent,
+        alert() {}, console, URL, Intl, encodeURIComponent,
         Option: class Option { constructor(text = '', value = '') { this.text = text; this.value = value; } }
     };
     vm.createContext(context);
@@ -48,7 +76,8 @@ function setup(file, role = 'admin') {
 }
 for (const [file, endpoint] of Object.entries(pages)) {
     test(`${file}: independent content, navigation and data loading`, async () => {
-        const { html, calls, context } = setup(file);
+        const { html, calls, context, nodes } = setup(file);
+        if (nodes['admin-trend']) trendCard(nodes);
         const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
         assert.equal(ids.length, new Set(ids).size);
         assert.equal((html.match(/<h1\b/g) || []).length, 1);
@@ -58,7 +87,7 @@ for (const [file, endpoint] of Object.entries(pages)) {
         assert.ok(!html.includes('campaign-modal'));
         assert.equal(html.includes('id="campaign-form"'), file === 'admin-campaigns.html');
         await context.initAdminDashboard();
-        assert.deepEqual(calls, endpoint ? [endpoint] : []);
+        assert.deepEqual(calls, [].concat(endpoint || []));
     });
     test(`${file}: protects entry and preserves login destination`, async () => {
         const guest = setup(file, null);
@@ -79,11 +108,19 @@ test('store approval refreshes its table without loading overview elements', asy
 });
 test('campaign page validates dates and resets form after successful creation', async () => {
     const { context, nodes, calls } = setup('admin-campaigns.html');
+    Object.assign(nodes['camp-title'], { value: 'งานทดสอบ' });
+    Object.assign(nodes['camp-location'], { value: 'ขอนแก่น' });
+    Object.assign(nodes['camp-image'], { value: '/uploads/banner.jpg' });
+    Object.assign(nodes['camp-desc'], { value: 'กิจกรรมสาธิตงานจักสาน' });
     nodes['camp-start'].value = '2026-10-02';
     nodes['camp-end'].value = '2026-10-01';
     await context.handleCreateCampaign({ preventDefault() {} });
     assert.equal(calls.length, 0);
-    assert.equal(nodes['camp-end'].focused, true);
+    // Error under the end date (form-errors.js) and a summary that takes focus and links to the field
+    assert.equal(nodes['camp-end'].getAttribute('aria-invalid'), 'true');
+    assert.equal(nodes['camp-title'].getAttribute('aria-invalid'), null);
+    assert.equal(nodes['campaign-error-summary'].focused, true);
+    assert.match(nodes['campaign-error-summary'].innerHTML, /href="#camp-end"/);
     nodes['camp-end'].value = '2026-10-03';
     await context.handleCreateCampaign({ preventDefault() {} });
     assert.equal(calls[0].url, '/campaigns');
@@ -134,121 +171,102 @@ test('store search combines status and contact filters while counts remain globa
     assert.match(nodes['admin-stores-table-container'].innerHTML, /ไม่พบร้านค้า/);
 });
 
-test('store rejection requires confirmation; failed updates can be retried', async () => {
-    const { context } = setup('admin-stores.html');
-    let updates = 0;
-    context.API.put = async () => { updates++; throw new Error('offline'); };
-    context.window.confirm = () => false;
-    await context.setStoreStatus(1, 'rejected');
-    assert.equal(updates, 0);
-    context.window.confirm = () => true;
-    await context.setStoreStatus(1, 'rejected');
-    await context.setStoreStatus(1, 'rejected');
-    assert.equal(updates, 2);
+test('store rejection needs a reason; failed updates can be retried', async () => {
+    const { context, nodes } = setup('admin-stores.html');
+    const sent = [];
+    context.API.put = async (url, body) => { sent.push(body); throw new Error('offline'); };
+    const dialog = nodes['admin-reject-dialog'], form = nodes['admin-reject-form'], reason = nodes['admin-reject-reason'];
+
+    let action = context.setStoreStatus(1, 'rejected');
+    assert.equal(dialog.open, true);
+    nodes['admin-reject-cancel'].emit('click');
+    await action;
+    assert.equal(sent.length, 0);
+
+    for (let i = 0; i < 2; i++) {
+        action = context.setStoreStatus(1, 'rejected');
+        reason.value = 'สั้น';
+        form.emit('submit');
+        assert.match(nodes['admin-reject-error'].textContent, /อย่างน้อย 5 ตัวอักษร/);
+        assert.equal(reason.attributes['aria-invalid'], 'true');
+        reason.value = 'เอกสารไม่ครบ';
+        form.emit('submit');
+        await action;
+    }
+    assert.deepEqual(sent.map(body => ({ ...body })), Array(2).fill({ status: 'rejected', reason: 'เอกสารไม่ครบ' }));
     await context.setStoreStatus(1, 'invalid');
-    assert.equal(updates, 2);
+    assert.equal(sent.length, 2);
 });
 
-
-test('sales series fills gaps and handles month/year boundaries in Bangkok', () => {
+test('monthly KPI buckets fill gaps and end at the current month in Bangkok', () => {
     const { context } = setup('admin-dashboard.html');
-    const daily = [{ date: '2026-12-31', revenue: '100.50', order_count: 1 }, { date: '2027-01-01', revenue: 200, order_count: 2 }];
-    const now = new Date('2026-12-31T18:00:00Z');
-    const days = context.buildAdminSalesSeries(daily, 'day', now);
-    assert.equal(days.length, 7);
-    assert.equal(days.at(-1).key, '2027-01-01');
-    assert.equal(days.at(-1).revenue, 200);
-    assert.equal(days.at(-2).revenue, 100.5);
-    assert.equal(days[0].orders, 0);
-    const months = context.buildAdminSalesSeries(daily, 'month', new Date('2027-03-31T12:00:00Z'));
-    assert.equal(months.length, 12);
-    assert.equal(new Set(months.map(p => p.key)).size, 12);
-    assert.equal(months.at(-2).key, '2027-02');
-    const years = context.buildAdminSalesSeries(daily, 'year', now);
-    assert.equal(years.at(-2).revenue, 100.5);
-    assert.equal(years.at(-1).orders, 2);
+    setNow(context, '2026-12-31T18:00:00Z');         // already 1 January 2027 in Bangkok
+    context.daily = [{ date: '2026-12-31', revenue: '100.50', order_count: 1 }, { date: '2027-01-01', revenue: 200, order_count: 2 }];
+    const months = vm.runInContext('TJDash.monthBuckets(daily, 7)', context);
+    assert.equal(months.length, 7);
+    assert.equal(new Set(months.map(m => m.key)).size, 7);
+    assert.deepEqual([months.at(-1).key, months.at(-1).revenue, months.at(-1).orders, months.at(-1).average], ['2027-01', 200, 2, 100]);
+    assert.deepEqual([months.at(-2).key, months.at(-2).revenue], ['2026-12', 100.5]);
+    assert.equal(months[0].orders, 0);
 });
 
-test('overview renders real totals, graph/table and an empty period', async () => {
+test('overview shows real totals, the chart with its table, and keeps old numbers when a refresh fails', async () => {
     const { context, nodes } = setup('admin-dashboard.html');
-    context.API.get = async () => ({ success: true, data: { sales_revenue: 250, total_orders: 4, shipped_orders: 2, sales_daily: [] } });
+    const chart = trendCard(nodes);
+    context.API.get = async url => ({ success: true, data: url === '/admin/stats' ? { ...stats([]), sales_revenue: 250, total_orders: 4 } : null });
     await context.loadAdminStats();
-    assert.equal(nodes['admin-total-revenue'].innerText, '฿250');
-    assert.equal(nodes['admin-total-orders'].innerText, '4');
-    assert.equal(nodes['admin-total-shipments'].innerText, '2');
-    assert.match(nodes['admin-overview-status'].textContent, /ไม่มีคำสั่งซื้อ/);
-    context.renderAdminSales('month');
-    assert.match(nodes['admin-sales-range'].textContent, /12 เดือน|\d{1,2} [^\s]+ \d{4}/);
-    assert.match(nodes['admin-sales-chart'].innerHTML, /<svg/);
-    assert.ok([12, 28, 29, 30, 31].includes((nodes['admin-sales-table'].innerHTML.match(/<th scope="row">/g) || []).length));
+    assert.equal(nodes['admin-total-revenue'].textContent, '฿250');
+    assert.equal(nodes['admin-total-orders'].textContent, '4');
+    assert.match(chart.part('status').textContent, /ไม่มีคำสั่งซื้อ/);
+    assert.match(chart.part('chart').innerHTML, /<svg/);
+    assert.doesNotMatch(chart.part('chart').innerHTML, /NaN|Infinity/);
     context.API.get = async () => { throw new Error('offline'); };
     await context.loadAdminStats();
     assert.match(nodes['admin-overview-status'].textContent, /ยังแสดงข้อมูลครั้งก่อน/);
+    assert.equal(nodes['admin-total-revenue'].textContent, '฿250');
 });
 
-test('custom sales dates include both boundaries and exclude outside days in monthly totals', () => {
-    const { context } = setup('admin-dashboard.html');
-    const rows = ['2024-02-01', '2024-02-28', '2024-02-29', '2024-03-01', '2024-03-02'].map(date => ({ date, revenue: 100, order_count: 1 }));
-    const days = context.buildAdminSalesDateSeries(rows, 'day', '2024-02-28', '2024-03-01');
-    assert.equal(days.length, 3);
-    assert.equal(days[1].key, '2024-02-29');
-    const months = context.buildAdminSalesDateSeries(rows, 'month', '2024-02-28', '2024-03-01');
-    assert.equal(months[0].revenue, 200);
-    assert.equal(months[1].revenue, 100);
-    assert.throws(() => context.buildAdminSalesDateSeries(rows, 'day', '2024-03-01', '2024-02-28'));
-    assert.throws(() => context.buildAdminSalesDateSeries(rows, 'day', '2024-02-30', '2024-03-01'));
-    assert.throws(() => context.buildAdminSalesDateSeries(rows, 'day', '2020-01-01', '2024-03-01'));
-});
-
-test('date form supports a single day, grouping, refresh, validation and reset', async () => {
+test('day, month and year views count both edges of the period and nothing outside it', async () => {
     const { context, nodes } = setup('admin-dashboard.html');
-    context.API.get = async () => ({ success: true, data: { sales_revenue: 0, shipped_orders: 0, sales_daily: [{ date: '2024-02-29', revenue: 250, order_count: 1 }] } });
+    const chart = trendCard(nodes);
+    const daily = ['2024-01-31', '2024-02-01', '2024-02-29', '2024-03-01'].map(date => ({ date, revenue: 100, order_count: 1 }));
+    context.API.get = async url => ({ success: true, data: url === '/admin/stats' ? stats(daily) : null });
     await context.loadAdminStats();
-    nodes['sales-date'].value = '2024-02-29';
-    context.applyAdminSalesDates({ preventDefault() {} });
-    assert.match(nodes['admin-overview-status'].textContent, /250/);
-    assert.doesNotMatch(nodes['admin-sales-chart'].innerHTML, /NaN|Infinity/);
-    context.renderAdminSales('month');
-    assert.equal((nodes['admin-sales-table'].innerHTML.match(/<th scope="row">/g) || []).length, 29);
-    context.renderAdminSales('year');
-    assert.equal((nodes['admin-sales-table'].innerHTML.match(/<th scope="row">/g) || []).length, 12);
-    context.renderAdminSales('month');
+    chart.pick('2024-02');
+    assert.equal(chart.part('total').textContent, '฿200');
+    assert.equal(chart.rows(), 29);
+    chart.period('year');
+    assert.equal(chart.part('total').textContent, '฿400');
+    assert.equal(chart.rows(), 12);
+    chart.period('day');
+    chart.pick('2024-02-29');
+    assert.equal(chart.part('total').textContent, '฿100');
+    assert.equal(chart.rows(), 1);
     await context.loadAdminStats();
-    assert.match(nodes['admin-overview-status'].textContent, /250/);
-    nodes['sales-date'].value = '';
-    context.applyAdminSalesDates({ preventDefault() {} });
-    assert.match(nodes['sales-date-error'].textContent, /เลือกวันที่/);
-    context.resetAdminSalesDates();
-    assert.match(nodes['sales-date'].value, /^\d{4}-\d{2}$/);
-    assert.match(nodes['admin-sales-range'].textContent, /12 เดือน|\d{1,2} [^\s]+ \d{4}/);
+    assert.equal(chart.part('total').textContent, '฿100', 'a refresh keeps the chosen day');
+    for (const wrong of ['', '2024-02-30', '2999-01-01']) {
+        chart.pick(wrong);
+        assert.match(chart.part('error').textContent, /เลือกวันที่ให้ถูกต้อง/, wrong);
+    }
+    assert.equal(chart.part('total').textContent, '฿100');
 });
 
-test('overview all includes old years; weekly selection spans Monday to Sunday across years', async () => {
+test('all includes old years; a week runs Monday to Sunday across two years', async () => {
     const { context, nodes } = setup('admin-dashboard.html');
-    context.getAdminToday = () => '2027-01-05';
-    context.API.get = async () => ({ success: true, data: { sales_revenue: 0, shipped_orders: 0, sales_daily: [
-        { date: '2020-06-01', revenue: 100, order_count: 1 },
-        { date: '2026-12-28', revenue: 200, order_count: 1 },
-        { date: '2027-01-03', revenue: 300, order_count: 1 },
-        { date: '2027-01-04', revenue: 400, order_count: 1 }
-    ] } });
+    setNow(context, '2027-01-05T05:00:00Z');
+    const chart = trendCard(nodes);
+    const daily = [['2020-06-01', 100], ['2026-12-28', 200], ['2027-01-03', 300], ['2027-01-04', 400]].map(([date, revenue]) => ({ date, revenue, order_count: 1 }));
+    context.API.get = async url => ({ success: true, data: url === '/admin/stats' ? stats(daily) : null });
     await context.loadAdminStats();
-    context.renderAdminSales('all');
-    assert.match(nodes['admin-overview-status'].textContent, /1,000/);
-    assert.equal(nodes['admin-sales-date-form'].hidden, false);
-    const range = context.getAdminSalesDateRange('2027-01-03', 'week');
-    assert.equal(range.start, '2026-12-28');
-    assert.equal(range.end, '2027-01-03');
-    nodes['sales-date'].value = '2027-01-03';
-    context.applyAdminSalesDates({ preventDefault() {} });
-    context.renderAdminSales('week');
-    assert.equal(nodes['admin-sales-date-form'].hidden, false);
-    assert.match(nodes['admin-overview-status'].textContent, /500/);
-    assert.equal((nodes['admin-sales-table'].innerHTML.match(/<th scope="row">/g) || []).length, 7);
-    context.renderAdminSales('all');
-    assert.match(nodes['admin-overview-status'].textContent, /1,000/);
+    chart.period('all');
+    assert.equal(chart.part('total').textContent, '฿1,000');
+    assert.equal(chart.rows(), 8);
+    chart.period('day');
+    chart.pick('2027-01-03');
+    chart.period('week');
+    assert.equal(chart.part('total').textContent, '฿500');
+    assert.equal(chart.rows(), 7);
 });
-
 
 test('admin profile fills account fields without requesting orders or favorites', async () => {
     const { context, nodes, calls } = setup('admin-profile.html');
@@ -267,9 +285,9 @@ test('admin profile fills account fields without requesting orders or favorites'
 
 test('old stats API reports missing data instead of false zero totals', async () => {
     const { context, nodes } = setup('admin-dashboard.html');
+    trendCard(nodes);
     context.API.get = async () => ({ success: true, data: { total_orders: 2, total_revenue: '1690.00' } });
     await context.loadAdminStats();
-    assert.equal(nodes['admin-total-revenue'].innerText, '—');
-    assert.equal(nodes['admin-total-shipments'].innerText, '—');
+    assert.equal(nodes['admin-total-revenue'].textContent, '');       // never overwritten: the page keeps its "—"
     assert.match(nodes['admin-overview-status'].textContent, /รีสตาร์ตเซิร์ฟเวอร์/);
 });

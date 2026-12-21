@@ -44,6 +44,14 @@ function renderCampaignJoin(campaign) {
     const store = Auth.getStore && Auth.getStore();
     const joined = store && campaign.participants.find(p => Number(p.id) === Number(store.id));
     box.hidden = false;
+    if (user.role === 'seller') {
+        box.setAttribute('data-read-hints', '');
+        const hero = document.querySelector('.cd-hero');
+        if (hero) {
+            hero.tabIndex = 0;
+            hero.setAttribute('aria-labelledby', 'cd-title cd-status cd-meta');
+        }
+    }
     if (joined) {
         box.innerHTML = `<p class="cd-join-done">ร้านของคุณเข้าร่วมแล้ว · บูธ <strong>${campaignEsc(joined.booth_number || '-')}</strong></p>`;
     } else if (campaignStatus(campaign).key === 'ended') {
@@ -51,8 +59,76 @@ function renderCampaignJoin(campaign) {
     } else {
         box.innerHTML = `<button type="button" class="btn btn-primary cd-join-btn" id="campaign-join-btn">สมัครเข้าร่วมบูธ</button>
             <p class="cd-join-note">ร้านของคุณจะได้รับหมายเลขบูธทันทีหลังสมัคร</p>`;
-        document.getElementById('campaign-join-btn').addEventListener('click', joinThisCampaign);
+        const button = document.getElementById('campaign-join-btn');
+        if (user.role === 'seller') {
+            box.querySelector('.cd-join-note').id = 'campaign-join-note';
+            button.setAttribute('aria-describedby', 'campaign-join-note');
+            button.addEventListener('click', () => confirmSellerBooth(box, campaign, store));
+        } else {
+            button.addEventListener('click', joinThisCampaign);
+        }
     }
+    if (user.role === 'seller' && !box.querySelector('button')) {
+        box.querySelector('p').tabIndex = 0;
+    }
+}
+
+function confirmSellerBooth(box, campaign, store) {
+    box.innerHTML = `
+        <p id="booth-review" tabindex="-1" style="overflow-wrap:anywhere">สมัครให้${campaignEsc(store?.store_name || 'ร้านของคุณ')} ออกบูธในงาน “${campaignEsc(campaign.title)}”
+            วันที่ ${formatCampaignDay(campaign.start_date)} ถึง ${formatCampaignDay(campaign.end_date)}
+            ที่ ${campaignEsc(campaign.location)} ใช่ไหม? เมื่อยืนยันแล้วจะได้รับหมายเลขบูธทันที</p>
+        <button type="button" class="btn btn-outline" id="booth-cancel">ยกเลิก</button>
+        <button type="button" class="btn btn-primary" id="booth-confirm" aria-describedby="booth-review">ยืนยันสมัครบูธ</button>
+        <div role="status" aria-atomic="true"></div>
+        <div role="alert"></div>`;
+    const cancel = box.querySelector('#booth-cancel');
+    const confirm = box.querySelector('#booth-confirm');
+    const status = box.querySelector('[role="status"]');
+    const error = box.querySelector('[role="alert"]');
+    box.querySelector('#booth-review').focus();
+    cancel.onclick = () => {
+        renderCampaignJoin(campaign);
+        document.getElementById('campaign-join-btn')?.focus();
+    };
+    confirm.onclick = async () => {
+        if (cancel.disabled) return;
+        cancel.disabled = true;
+        confirm.setAttribute('aria-disabled', 'true');
+        error.textContent = '';
+        status.textContent = 'กำลังส่งใบสมัครออกบูธ';
+        let result;
+        try {
+            result = await API.post(`/campaigns/${campaign.id}/join`);
+            if (!result.success) throw new Error(result.message);
+        } catch (err) {
+            cancel.disabled = false;
+            confirm.removeAttribute('aria-disabled');
+            status.textContent = '';
+            error.textContent = `สมัครออกบูธไม่สำเร็จ ${err.message || 'กรุณาตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง'}`;
+            return;
+        }
+        const restoreFocus = box.contains(document.activeElement);
+        status.tabIndex = 0;
+        status.className = 'cd-join-done';
+        status.textContent = result.message || 'สมัครออกบูธสำเร็จแล้ว';
+        box.replaceChildren(status);
+        if (restoreFocus) status.focus();
+
+        // A failed list refresh must not offer to submit an accepted application again.
+        try {
+            const refreshed = await API.get(`/campaigns/${campaign.id}`);
+            if (!refreshed.success || !status.isConnected) return;
+            const focused = document.activeElement;
+            if (focused !== status && focused.closest('#campaign-detail')) return;
+            currentCampaign = refreshed.data;
+            renderCampaignDetail(currentCampaign);
+            document.getElementById('campaign-join').replaceChildren(status);
+            if (focused === status) status.focus();
+        } catch {
+            status.append(' กรุณาโหลดหน้าใหม่เพื่อดูรายชื่อร้านค้าล่าสุด');
+        }
+    };
 }
 
 async function joinThisCampaign() {
@@ -96,9 +172,9 @@ function renderCampaignDetail(c) {
                 ${c.image_url ? `<img src="${campaignEsc(c.image_url)}" alt="" fetchpriority="high">` : ''}
             </div>
             <div class="cd-hero-body">
-                <span class="cd-status cd-status--${status.key}">${campaignEsc(status.label)}</span>
+                <span id="cd-status" class="cd-status cd-status--${status.key}">${campaignEsc(status.label)}</span>
                 <h1 id="cd-title">${campaignEsc(c.title)}</h1>
-                <p class="cd-hero-meta">${campaignEsc(formatCampaignDay(c.start_date))} – ${campaignEsc(formatCampaignDay(c.end_date))} · ${campaignEsc(c.location)}</p>
+                <p class="cd-hero-meta" id="cd-meta">${campaignEsc(formatCampaignDay(c.start_date))} – ${campaignEsc(formatCampaignDay(c.end_date))} · ${campaignEsc(c.location)}</p>
             </div>
         </section>
 
@@ -120,7 +196,7 @@ function renderCampaignDetail(c) {
                                 <img loading="lazy" decoding="async" src="${campaignEsc(p.owner_avatar_url || p.avatar_image || p.cover_image || '')}" alt="" data-image-store-id="${Number(p.id)}">
                                 <span class="cd-store-info">
                                     <strong>${campaignEsc(p.store_name)}</strong>
-                                    <span>${campaignEsc(p.disability_name ? p.disability_name : (p.craft_technique || 'ช่างฝีมือตลาดใจ'))} · ${campaignEsc(p.province || '')}</span>
+                                    <span>${campaignEsc(TJFormat.artisanLabel(p.disability_type) || p.craft_technique || 'ช่างฝีมือตลาดใจ')} · ${campaignEsc(p.province || '')}</span>
                                     <span>${p.product_count.toLocaleString('th-TH')} สินค้าในร้าน</span>
                                 </span>
                                 <span class="cd-booth" aria-label="หมายเลขบูธ ${campaignEsc(p.booth_number || '-')}">บูธ<b>${campaignEsc(p.booth_number || '-')}</b></span>

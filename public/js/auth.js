@@ -26,10 +26,19 @@ const Auth = {
         return !!token && !!this.getUser();
     },
 
+    // Go to the sign-in page at once and say why there: a message that moves away after a second cannot be read in time
+    goToLogin(message, returnTo = window.location.pathname + window.location.search + window.location.hash) {
+        if (message) sessionStorage.setItem('login_notice', message);
+        window.location.href = `/login.html?redirect=${encodeURIComponent(returnTo)}`;
+    },
+
     saveSession(token, user, store = null) {
         // A new token = someone just logged in (other calls only refresh the saved user)
         const isNewLogin = !!token && token !== API.getToken();
-        if (isNewLogin) localStorage.removeItem('taladjai_favorites');   // the new account's list is loaded from the server
+        if (isNewLogin) {
+            localStorage.removeItem('taladjai_favorites');   // the new account's list is loaded from the server
+            localStorage.setItem('marketplace_cart_merge_pending', '1');   // join the visitor cart with the account's cart (Cart.mergeAfterLogin)
+        }
         API.setToken(token);
         localStorage.setItem('user', JSON.stringify(user));
         if (store) {
@@ -49,6 +58,7 @@ const Auth = {
         localStorage.removeItem('user');
         localStorage.removeItem('store');
         localStorage.removeItem('marketplace_cart'); // kept in cart_items, restored on next login
+        localStorage.removeItem('marketplace_cart_merge_pending');
         localStorage.removeItem('taladjai_favorites'); // kept in favorites, loaded again on next login
         this.renderNavbarUserMenu();
         this.updateAuthUI();
@@ -155,6 +165,14 @@ const Auth = {
             }
         });
 
+        // Visitors have a cart too (signing in is only needed at checkout)
+        const cartCount = (window.Cart && Cart.getCount) ? Cart.getCount() : 0;
+        const cartBadge = `<span class="icon-badge cart-count-badge" style="display:${cartCount > 0 ? 'inline-flex' : 'none'};">${cartCount}</span>`;
+        const cartLink = `<a href="/cart.html" class="icon-circle-btn nav-cart-btn" title="ตะกร้าสินค้า" aria-label="ตะกร้าสินค้า${cartCount > 0 ? ` ${cartCount} ชิ้น` : ''}">
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                ${cartBadge}
+            </a>`;
+
         if (loggedIn && user) {
             let roleBadge = '';
 
@@ -165,11 +183,6 @@ const Auth = {
             } else {
                 roleBadge = '<span class="disability-badge" style="background:var(--color-info-soft); color:var(--color-info); font-size: 0.875rem; padding:2px 8px; white-space:nowrap;">ผู้สนับสนุน</span>';
             }
-
-            const cartCount = (window.Cart && Cart.getCount) ? Cart.getCount() : 0;
-            const cartBadge = cartCount > 0 
-                ? `<span class="icon-badge cart-count-badge" style="display:inline-flex;">${cartCount}</span>` 
-                : `<span class="icon-badge cart-count-badge" style="display:none;">0</span>`;
 
             let favCount = 0;
             try {
@@ -236,8 +249,8 @@ const Auth = {
                 </details>
             ` : `
                     <a href="${pillHref}" ${pillOnClick} class="nav-user-pill" title="${isSellerOrAdmin ? 'จัดการโปรไฟล์ร้านค้าใน Dashboard' : 'ดูโปรไฟล์และจัดการบัญชีของฉัน'}">
-                        <img src="${user.avatar_url || '/images/default-avatar.svg'}" alt="โปรไฟล์" style="width:26px; height:26px; border-radius:50%; object-fit:cover; flex-shrink:0;">
-                        <span style="font-size: 1rem; font-weight:700; color:var(--brand-dark);">${shortName}</span>
+                        <img src="${avatar}" alt="โปรไฟล์" style="width:26px; height:26px; border-radius:50%; object-fit:cover; flex-shrink:0;">
+                        <span style="font-size: 1rem; font-weight:700; color:var(--brand-dark);">${safeShortName}</span>
                         ${roleBadge}
                     </a>
                     <button onclick="Auth.logout()" class="btn btn-sm btn-outline-dark" title="ออกจากระบบ" style="padding:0.35rem 0.75rem; font-size: 1rem; min-height:36px; white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
@@ -252,10 +265,7 @@ const Auth = {
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
                         ${favBadge}
                     </a>
-                    <a href="/cart.html" class="icon-circle-btn nav-cart-btn" title="ตะกร้าสินค้า" aria-label="ตะกร้าสินค้า">
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
-                        ${cartBadge}
-                    </a>
+                    ${cartLink}
                     <details class="nav-notif">
                         <summary class="icon-circle-btn nav-notif-btn" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
@@ -276,7 +286,10 @@ const Auth = {
             `;
         } else {
             userContainer.innerHTML = `
-                <a href="/login.html" class="btn btn-outline-dark" style="font-size: 1rem; padding:0.45rem 1.25rem; min-height:40px; white-space:nowrap;">เข้าสู่ระบบ</a>
+                <div style="display:flex; align-items:center; gap:0.5rem; white-space:nowrap;">
+                    ${cartLink}
+                    <a href="/login.html" class="btn btn-outline-dark" style="font-size: 1rem; padding:0.45rem 1.25rem; min-height:40px; white-space:nowrap;">เข้าสู่ระบบ</a>
+                </div>
             `;
         }
 
@@ -307,7 +320,7 @@ const Auth = {
         }
 
         // Toggle nav buttons
-        const navAuthElements = document.querySelectorAll('.nav-fav-btn, .nav-cart-btn, a[href*="cart.html"].icon-circle-btn, a[href*="favorites=true"].icon-circle-btn, a[href*="favorites.html"].icon-circle-btn');
+        const navAuthElements = document.querySelectorAll('.nav-fav-btn, a[href*="favorites=true"].icon-circle-btn, a[href*="favorites.html"].icon-circle-btn');
         navAuthElements.forEach(el => {
             el.style.display = loggedIn ? 'inline-flex' : 'none';
         });
@@ -317,17 +330,6 @@ const Auth = {
         cardFavBtns.forEach(el => {
             el.style.display = loggedIn ? 'inline-flex' : 'none';
         });
-
-        // Toggle cart action buttons
-        const cartActionBtns = document.querySelectorAll('.cart-action-btn');
-        cartActionBtns.forEach(el => {
-            el.style.display = loggedIn ? '' : 'none';
-        });
-
-        // Sync product detail page if open
-        if (typeof updateProductDetailAuthUI === 'function') {
-            updateProductDetailAuthUI();
-        }
     }
 };
 

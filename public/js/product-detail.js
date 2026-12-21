@@ -24,20 +24,42 @@ async function loadProductDetail() {
 
         // Uses the model stored for this product only (no hard-coded sample model)
         currentProduct = res.data;
+        document.title = `${currentProduct.name} | ตลาดใจ`;
         renderProductDetail(currentProduct);
+        loadQuestions().then(() => {
+            // From a notification about a question or an answer
+            if (window.location.hash !== '#questions') return;
+            window.history.replaceState({}, '', window.location.pathname + window.location.search);
+            focusQuestions();
+        });
+        // From "เขียนรีวิว" in the order history
+        if (window.location.hash === '#write-review') {
+            window.history.replaceState({}, '', window.location.pathname + window.location.search);
+            document.getElementById('reviews-heading')?.scrollIntoView();
+            if (currentProduct.review_state === 'ok') showReviewModal();
+        }
         if (Auth.isLoggedIn()) API.get('/favorites/ids').then(result => {
             setDetailFavorite((result.data || []).some(id => Number(id) === Number(currentProduct.id)));
         }).catch(() => {});
     } catch (err) {
-        container.innerHTML = `<div style="color:var(--danger); text-align:center; padding:3rem;">เกิดข้อผิดพลาด: ${err.message}</div>`;
+        container.innerHTML = `<div style="color:var(--danger); text-align:center; padding:3rem;">เกิดข้อผิดพลาด: ${TJFormat.esc(err.message)}</div>`;
     }
 }
 
+// Why this visitor cannot write a review (review_state from the API). Guests see the button and are asked to sign in.
+const REVIEW_BLOCKED = {
+    not_received: 'เขียนรีวิวได้เมื่อคุณซื้อและได้รับสินค้านี้แล้ว',
+    reviewed: 'คุณรีวิวสินค้านี้แล้ว ขอบคุณที่ให้กำลังใจช่างฝีมือ',
+    own: 'นี่คือสินค้าของร้านคุณ จึงเขียนรีวิวเองไม่ได้'
+};
+
 function renderProductDetail(p) {
+    // Visitors are told before pressing that adding to the cart needs an account (Cart.requireLogin)
+    const loginNoteRef = (window.Auth && Auth.isLoggedIn()) ? '' : ' aria-describedby="buy-login-note"';
     const container = document.getElementById('product-detail-container');
-    const target = p.support_goal_target || 20000;
+    const target = Number(p.support_goal_target) || 0;
     const current = p.support_goal_current || 0;
-    const percent = TJFormat.goalPercent(p.support_goal_current, p.support_goal_target);
+    const artisanLabel = TJFormat.artisanLabel(p.disability_type);
 
     // Media Column: Check if 3D model exists and create toggleable view
     let mediaHtml = '';
@@ -64,15 +86,15 @@ function renderProductDetail(p) {
 
                 <!-- 1. Photo View Box -->
                 <div id="media-panel-image" style="position:relative; width:100%; aspect-ratio:4/3; background:var(--color-surface-alt); overflow:hidden; display:flex; align-items:center; justify-content:center;">
-                    <img fetchpriority="high" data-image-store-id="${p.store_id || ''}" src="${p.image_url}" alt="${p.name}" id="main-product-image" style="width:100%; height:100%; object-fit:cover; transition:transform 0.3s ease;">
+                    <img fetchpriority="high" data-image-store-id="${p.store_id || ''}" src="${TJFormat.esc(p.image_url)}" alt="${TJFormat.esc(p.image_alt || p.name)}" id="main-product-image" style="width:100%; height:100%; object-fit:cover; transition:transform 0.3s ease;">
                 </div>
 
                 <!-- 2. 3D Model View Box -->
                 <div id="media-panel-3d" style="position:relative; width:100%; aspect-ratio:4/3; background:var(--color-surface-alt); overflow:hidden; display:none;">
                     <model-viewer loading="lazy" 
-                        src="${p.model_3d_url}" 
-                        poster="${p.image_url}"
-                        alt="${p.name} โมเดล 3 มิติ" 
+                        src="${TJFormat.esc(p.model_3d_url)}" 
+                        poster="${TJFormat.esc(p.image_url)}"
+                        alt="${TJFormat.esc(p.name)} โมเดล 3 มิติ" 
                         auto-rotate 
                         camera-controls 
                         shadow-intensity="1"
@@ -87,7 +109,7 @@ function renderProductDetail(p) {
     } else {
         mediaHtml = `
             <div class="detail-media-card detail-photo-only" style="border-radius:var(--radius-lg); overflow:hidden; border:1px solid var(--border-color); background:var(--color-surface-alt); position:relative; aspect-ratio:4/3;">
-                <img fetchpriority="high" data-image-store-id="${p.store_id || ''}" src="${p.image_url}" alt="${p.name}" id="main-product-image" style="width:100%; height:100%; object-fit:cover;">
+                <img fetchpriority="high" data-image-store-id="${p.store_id || ''}" src="${TJFormat.esc(p.image_url)}" alt="${TJFormat.esc(p.image_alt || p.name)}" id="main-product-image" style="width:100%; height:100%; object-fit:cover;">
             </div>
         `;
     }
@@ -103,32 +125,30 @@ function renderProductDetail(p) {
             <div>
                 ${mediaHtml}
                 <div class="detail-thumbnails" role="group" aria-label="เลือกมุมมองสินค้า">
-                    <button type="button" class="detail-thumb" data-media-thumb="image" aria-pressed="true" aria-label="ดูรูปภาพสินค้า" onclick="switchMediaMode('image')"><img loading="lazy" decoding="async" src="${p.image_url}" alt="" data-image-store-id="${p.store_id}"></button>
+                    <button type="button" class="detail-thumb" data-media-thumb="image" aria-pressed="true" aria-label="ดูรูปภาพสินค้า" onclick="switchMediaMode('image')"><img loading="lazy" decoding="async" src="${TJFormat.esc(p.image_url)}" alt="" data-image-store-id="${p.store_id}"></button>
                     ${p.model_3d_url ? '<button type="button" class="detail-thumb detail-model-thumb" data-media-thumb="3d" aria-pressed="false" onclick="switchMediaMode(&quot;3d&quot;)" aria-label="3D ดูโมเดลสามมิติ"><span aria-hidden="true">◇</span> 3D</button>' : ''}
-                    <a class="detail-reviews-link" href="#reviews-heading"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg>อ่านรีวิวจากผู้ซื้อ</a>
+                    <a class="detail-reviews-link" href="#reviews-heading"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg>อ่านรีวิว</a>
                 </div>
-                <div style="margin-top:1rem; display:flex; gap:8px; align-items:center; color:var(--text-muted); font-size: 1rem;">
-                    <span class="nowrap">ผู้ผลิต:</span> <b>${p.store_name}</b> | 
-                    <span class="nowrap">จังหวัด:</span> <b>${p.province || 'ขอนแก่น'}</b>
+                <div style="margin-top:1rem; display:flex; flex-wrap:wrap; gap:8px; align-items:center; color:var(--text-muted); font-size: 1rem;">
+                    <span class="nowrap">ผู้ผลิต:</span> <b>${TJFormat.esc(p.store_name)}</b> | 
+                    <span class="nowrap">จังหวัด:</span> <b>${TJFormat.esc(p.province || 'ไม่ระบุ')}</b>
                 </div>
             </div>
 
             <!-- Right: Details, Price & Actions -->
             <div class="detail-info" style="display:flex; flex-direction:column;">
                 <div class="detail-category" style="display:flex; align-items:center; gap:8px; margin-bottom:0.75rem;">
-                    <span class="disability-badge" style="background:var(--color-text); color:var(--color-on-primary-muted);">
-                        ${getDisabilityIcon(p.disability_type)} ${getDisabilityLabel(p.disability_type)}
-                    </span>
-                    <span style="font-size: 1rem; color:var(--text-muted);">หมวดหมู่: ${p.category_name}</span>
+                    ${artisanLabel ? `<span class="disability-badge" style="background:var(--color-text); color:var(--color-on-primary-muted);">${artisanLabel}</span>` : ''}
+                    <span style="font-size: 1rem; color:var(--text-muted);">หมวดหมู่: ${TJFormat.esc(p.category_name)}</span>
                 </div>
 
-                <h1 style="font-size:1.8rem; margin-bottom:0.75rem;">${p.name}</h1>
+                <h1 style="font-size:1.8rem; margin-bottom:0.75rem;">${TJFormat.esc(p.name)}</h1>
 
                 <div class="detail-rating" style="display:flex; align-items:center; gap:12px; margin-bottom:1.25rem;">
                     <div style="font-size:1.1rem; color:var(--color-accent); font-weight:700;">
-                        ${Number(p.review_count) > 0 ? `คะแนน ${parseFloat(p.average_rating).toFixed(1)} <span style="font-size: 1rem; color:var(--text-muted); font-weight:normal;">(${p.review_count} รีวิวจากผู้ซื้อจริง)</span>` : '<span style="color:var(--text-muted); font-weight:600;">ยังไม่มีรีวิว</span>'}
+                        ${Number(p.review_count) > 0 ? `คะแนน ${TJFormat.rating(p.average_rating)} <span style="font-size: 1rem; color:var(--text-muted); font-weight:normal;">(จาก ${p.review_count} รีวิว)</span>` : '<span style="color:var(--text-muted); font-weight:600;">ยังไม่มีรีวิว</span>'}
                     </div>
-                    <button onclick="A11y.speak('${p.name}. ราคา ${TJFormat.number(p.price)} บาท. ' + document.getElementById('story-content').innerText)" class="btn btn-tts" title="อ่านออกเสียงข้อมูลทั้งหมด">
+                    <button type="button" onclick="speakProductDetail()" class="btn btn-tts" title="อ่านออกเสียงข้อมูลทั้งหมด">
                         ฟังเรื่องราวและรายละเอียด
                     </button>
                 </div>
@@ -150,15 +170,22 @@ function renderProductDetail(p) {
 
                 <div class="detail-specs-card">
                     <dl class="detail-specs">
-                        <dt>ขนาด</dt><dd>${p.dimensions || 'ไม่ระบุ'}</dd>
-                        <dt>น้ำหนัก</dt><dd>${p.weight || 'ไม่ระบุ'}</dd>
-                        ${p.material ? `<dt>วัสดุ</dt><dd>${p.material}</dd>` : ''}
-                        ${p.pattern ? `<dt>ลวดลาย</dt><dd>${p.pattern}</dd>` : ''}
-                        <dt>เทคนิคช่าง</dt><dd>${p.craft_technique || 'งานฝีมือแฮนด์เมด'}</dd>
-                        <dt>ผู้ผลิต</dt><dd><a href="/store-detail.html?id=${p.store_id}">${p.store_name}</a></dd>
-                        <dt>จังหวัด</dt><dd>${p.province || 'ไม่ระบุ'}</dd>
+                        <dt>ขนาด</dt><dd>${TJFormat.esc(p.dimensions || 'ไม่ระบุ')}</dd>
+                        <dt>น้ำหนัก</dt><dd>${TJFormat.esc(p.weight || 'ไม่ระบุ')}</dd>
+                        ${p.material ? `<dt>วัสดุ</dt><dd>${TJFormat.esc(p.material)}</dd>` : ''}
+                        ${p.pattern ? `<dt>ลวดลาย</dt><dd>${TJFormat.esc(p.pattern)}</dd>` : ''}
+                        <dt>เทคนิคช่าง</dt><dd>${TJFormat.esc(p.craft_technique || 'งานฝีมือแฮนด์เมด')}</dd>
+                        <dt>ผู้ผลิต</dt><dd><a href="/store-detail.html?id=${p.store_id}">${TJFormat.esc(p.store_name)}</a></dd>
+                        <dt>จังหวัด</dt><dd>${TJFormat.esc(p.province || 'ไม่ระบุ')}</dd>
                         <dt>คงเหลือ</dt><dd>${p.stock} ชิ้น</dd>
                     </dl>
+                    ${(p.tags || []).length ? `
+                    <div class="detail-tags">
+                        <h2 id="detail-tags-title" class="detail-tags-title">แท็ก</h2>
+                        <ul class="detail-tag-list" aria-labelledby="detail-tags-title">
+                            ${p.tags.map(tag => `<li><a class="detail-tag" href="/products.html?tag=${encodeURIComponent(tag)}">#${TJFormat.esc(tag)}</a></li>`).join('')}
+                        </ul>
+                    </div>` : ''}
 
                     <section class="detail-colors" id="detail-colors" aria-labelledby="detail-colors-title" hidden></section>
                 </div>
@@ -174,20 +201,19 @@ function renderProductDetail(p) {
                         </div>
                         <span style="font-size: 1rem; color:var(--text-muted);">สูงสุด ${p.stock} ชิ้น</span>
                     </div>
-                    ${((typeof Auth !== 'undefined' && Auth.isLoggedIn && Auth.isLoggedIn()) || (window.Auth && window.Auth.isLoggedIn && window.Auth.isLoggedIn()) || (!!localStorage.getItem('token') && !!localStorage.getItem('user'))) ? `
                     <div style="display:flex; gap:1rem;">
-                        <button onclick="handleAddToCart(${p.id}, false)" class="btn btn-lg btn-outline-primary" style="flex:1; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
+                        <button onclick="handleAddToCart(${p.id}, false)"${loginNoteRef} class="btn btn-lg btn-outline-primary" style="flex:1; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
                             เพิ่มลงตะกร้า
                         </button>
-                        <button onclick="handleAddToCart(${p.id}, true)" class="btn btn-lg btn-primary" style="flex:1.2; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
+                        <button onclick="handleAddToCart(${p.id}, true)"${loginNoteRef} class="btn btn-lg btn-primary" style="flex:1.2; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
                             สั่งซื้อทันที
                         </button>
                     </div>
-                    ` : `
-                    <a href="/login.html?redirect=${encodeURIComponent(window.location.href)}" class="btn btn-lg btn-primary" style="width:100%; text-align:center; font-weight:700; display:flex; align-items:center; justify-content:center; gap:8px;">
-                        เข้าสู่ระบบเพื่อสั่งซื้อและเพิ่มลงตะกร้า
-                    </a>
-                    `}
+                    <ul class="detail-buy-notes">
+                        ${loginNoteRef ? '<li id="buy-login-note"><strong>ต้องเข้าสู่ระบบก่อนใส่ตะกร้า</strong> ยังไม่มีบัญชีสมัครได้ในขั้นตอนถัดไป</li>' : ''}
+                        <li>ค่าจัดส่งร้านละ ${TJFormat.money(Cart.SHIPPING_PER_STORE)} (สั่งหลายชิ้นจากร้านเดียวกันจ่ายครั้งเดียว)</li>
+                        <li>ยกเลิกคำสั่งซื้อเองได้ ก่อนร้านเริ่มเตรียมสินค้า</li>
+                    </ul>
                     <div class="detail-secondary-actions">
                         <button type="button" class="btn-report-link" onclick="ReportDialog.open('product', ${p.id}, currentProduct && currentProduct.name)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></svg>รายงานสินค้านี้</button>
                         ${window.Auth && Auth.getUser()?.role === 'admin' ? (Number(p.removed_by_admin)
@@ -201,7 +227,7 @@ function renderProductDetail(p) {
 
         <!-- Artisan Storytelling Section (Key Focus of the Project) -->
         <section style="background:var(--bg-card); border:2px solid var(--border-color); border-radius:var(--radius-lg); padding:2rem; margin-bottom:3rem;" aria-labelledby="story-heading">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px 1rem; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
                 <h2 id="story-heading" class="section-title" style="display:flex; align-items:center; gap:8px;">
                     เรื่องราวความเป็นมาและคุณค่าของผลงาน
                 </h2>
@@ -210,99 +236,93 @@ function renderProductDetail(p) {
                 </button>
             </div>
 
-            <div id="story-content" style="line-height:1.8; font-size:1.05rem; color:var(--text-main); margin-bottom:1.75rem;">
-                <p style="margin-bottom:1rem;">
-                    <b>แรงบันดาลใจและกระบวนการสร้างสรรค์:</b><br>
-                    ${p.story || p.description}
-                </p>
-                <p style="background:var(--color-surface-alt); border-left:4px solid var(--primary); padding:1rem; border-radius:0 8px 8px 0; margin-bottom:1rem;">
-                    <a class="btn btn-outline-dark" href="/messages.html?store_id=${encodeURIComponent(p.store_id)}">แชทกับผู้ขาย</a><br><b>เรื่องราวจากร้านค้า (${p.store_name}):</b><br>
-                    ${p.store_story || 'ร้านค้ามุ่งมั่นผลิตสินค้าที่มีคุณภาพและถ่ายทอดคุณค่าทางวัฒนธรรมและจิตวิญญาณของช่างฝีมือ'}
-                </p>
+            <div id="story-content" class="detail-story">
+                ${storySection('แรงบันดาลใจและกระบวนการสร้างสรรค์', p.story)}
+                ${storySection('รายละเอียดชิ้นงาน', p.description === p.story ? '' : p.description)}
+                ${storySection(`เรื่องราวจากร้าน ${p.store_name}`, p.store_story)}
             </div>
+            <p class="detail-story-contact"><a class="btn btn-outline-dark" href="/messages.html?store_id=${encodeURIComponent(p.store_id)}">แชทกับผู้ขาย</a></p>
 
-            <!-- Support Goal of this Maker -->
-            <div style="background:var(--color-info-soft); border:1px solid var(--color-divider); border-radius:var(--radius-lg); padding:1.5rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                    <div>
-                        <span style="font-size: 1rem; font-weight:700; color:var(--color-info); text-transform:uppercase;">เป้าหมายพัฒนาอาชีพของช่างฝีมือท่านนี้</span>
-                        <h3 style="font-size:1.1rem; color:var(--color-info); margin-top:2px;">${p.support_goal_title || 'ระดมทุนสนับสนุนอุปกรณ์'}</h3>
-                    </div>
-                    <span style="font-size:1.1rem; font-weight:700; color:var(--color-info);">${percent}%</span>
+            <!-- Support Goal of this Maker (only when the store has set one) -->
+            ${p.support_goal_title && target > 0 ? `
+            <div class="detail-goal">
+                <p class="detail-goal-label">เป้าหมายพัฒนาอาชีพของช่างฝีมือท่านนี้</p>
+                <h3 class="detail-goal-title">${TJFormat.esc(p.support_goal_title)}</h3>
+                ${TJFormat.goalMeter({ current, target, people: p.supporter_count, title: p.support_goal_title })}
+                <div class="goal-progress-meta">
+                    <b>${TJFormat.supportText(current, p.supporter_count)}</b>
+                    <span>เป้าหมาย ${TJFormat.money(target)}</span>
                 </div>
-                <div class="goal-progress-bar" style="height:14px; background:var(--color-info-soft);">
-                    <div class="goal-progress-fill" style="width:${percent}%;"></div>
-                </div>
-                <div style="display:flex; justify-content:space-between; font-size: 1rem; color:var(--text-muted); margin-top:6px;">
-                    <span>ระดมทุนได้แล้ว <b>${TJFormat.money(current)}</b></span>
-                    <span>เป้าหมาย <b>${TJFormat.money(target)}</b></span>
-                </div>
-            </div>
+            </div>` : ''}
+        </section>
+
+        <!-- Public questions and answers (loadQuestions) -->
+        <section class="product-questions" aria-labelledby="questions-heading">
+            <h2 id="questions-heading" class="section-title" tabindex="-1">ถาม-ตอบเกี่ยวกับสินค้า</h2>
+            <div id="questions-box"><p class="review-state-note">กำลังโหลดคำถาม...</p></div>
         </section>
 
         <!-- Customer Reviews & Seller Responses -->
         <section style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-lg); padding:2rem;" aria-labelledby="reviews-heading">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem; flex-wrap:wrap; gap:1rem;">
                 <h2 id="reviews-heading" class="section-title">รีวิวและความคิดเห็น (${p.reviews ? p.reviews.length : 0})</h2>
-                <button onclick="showReviewModal()" class="btn btn-sm btn-outline-primary">เขียนรีวิวสินค้า</button>
+                ${REVIEW_BLOCKED[p.review_state] ? '' : '<button type="button" id="write-review-btn" onclick="showReviewModal()" class="btn btn-sm btn-outline-primary">เขียนรีวิวสินค้า</button>'}
             </div>
+            ${REVIEW_BLOCKED[p.review_state] ? `<p id="review-state-note" class="review-state-note">${REVIEW_BLOCKED[p.review_state]}</p>` : ''}
 
+            <p id="review-helpful-status" class="sr-only" role="status" aria-live="polite"></p>
             <!-- Review list -->
             <div id="reviews-list" style="display:flex; flex-direction:column; gap:1.25rem;">
                 ${p.reviews && p.reviews.length > 0 ? p.reviews.map(r => `
                     <div style="border-bottom:1px solid var(--border-color); padding-bottom:1.25rem;">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                             <div style="display:flex; align-items:center; gap:8px;">
-                                <img loading="lazy" decoding="async" src="${r.buyer_avatar || '/images/default-avatar.svg'}" alt="${r.buyer_name}" style="width:32px; height:32px; border-radius:50%; object-fit:cover;">
-                                <b style="font-size: 1rem;">${r.buyer_name}</b>
-                                <span style="color:var(--color-accent);">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+                                <img loading="lazy" decoding="async" src="${TJFormat.esc(r.buyer_avatar || '/images/default-avatar.svg')}" alt="" style="width:32px; height:32px; border-radius:50%; object-fit:cover;">
+                                <b style="font-size: 1rem;">${TJFormat.esc(r.buyer_name)}</b>
+                                <span style="color:var(--color-accent);" role="img" aria-label="${Number(r.rating)} จาก 5 ดาว">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
                             </div>
                             <span style="font-size: 1rem; color:var(--text-muted);">${new Date(r.created_at).toLocaleDateString('th-TH')}</span>
                         </div>
                         <p style="font-size: 1rem; line-height:1.6; color:var(--text-main); margin-bottom:8px;">
-                            ${r.comment}
+                            ${TJFormat.esc(r.comment)}
                         </p>
                         ${r.seller_reply ? `
                             <div style="background:var(--color-surface-alt); border-left:3px solid var(--primary); padding:10px 14px; border-radius:0 8px 8px 0; margin-top:8px; font-size: 1rem;">
-                                <b style="color:var(--primary-dark);">คำตอบกลับจากช่างฝีมือ (${p.store_name}):</b>
-                                <div style="margin-top:2px;">${r.seller_reply}</div>
+                                <b style="color:var(--primary-dark);">คำตอบกลับจากช่างฝีมือ (${TJFormat.esc(p.store_name)}):</b>
+                                <div style="margin-top:2px;">${TJFormat.esc(r.seller_reply)}</div>
                             </div>
                         ` : ''}
+                        ${Number(r.buyer_id) === Number(Auth.getUser()?.id) ? '' : `<button type="button" class="btn btn-sm btn-outline-dark review-helpful" data-review-id="${Number(r.id)}" aria-pressed="${r.voted_by_me ? 'true' : 'false'}"><span>มีประโยชน์ (<span class="review-helpful-count">${Number(r.helpful_count) || 0}</span>)</span></button>`}
                     </div>
                 `).join('') : '<div style="color:var(--text-muted); text-align:center; padding:1.5rem;">ยังไม่มีรีวิวสำหรับสินค้านี้ ร่วมเป็นคนแรกที่ส่งกำลังใจให้ผู้ผลิต!</div>'}
             </div>
         </section>
 
-        <!-- Review Modal -->
-        <div id="review-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="เขียนรีวิวสินค้า">
-            <div class="modal-dialog">
-                <div class="modal-header">
-                    <h3 style="margin:0;">เขียนรีวิวสินค้า "${p.name}"</h3>
-                    <button onclick="closeReviewModal()" class="btn btn-sm btn-outline" style="padding:2px 8px;">✕</button>
+        <!-- Review dialog: a real <dialog>, so focus stays inside and Esc closes it -->
+        <dialog id="review-modal" class="report-dialog" aria-labelledby="review-dialog-title">
+            <form method="dialog" id="review-form">
+                <h2 id="review-dialog-title">เขียนรีวิวสินค้า</h2>
+                <p class="report-dialog-target">${TJFormat.esc(p.name)}</p>
+                <label for="review-rating-select" class="report-detail-label">ให้คะแนนความพึงพอใจ</label>
+                <select id="review-rating-select">
+                    <option value="5">5 ดาว - ประทับใจมากที่สุด</option>
+                    <option value="4">4 ดาว - ดีมาก</option>
+                    <option value="3">3 ดาว - ปานกลาง</option>
+                    <option value="2">2 ดาว - พอใช้</option>
+                    <option value="1">1 ดาว - ต้องปรับปรุง</option>
+                </select>
+                <label for="review-comment-input" class="report-detail-label">ข้อความรีวิวและกำลังใจแก่ช่างฝีมือ</label>
+                <textarea id="review-comment-input" rows="4" maxlength="2000" required aria-describedby="review-error" placeholder="บอกเล่าความรู้สึก ความประณีตของชิ้นงาน หรือส่งกำลังใจ..."></textarea>
+                <p id="review-error" class="report-error" role="alert"></p>
+                <div class="report-actions">
+                    <button type="button" onclick="closeReviewModal()" class="btn btn-outline">ยกเลิก</button>
+                    <button type="submit" id="review-submit" class="btn btn-primary">ส่งรีวิว</button>
                 </div>
-                <div class="modal-body">
-                    <div style="margin-bottom:1rem;">
-                        <label for="review-rating-select" style="display:block; font-weight:600; margin-bottom:6px;">ให้คะแนนความพึงพอใจ</label>
-                        <select id="review-rating-select" style="width:100%; padding:8px 12px; border:1px solid var(--border-color); border-radius:var(--radius-sm); font-size:1rem;">
-                            <option value="5">⭐⭐⭐⭐⭐ 5 ดาว - ประทับใจมากที่สุด</option>
-                            <option value="4">⭐⭐⭐⭐ 4 ดาว - ดีมาก</option>
-                            <option value="3">⭐⭐⭐ 3 ดาว - ปานกลาง</option>
-                            <option value="2">⭐⭐ 2 ดาว - พอใช้</option>
-                            <option value="1">⭐ 1 ดาว - ต้องปรับปรุง</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label style="display:block; font-weight:600; margin-bottom:6px;">ข้อความรีวิวและกำลังใจแก่ช่างฝีมือ</label>
-                        <textarea id="review-comment-input" rows="4" placeholder="บอกเล่าความรู้สึก ความประณีตของชิ้นงาน หรือส่งกำลังใจ..." style="width:100%; padding:10px; border:1px solid var(--border-color); border-radius:var(--radius-sm); font-size: 1rem; font-family:inherit;"></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button onclick="closeReviewModal()" class="btn btn-outline">ยกเลิก</button>
-                    <button onclick="submitReview(${p.id})" class="btn btn-primary">ส่งรีวิว</button>
-                </div>
-            </div>
-        </div>
+            </form>
+        </dialog>
     `;
+    document.getElementById('review-form').noValidate = true;
+    document.getElementById('review-form').addEventListener('submit', event => { event.preventDefault(); submitReview(p.id); });
     if (window.ProductColors) ProductColors.render(document.getElementById('detail-colors'), p.image_url, p.name);
 }
 
@@ -315,61 +335,14 @@ function adjustQty(delta) {
     input.value = val;
 }
 
-function updateProductDetailAuthUI() {
-    if (!currentProduct) return;
-    const actionsWrapper = document.getElementById('product-actions-wrapper');
-    if (!actionsWrapper) return;
-
-    const isLoggedIn = (typeof Auth !== 'undefined' && Auth.isLoggedIn && Auth.isLoggedIn()) || 
-                       (window.Auth && window.Auth.isLoggedIn && window.Auth.isLoggedIn()) || 
-                       (!!localStorage.getItem('token') && !!localStorage.getItem('user'));
-
-    if (isLoggedIn) {
-        actionsWrapper.innerHTML = `
-            <div style="display:flex; align-items:center; gap:12px; margin-bottom:4px;">
-                <label for="buy-qty-input" style="font-weight:700; font-size: 1rem; color:var(--text-main);">จำนวน:</label>
-                <div style="display:inline-flex; align-items:center; border:1.5px solid var(--border-color); border-radius:var(--radius-md); background:var(--color-surface); overflow:hidden;">
-                    <button type="button" onclick="adjustQty(-1)" style="border:none; background:transparent; padding:6px 14px; font-weight:700; font-size:1.1rem; cursor:pointer;" aria-label="ลดจำนวน">-</button>
-                    <input type="number" id="buy-qty-input" value="1" min="1" max="${currentProduct.stock || 99}" readonly style="width:48px; border:none; text-align:center; font-weight:700; font-size:1rem; background:transparent;">
-                    <button type="button" onclick="adjustQty(1)" style="border:none; background:transparent; padding:6px 14px; font-weight:700; font-size:1.1rem; cursor:pointer;" aria-label="เพิ่มจำนวน">+</button>
-                </div>
-                <span style="font-size: 1rem; color:var(--text-muted);">ชิ้น</span>
-            </div>
-            <div style="display:flex; gap:1rem;">
-                <button onclick="handleAddToCart(${currentProduct.id}, false)" class="btn btn-lg btn-outline-primary" style="flex:1; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
-                    เพิ่มลงตะกร้า
-                </button>
-                <button onclick="handleAddToCart(${currentProduct.id}, true)" class="btn btn-lg btn-primary" style="flex:1.2; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
-                    สั่งซื้อทันที
-                </button>
-            </div>
-        `;
-    } else {
-        actionsWrapper.innerHTML = `
-            <a href="/login.html?redirect=${encodeURIComponent(window.location.href)}" class="btn btn-lg btn-primary" style="width:100%; text-align:center; font-weight:700; display:flex; align-items:center; justify-content:center; gap:8px;">
-                เข้าสู่ระบบเพื่อสั่งซื้อและเพิ่มลงตะกร้า
-            </a>
-        `;
-    }
-}
-
 function handleAddToCart(productId, redirectNow = false) {
-    const isLoggedIn = (typeof Auth !== 'undefined' && Auth.isLoggedIn && Auth.isLoggedIn()) || 
-                       (window.Auth && window.Auth.isLoggedIn && window.Auth.isLoggedIn()) || 
-                       (!!localStorage.getItem('token') && !!localStorage.getItem('user'));
-
-    if (!isLoggedIn) {
-        if (window.showToast) window.showToast('กรุณาเข้าสู่ระบบก่อนสั่งซื้อสินค้า', 'warning');
-        setTimeout(() => window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.href)}`, 800);
-        return;
-    }
     if (!currentProduct) return;
 
     if (Number(currentProduct.stock) <= 0) { window.showToast?.('สินค้าหมดชั่วคราว', 'warning'); return; }
     const qtyInput = document.getElementById('buy-qty-input');
     const quantity = qtyInput ? (parseInt(qtyInput.value, 10) || 1) : 1;
 
-    Cart.addItem({
+    const added = Cart.addItem({
         id: currentProduct.id,
         name: currentProduct.name,
         price: currentProduct.price,
@@ -378,10 +351,92 @@ function handleAddToCart(productId, redirectNow = false) {
         store_name: currentProduct.store_name,
         disability_type: currentProduct.disability_type,
         stock: Number(currentProduct.stock)
-    }, quantity);
+    }, quantity, { goToCart: redirectNow });
 
-    if (redirectNow) {
+    if (added && redirectNow) {   // a visitor is on the way to the sign-in page instead
         window.location.href = '/cart.html';
+    }
+}
+
+// ---------- Questions and answers ----------
+function focusQuestions() {
+    const heading = document.getElementById('questions-heading');
+    heading?.scrollIntoView({ block: 'center' });
+    heading?.focus({ preventScroll: true });
+}
+
+async function loadQuestions() {
+    const box = document.getElementById('questions-box');
+    let res;
+    try {
+        res = await API.get(`/questions?product_id=${Number(currentProduct.id)}`);
+    } catch (err) {
+        box.innerHTML = `<p class="review-state-note">โหลดคำถามไม่สำเร็จ: ${TJFormat.esc(err.message)}</p>`;
+        return;
+    }
+    const date = value => new Date(value).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+    const answerForm = q => `
+        <form class="question-form" data-answer="${Number(q.question_id)}">
+            <label for="answer-${Number(q.question_id)}">${q.answer ? 'แก้ไขคำตอบ' : 'ตอบคำถามนี้'}</label>
+            <textarea id="answer-${Number(q.question_id)}" rows="2" maxlength="1000" required aria-describedby="answer-${Number(q.question_id)}-error">${TJFormat.esc(q.answer || '')}</textarea>
+            <p id="answer-${Number(q.question_id)}-error" class="report-error" role="alert"></p>
+            <button type="submit" class="btn btn-sm btn-primary">${q.answer ? 'บันทึกคำตอบ' : 'ส่งคำตอบ'}</button>
+        </form>`;
+    box.innerHTML = `
+        ${res.can_ask ? `<form class="question-form" id="question-form">
+            <label for="question-input">อยากรู้อะไรเกี่ยวกับสินค้านี้</label>
+            <textarea id="question-input" rows="2" maxlength="500" required aria-describedby="question-hint question-input-error" placeholder="เช่น ซักน้ำได้ไหม ใช้เวลาทำกี่วัน"></textarea>
+            <p id="question-hint" class="review-state-note">ทุกคนเห็นคำถามและชื่อแรกของคุณ อย่าใส่เบอร์โทรหรือที่อยู่ ถ้าเป็นเรื่องส่วนตัวให้ใช้แชตกับร้านค้า</p>
+            <p id="question-input-error" class="report-error" role="alert"></p>
+            <button type="submit" class="btn btn-sm btn-primary">ส่งคำถาม</button>
+        </form>` : ''}
+        ${res.data.length ? `<ul class="question-list">${res.data.map(q => `
+            <li${q.is_hidden ? ' class="is-hidden-question"' : ''}>
+                <p class="question-text"><b>ถาม:</b> ${TJFormat.esc(q.question)}</p>
+                <p class="question-meta">${TJFormat.esc(q.asker)} · ${date(q.created_at)}${q.is_hidden ? ' · ซ่อนอยู่' : ''}</p>
+                ${q.answer ? `<div class="question-answer"><p class="question-text"><b>ตอบ:</b> ${TJFormat.esc(q.answer)}</p><p class="question-meta">${TJFormat.esc(res.store_name)} · ${date(q.answered_at)}</p></div>` : '<p class="question-meta">รอร้านค้าตอบ</p>'}
+                ${res.can_answer ? (q.answer ? `<details><summary>แก้ไขคำตอบ</summary>${answerForm(q)}</details>` : answerForm(q)) : ''}
+                ${res.can_hide ? `<button type="button" class="btn btn-sm btn-outline-dark" data-hide="${Number(q.question_id)}" data-hidden="${q.is_hidden ? '' : '1'}">${q.is_hidden ? 'แสดงคำถามนี้' : 'ซ่อนคำถามนี้'}</button>` : ''}
+            </li>`).join('')}</ul>` : `<p class="review-state-note">ยังไม่มีคำถามเกี่ยวกับสินค้านี้</p>`}`;
+
+    document.getElementById('question-form')?.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!Auth.isLoggedIn()) {
+            Auth.goToLogin('กรุณาเข้าสู่ระบบก่อนถามคำถาม', window.location.pathname + window.location.search + '#questions');
+            return;
+        }
+        sendQuestionForm(event.target, 5, text => API.post('/questions', { product_id: currentProduct.id, question: text }));
+    });
+    box.querySelectorAll('[data-answer]').forEach(form => form.addEventListener('submit', event => {
+        event.preventDefault();
+        sendQuestionForm(form, 2, text => API.put(`/questions/${form.dataset.answer}/answer`, { answer: text }));
+    }));
+    box.querySelectorAll('form').forEach(form => { form.noValidate = true; });
+    box.querySelectorAll('[data-hide]').forEach(button => button.addEventListener('click', () =>
+        saveQuestion(button, () => API.put(`/questions/${button.dataset.hide}/hidden`, { hidden: Boolean(button.dataset.hidden) }), message => window.showToast(message, 'error'))));
+}
+
+function sendQuestionForm(form, min, send) {
+    const field = form.querySelector('textarea');
+    const error = form.querySelector('[role="alert"]');
+    const text = field.value.trim();
+    error.textContent = text.length < min ? `กรุณาพิมพ์อย่างน้อย ${min} ตัวอักษร` : '';
+    field.setAttribute('aria-invalid', String(text.length < min));
+    if (text.length < min) { field.focus(); return; }
+    return saveQuestion(form.querySelector('button'), () => send(text), message => { error.textContent = message; });
+}
+
+// Save, draw the list again and continue at its heading
+async function saveQuestion(button, save, showError) {
+    button.disabled = true;
+    try {
+        const res = await save();
+        window.showToast(res.message, 'success');
+        await loadQuestions();
+        focusQuestions();
+    } catch (err) {
+        showError(err.message || 'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง');
+        button.disabled = false;
     }
 }
 
@@ -391,61 +446,61 @@ function showReviewModal() {
                        (!!localStorage.getItem('token') && !!localStorage.getItem('user'));
 
     if (!isLoggedIn) {
-        window.showToast('กรุณาเข้าสู่ระบบก่อนเขียนรีวิว', 'warning');
-        setTimeout(() => window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.href)}`, 1000);
+        Auth.goToLogin('กรุณาเข้าสู่ระบบก่อนเขียนรีวิว');
         return;
     }
-    const modal = document.getElementById('review-modal');
-    if (modal) modal.classList.add('active');
+    document.getElementById('review-error').textContent = '';
+    document.getElementById('review-modal').showModal();
+    document.getElementById('review-rating-select').focus();
 }
 
 function closeReviewModal() {
-    const modal = document.getElementById('review-modal');
-    if (modal) modal.classList.remove('active');
+    document.getElementById('review-modal').close();     // the browser gives the focus back to the button
 }
 
 async function submitReview(productId) {
-    const rating = document.getElementById('review-rating-select').value;
-    const comment = document.getElementById('review-comment-input').value.trim();
+    const error = document.getElementById('review-error');
+    const field = document.getElementById('review-comment-input');
+    const submit = document.getElementById('review-submit');
+    const comment = field.value.trim();
 
+    error.textContent = comment ? '' : 'กรุณากรอกข้อความรีวิว';
+    field.toggleAttribute('aria-invalid', false);
     if (!comment) {
-        window.showToast('กรุณากรอกข้อความรีวิว', 'warning');
+        field.setAttribute('aria-invalid', 'true');
+        field.focus();
         return;
     }
 
+    submit.disabled = true;
     try {
-        const res = await API.post('/reviews', {
+        await API.post('/reviews', {
             product_id: productId,
-            rating: parseInt(rating, 10),
-            comment: comment
+            rating: parseInt(document.getElementById('review-rating-select').value, 10),
+            comment
         });
-
-        if (res.success) {
-            window.showToast('บันทึกรีวิวสำเร็จ ขอขอบพระคุณเป็นอย่างยิ่ง', 'success');
-            closeReviewModal();
-            loadProductDetail();
-        }
+        closeReviewModal();
+        window.showToast('บันทึกรีวิวสำเร็จ ขอขอบพระคุณเป็นอย่างยิ่ง', 'success');
+        // The page is drawn again: continue at the review list, where the new review is
+        await loadProductDetail();
+        const heading = document.getElementById('reviews-heading');
+        if (heading) { heading.tabIndex = -1; heading.focus(); }
     } catch (err) {
-        window.showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
+        error.textContent = err.message || 'ส่งรีวิวไม่สำเร็จ กรุณาลองอีกครั้ง';
+        submit.disabled = false;
     }
 }
 
-function getDisabilityIcon(type) {
-    if (type === 'visual') return 'สายตา';
-    if (type === 'hearing') return 'การได้ยิน';
-    if (type === 'physical') return 'การเคลื่อนไหว';
-    if (type === 'intellectual') return 'ศิลปินพิเศษ';
-    if (type === 'organization') return 'องค์กร';
-    return 'ช่างฝีมือ';
+// One part of the story: a heading and one <p> per paragraph the seller typed. Nothing is drawn for empty text.
+function storySection(title, text) {
+    const paragraphs = String(text || '').split(/\n+/).map(line => line.trim()).filter(Boolean);
+    if (!paragraphs.length) return '';
+    return `<h3>${TJFormat.esc(title)}</h3>${paragraphs.map(line => `<p>${TJFormat.esc(line)}</p>`).join('')}`;
 }
 
-function getDisabilityLabel(type) {
-    if (type === 'visual') return 'ช่างฝีมือสายตา';
-    if (type === 'hearing') return 'ช่างทอ & ขนม (การได้ยิน)';
-    if (type === 'physical') return 'งานไม้ & หนัง (วีลแชร์)';
-    if (type === 'intellectual') return 'ผู้ที่มีความบกพร่องทางสติปัญญาและการเรียนรู้';
-    if (type === 'organization') return 'องค์กรสำหรับผู้ที่มีความพิการ';
-    return 'ผู้ที่มีความพิการ';
+function speakProductDetail() {
+    if (!currentProduct) return;
+    A11y.speak(`${currentProduct.name}. ราคา ${TJFormat.number(currentProduct.price)} บาท. ${document.getElementById('story-content').innerText}`);
 }
 
 function switchMediaMode(mode) {
@@ -516,7 +571,10 @@ function setDetailFavorite(active) {
     button.textContent = active ? '♥' : '♡';
 }
 async function toggleDetailFavorite() {
-    if (!Auth.isLoggedIn()) { location.href = `/login.html?redirect=${encodeURIComponent(location.href)}`; return; }
+    if (!Auth.isLoggedIn()) {
+        Auth.goToLogin('กรุณาเข้าสู่ระบบก่อนบันทึกรายการโปรด');
+        return;
+    }
     const button = document.getElementById('detail-favorite');
     button.disabled = true;
     try {
@@ -526,3 +584,25 @@ async function toggleDetailFavorite() {
     } catch (error) { window.showToast?.(error.message, 'error'); }
     finally { button.disabled = false; }
 }
+
+// "มีประโยชน์" on a review (review_votes): press again to take the vote back
+document.addEventListener('click', async (event) => {
+    const button = event.target.closest('.review-helpful');
+    if (!button) return;
+    if (!Auth.isLoggedIn()) {
+        Auth.goToLogin('เข้าสู่ระบบก่อน จึงจะโหวตว่ารีวิวมีประโยชน์ได้', location.pathname + location.search + '#reviews-heading');
+        return;
+    }
+    button.disabled = true;
+    try {
+        const res = await API.post(`/reviews/${button.dataset.reviewId}/helpful`);
+        button.setAttribute('aria-pressed', res.voted ? 'true' : 'false');
+        button.querySelector('.review-helpful-count').textContent = res.helpful_count;
+        document.getElementById('review-helpful-status').textContent = `${res.message} ตอนนี้มีคนบอกว่ามีประโยชน์ ${res.helpful_count} คน`;
+    } catch (err) {
+        document.getElementById('review-helpful-status').textContent = err.message;
+    } finally {
+        button.disabled = false;
+        button.focus();
+    }
+});

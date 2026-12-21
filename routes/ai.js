@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const geminiService = require('../services/geminiService');
+const trellisService = require('../services/trellisService');
 const { PUBLIC_DISABILITY_SQL } = require('../services/consent');
 const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
@@ -10,6 +11,7 @@ router.get('/status', (req, res) => {
     res.json({
         success: true,
         configured: geminiService.isConfigured(),
+        model_3d_configured: trellisService.isConfigured(),    // can the website make a 3D model from a photo?
         model: geminiService.modelName,
         tier: 'Free Tier (Google AI Studio)',
         free_tier_limits: '15 RPM, 1,500 RPD, 1M Context Window',
@@ -70,8 +72,11 @@ router.post('/chat', async (req, res, next) => {
     }
 });
 
+// The seller tools below use paid / limited AI quota, so they need a seller or admin account
+const sellerOnly = [authenticate, authorize('seller', 'admin')];
+
 // POST /api/ai/generate-story (Storytelling assistant for sellers)
-router.post('/generate-story', async (req, res, next) => {
+router.post('/generate-story', sellerOnly, async (req, res, next) => {
     try {
         const { artisanName, disabilityType, craftName, rawNotes, goalTitle } = req.body;
 
@@ -93,9 +98,7 @@ router.post('/generate-story', async (req, res, next) => {
 });
 
 // POST /api/ai/generate-3d (Generate 3D Model with Microsoft TRELLIS.2)
-const trellisService = require('../services/trellisService');
-
-router.post('/generate-3d', async (req, res, next) => {
+router.post('/generate-3d', sellerOnly, async (req, res, next) => {
     try {
         const { imageUrl, prompt = '', artisanName = '', craftCategory = '' } = req.body;
 
@@ -124,28 +127,17 @@ router.post('/generate-3d', async (req, res, next) => {
 });
 
 // POST /api/ai/autofill-product (Magic AI Product Assistant for Sellers)
-router.post('/autofill-product', async (req, res, next) => {
+router.post('/autofill-product', sellerOnly, async (req, res, next) => {
     try {
         const { imageUrl, prompt, sellerContext } = req.body;
 
-        let context = sellerContext || {};
-
-        // If JWT token is provided, enrich context with authenticated seller's store data
-        const authHeader = req.headers.authorization;
-        if (authHeader && authHeader.startsWith('Bearer ')) {
-            try {
-                const jwt = require('jsonwebtoken');
-                const { JWT_SECRET } = require('../middleware/auth');
-                const token = authHeader.split(' ')[1];
-                const decoded = jwt.verify(token, JWT_SECRET);
-                const store = await db.get('SELECT store_name, disability_type, craft_technique, story FROM stores WHERE user_id = ?', [decoded.id]);
-                if (store) {
-                    context = { ...store, ...context };
-                }
-            } catch (authErr) {
-                // Non-blocking: continue with body context
-            }
-        }
+        // Start from the seller's own store data
+        const store = req.store || {};
+        const context = {
+            store_name: store.store_name, disability_type: store.disability_type,
+            craft_technique: store.craft_technique, story: store.story,
+            ...(sellerContext || {})
+        };
 
         const result = await geminiService.autofillProduct({
             imageUrl,

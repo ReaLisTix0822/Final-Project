@@ -29,11 +29,11 @@ async function initAdminDashboard() {
     }
 
     // Each page loads only the data it displays.
-    if (document.getElementById('admin-total-revenue')) await loadAdminStats();
+    if (document.getElementById('admin-total-revenue')) await Promise.all([loadAdminStats(), loadAdminUsage(), loadAdminActions()]);
     if (document.getElementById('admin-stores-table-container')) await loadAdminStores();
-    if (document.getElementById('admin-users-table-container')) await loadAdminUsers();
+    if (document.getElementById('admin-users-table-container')) await Promise.all([loadAdminUsers(), loadPasswordResets()]);
     if (document.getElementById('admin-reports-table-container')) await loadAdminReports();
-    if (document.getElementById('campaign-form')) initCampaignForm();
+    if (document.getElementById('campaign-form')) { initCampaignForm(); await loadAdminCampaigns(); }
     if (document.getElementById('ai-status-pill')) await loadAiStatus();
 }
 
@@ -55,7 +55,7 @@ async function loadAdminStats() {
         if (d.sales_revenue == null || d.shipped_orders == null || !Array.isArray(d.sales_daily)) {
             throw new Error('ข้อมูลสรุปจากเซิร์ฟเวอร์ยังไม่ครบ กรุณารีสตาร์ตเซิร์ฟเวอร์แล้วกดรีเฟรชข้อมูล');
         }
-        // Same API and formula as the homepage "รายได้ผู้ขายสะสม" (subtotal + tips, no shipping)
+        // Subtotal + tips of paid orders, no shipping (services/salesStats.js)
         document.getElementById('admin-total-revenue').textContent = TJFormat.money(Number(shared?.data?.seller_revenue ?? d.sales_revenue) || 0);
         renderAdminOverviewDetails(d, users?.success && Array.isArray(users.data) ? users.data : null);
         adminTrend.setDaily(d.sales_daily);
@@ -63,6 +63,54 @@ async function loadAdminStats() {
         if (status) status.textContent = '';
     } catch (err) {
         if (status) status.textContent = `โหลดข้อมูลไม่สำเร็จ${adminStatsLoaded ? ' (ยังแสดงข้อมูลครั้งก่อน)' : ''}: ${err.message}`;
+    }
+}
+
+// How the website is used (totals only). A row: name, last 30 days, all time
+async function loadAdminUsage() {
+    const box = document.getElementById('admin-usage');
+    try {
+        const { totals: t, top_searches: top, empty_searches: empty } = (await API.get('/admin/usage')).data;
+        const n = value => Number(value).toLocaleString('th-TH');
+        const rows = [
+            ['เข้าสู่ระบบสำเร็จ (ครั้ง)', t.logins_recent, t.logins_all],
+            ['ผู้ใช้ที่เข้าสู่ระบบ (คน)', t.people_recent, t.people_all],
+            ['ค้นหาด้วยการพิมพ์ (ครั้ง)', t.typed_recent, t.typed_all],
+            ['ค้นหาด้วยเสียง (ครั้ง)', t.voice_recent, t.voice_all],
+            ['คำถามถึงน้องใจดี (ครั้ง)', t.questions_recent, t.questions_all],
+            ['ในจำนวนนี้ตอบโดย Gemini (ครั้ง)', t.gemini_recent, t.gemini_all]
+        ];
+        const terms = (title, list, none) => `<div><h3>${title}</h3>${list.length
+            ? `<ol>${list.map(item => `<li>${escapeAdminText(item.query)} <span>${n(item.searches)} ครั้ง</span></li>`).join('')}</ol>`
+            : `<p class="tjd-muted">${none}</p>`}</div>`;
+        box.innerHTML = `<div class="tjd-table-scroll" tabindex="0" role="region" aria-label="ตารางการใช้งานระบบ"><table class="tjd-table">
+                <thead><tr><th scope="col">รายการ</th><th scope="col">30 วันล่าสุด</th><th scope="col">ทั้งหมด</th></tr></thead>
+                <tbody>${rows.map(([name, recent, all]) => `<tr><th scope="row">${name}</th><td>${n(recent)}</td><td>${n(all)}</td></tr>`).join('')}</tbody></table></div>
+            <div class="tjd-usage-terms">${terms('คำค้นหายอดนิยม', top, 'ยังไม่มีการค้นหา')}${terms('ค้นหาแล้วไม่พบสินค้า', empty, 'ยังไม่มีคำที่ค้นแล้วไม่พบ')}</div>`;
+    } catch (err) {
+        box.textContent = `โหลดสถิติการใช้งานไม่สำเร็จ: ${err.message}`;
+    }
+}
+
+// What admins did, newest first. "ดูเพิ่ม" adds the next ten rows
+let adminActions = [];
+async function loadAdminActions(more = false) {
+    const box = document.getElementById('admin-actions');
+    const button = document.getElementById('admin-actions-more');
+    try {
+        const res = await API.get(more && adminActions.length ? `/admin/actions?before=${adminActions.at(-1).action_id}` : '/admin/actions');
+        const first = more ? adminActions.length : 0;
+        adminActions = more ? adminActions.concat(res.data) : res.data;
+        button.hidden = !res.has_more;
+        box.innerHTML = !adminActions.length ? '<p class="tjd-muted">ยังไม่มีบันทึก ระบบเริ่มจดตั้งแต่วันที่เพิ่มความสามารถนี้</p>'
+            : `<div class="tjd-table-scroll" tabindex="0" role="region" aria-label="ตารางบันทึกการทำงานของผู้ดูแล"><table class="tjd-table">
+                <thead><tr><th scope="col">เวลา</th><th scope="col">ผู้ดูแล</th><th scope="col">การทำงาน</th><th scope="col">รายการ</th><th scope="col">รายละเอียด</th></tr></thead>
+                <tbody>${adminActions.map((a, i) => `<tr${more && i === first ? ' id="admin-actions-next" tabindex="-1"' : ''}><td>${new Date(a.created_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}</td><td>${escapeAdminText(a.admin_name)}</td>
+                    <th scope="row">${escapeAdminText(a.action_label)}</th><td>${escapeAdminText(a.target_label)}</td><td class="tjd-action-detail">${escapeAdminText(a.detail || '—')}</td></tr>`).join('')}</tbody></table></div>`;
+        if (more) document.getElementById('admin-actions-next')?.focus();
+    } catch (err) {
+        if (more) window.showToast(err.message, 'error');
+        else box.textContent = `โหลดบันทึกไม่สำเร็จ: ${err.message}`;
     }
 }
 
@@ -112,7 +160,7 @@ function renderAdminStores() {
             return `<tr><td><strong>${name}</strong><small>${escapeAdminText(store.province || 'ไม่ระบุจังหวัด')}</small></td>
                 <td><strong>${escapeAdminText(store.owner_name)}</strong><small>${escapeAdminText(store.owner_email)}</small><small>${escapeAdminText(store.phone || '—')}</small></td>
                 <td>${escapeAdminText(store.disability_name || store.disability_type || '—')}</td>
-                <td class="admin-store-funding">฿${money(store.support_goal_current)}<small>จาก ฿${money(store.support_goal_target)}</small></td>
+                <td class="admin-store-funding">฿${money(store.support_goal_current)}<small>${Number(store.support_goal_target) > 0 ? `จาก ฿${money(store.support_goal_target)}` : 'ยังไม่ตั้งเป้าหมาย'}</small></td>
                 <td><span class="admin-store-state state-${state}">${escapeAdminText(adminStoreStatusLabels[state] || 'ไม่ระบุสถานะ')}</span>${state === 'rejected' && store.rejection_reason ? `<small class="admin-reject-note">เหตุผล: ${escapeAdminText(store.rejection_reason)}</small>` : ''}</td>
                 <td><div class="admin-store-actions"><a href="/store-detail.html?id=${id}" class="btn btn-sm btn-outline-dark" aria-label="ดูร้าน ${name}">ดูร้านค้า</a>
                 <button type="button" class="btn btn-sm btn-outline-dark admin-docs-btn" onclick="openStoreDocuments(${id})" aria-label="ดูเอกสารยืนยันตัวตนของ ${name}">เอกสาร (${Number(store.document_count) || 0})</button>
@@ -173,6 +221,97 @@ let adminUserRoleFilter = 'all';
 const adminRoleLabels = { buyer: 'ผู้ซื้อ', seller: 'ผู้ขาย', admin: 'ผู้ดูแลระบบ' };
 function escapeAdminText(value) {
     return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+}
+
+// ---------- Members who forgot their password ----------
+let passwordResets = [];
+let resetRequestId = null;
+const resetContactLabels = { call: 'โทรศัพท์', sms: 'SMS เท่านั้น', email: 'อีเมล' };
+
+async function loadPasswordResets() {
+    const status = document.getElementById('password-resets-status');
+    const box = document.getElementById('password-resets-container');
+    try {
+        passwordResets = (await API.get('/admin/password-resets')).data || [];
+    } catch (err) {
+        status.textContent = `โหลดคำขอไม่สำเร็จ: ${err.message}`;
+        return;
+    }
+    status.textContent = passwordResets.length ? `มีคำขอที่รออยู่ ${passwordResets.length} รายการ ยืนยันตัวตนสมาชิกก่อนออกรหัสทุกครั้ง` : 'ไม่มีคำขอที่รออยู่';
+    box.innerHTML = !passwordResets.length ? '' : `<div class="admin-users-scroll" role="region" aria-label="ตารางคำขอตั้งรหัสผ่านใหม่ เลื่อนแนวนอนเพื่อดูข้อมูลเพิ่มเติม" tabindex="0"><table class="admin-users-table">
+        <thead><tr><th scope="col">สมาชิก</th><th scope="col">ติดต่อกลับทาง</th><th scope="col">เวลาที่ขอ</th><th scope="col">สถานะ</th><th scope="col">จัดการ</th></tr></thead>
+        <tbody>${passwordResets.map(r => {
+            const id = Number(r.reset_id);
+            const name = escapeAdminText(r.full_name);
+            const time = value => new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+            return `<tr><td><strong>${name}</strong><br>${escapeAdminText(r.email)}</td><td><strong>${resetContactLabels[r.contact_by] || 'โทรศัพท์'}</strong><br>${escapeAdminText(r.contact_by === 'email' ? r.email : (r.phone || 'ไม่มีเบอร์ในระบบ'))}</td><td>${time(r.requested_at)}</td>
+                <td><span class="admin-store-state state-${r.status === 'issued' ? 'approved' : 'pending'}">${r.status === 'issued' ? `ออกรหัสแล้ว ใช้ได้ถึง ${new Date(r.expires_at).toLocaleTimeString('th-TH', { timeStyle: 'short' })} น.` : 'รอยืนยันตัวตน'}</span></td>
+                <td><div class="admin-store-actions">
+                    <button type="button" class="btn btn-sm admin-approve-store" id="reset-issue-${id}" onclick="askResetCode(${id})" aria-label="${r.status === 'issued' ? 'ออกรหัสใหม่' : 'ออกรหัส'}ให้ ${name}">${r.status === 'issued' ? 'ออกรหัสใหม่' : 'ออกรหัส'}</button>
+                    <button type="button" class="btn btn-sm admin-delete-user" onclick="cancelReset(${id})" aria-label="ยกเลิกคำขอของ ${name}">ยกเลิกคำขอ</button>
+                </div></td></tr>`;
+        }).join('')}</tbody></table></div>`;
+}
+
+function askResetCode(id) {
+    const request = passwordResets.find(r => Number(r.reset_id) === id);
+    if (!request) return;
+    resetRequestId = id;
+    document.getElementById('reset-code-title').textContent = 'ยืนยันตัวตนสมาชิกแล้วหรือยัง?';
+    const byEmail = `ส่งอีเมลจากกล่องอีเมลของผู้ดูแลไปที่ ${request.email} ซึ่งเป็นอีเมลของบัญชีเท่านั้น ถามข้อมูลที่เจ้าของบัญชีเท่านั้นรู้ เช่น สินค้าที่สั่งล่าสุด และรอคำตอบจากอีเมลเดียวกันก่อนออกรหัส อย่าส่งไปอีเมลอื่นที่ผู้ขอแจ้งมา`;
+    document.getElementById('reset-code-text').textContent = request.contact_by === 'email'
+        ? `${request.full_name} ขอให้ติดต่อทางอีเมล ${byEmail}`
+        : !request.phone
+        ? `${request.full_name} ไม่มีเบอร์โทรในระบบ ${byEmail}`
+        : request.contact_by === 'sms'
+        ? `${request.full_name} ขอให้ติดต่อทาง SMS เท่านั้น อาจคุยโทรศัพท์ไม่ได้ ส่ง SMS ไปที่เบอร์ ${request.phone} ซึ่งลงทะเบียนไว้ ถามข้อมูลที่เจ้าของบัญชีเท่านั้นรู้ เช่น สินค้าที่สั่งล่าสุด และรอคำตอบจากเบอร์เดียวกันก่อนออกรหัส อย่าใช้เบอร์อื่นที่ผู้ขอแจ้งมา`
+        : `โทรหา ${request.full_name} ที่เบอร์ ${request.phone} ซึ่งลงทะเบียนไว้ และยืนยันว่าเป็นเจ้าของบัญชีก่อนออกรหัส อย่าใช้เบอร์อื่นที่ผู้ขอแจ้งมา`;
+    document.getElementById('reset-code-value').hidden = true;
+    document.getElementById('reset-code-value').textContent = '';
+    document.getElementById('reset-code-error').textContent = '';
+    document.getElementById('reset-code-confirm').hidden = false;
+    document.getElementById('reset-code-close').textContent = 'ยกเลิก';
+    document.getElementById('reset-code-dialog').showModal();
+    document.getElementById('reset-code-close').focus();
+}
+
+async function issueResetCode() {
+    const confirm = document.getElementById('reset-code-confirm');
+    confirm.disabled = true;
+    try {
+        const res = await API.post(`/admin/password-resets/${resetRequestId}/issue`);
+        const request = passwordResets.find(r => Number(r.reset_id) === resetRequestId);
+        const channel = request?.contact_by === 'email' || !request?.phone ? 'อีเมล' : request.contact_by === 'sms' ? ' SMS' : 'โทรศัพท์';
+        document.getElementById('reset-code-title').textContent = 'รหัสสำหรับสมาชิก';
+        document.getElementById('reset-code-text').textContent = `แจ้งรหัสนี้ให้สมาชิกทาง${channel} ใช้ได้ครั้งเดียวภายใน ${res.minutes} นาที เมื่อปิดหน้าต่างนี้แล้วจะดูรหัสอีกไม่ได้`;
+        document.getElementById('reset-code-value').textContent = res.code;
+        document.getElementById('reset-code-value').hidden = false;
+        document.getElementById('reset-code-close').textContent = 'ปิด';
+        confirm.hidden = true;
+        document.getElementById('reset-code-title').focus();
+        // The table is drawn again behind the dialog: give the focus back to the same button on close
+        const id = resetRequestId;
+        document.getElementById('reset-code-dialog').addEventListener('close', () => {
+            document.getElementById('reset-code-value').textContent = '';
+            document.getElementById(`reset-issue-${id}`)?.focus();
+        }, { once: true });
+        await loadPasswordResets();
+    } catch (err) {
+        document.getElementById('reset-code-error').textContent = err.message;
+    } finally {
+        confirm.disabled = false;
+    }
+}
+
+async function cancelReset(id) {
+    try {
+        const res = await API.put(`/admin/password-resets/${id}/cancel`, {});
+        window.showToast(res.message, 'success');
+    } catch (err) {
+        window.showToast(err.message, 'error');
+    }
+    await loadPasswordResets();
+    document.getElementById('password-resets-title').focus();
 }
 
 async function loadAdminUsers() {
@@ -379,6 +518,111 @@ async function setStoreStatus(storeId, status) {
     }
 }
 
+let adminCampaigns = [];
+let editingCampaignId = null;         // null: the form makes a new campaign
+let closingCampaignId = null;
+
+async function loadAdminCampaigns() {
+    const box = document.getElementById('admin-campaigns-container');
+    try {
+        adminCampaigns = (await API.get('/campaigns/manage')).data;
+        renderAdminCampaigns();
+    } catch (err) {
+        box.textContent = `โหลดรายการแคมเปญไม่สำเร็จ: ${err.message}`;
+    }
+}
+
+function renderAdminCampaigns() {
+    const box = document.getElementById('admin-campaigns-container');
+    const open = adminCampaigns.filter(c => c.is_active && !c.has_ended).length;
+    document.getElementById('admin-campaigns-status').textContent = open
+        ? `มีแคมเปญที่เปิดอยู่ ${open} รายการ จากทั้งหมด ${adminCampaigns.length} รายการ`
+        : 'ตอนนี้ไม่มีแคมเปญที่เปิดอยู่ หน้าแรกจึงไม่แสดงส่วนแคมเปญ';
+    if (!adminCampaigns.length) {
+        box.innerHTML = '<p class="admin-users-empty">ยังไม่มีแคมเปญในระบบ</p>';
+        return;
+    }
+    box.innerHTML = `<div class="admin-users-scroll" role="region" aria-label="ตารางแคมเปญ เลื่อนแนวนอนเพื่อดูข้อมูลเพิ่มเติม" tabindex="0"><table class="admin-users-table">
+        <thead><tr><th scope="col">แคมเปญ</th><th scope="col">วันที่จัดงาน</th><th scope="col">ร้านที่เข้าร่วม</th><th scope="col">สถานะ</th><th scope="col">จัดการ</th></tr></thead>
+        <tbody>${adminCampaigns.map(c => {
+            const id = Number(c.id);
+            const title = escapeAdminText(c.title);
+            const [state, label] = !c.is_active ? ['rejected', 'ปิดแล้ว'] : c.has_ended ? ['pending', 'หมดเขตแล้ว'] : ['approved', 'เปิดอยู่'];
+            return `<tr><td><strong>${title}</strong></td>
+                <td><span class="camp-list-dates">${formatCampaignDate(c.start_date)} –</span> <span class="camp-list-dates">${formatCampaignDate(c.end_date)}</span></td>
+                <td>${Number(c.participating_stores_count)} ร้าน</td>
+                <td><span class="admin-store-state state-${state}">${label}</span></td>
+                <td><div class="admin-store-actions">
+                    <button type="button" class="btn btn-sm btn-outline-dark" id="campaign-edit-${id}" onclick="editCampaign(${id})" aria-label="แก้ไข ${title}">แก้ไข</button>
+                    ${c.is_active
+                        ? `<button type="button" class="btn btn-sm admin-delete-user" id="campaign-toggle-${id}" onclick="askCloseCampaign(${id})" aria-label="ปิด ${title}">ปิด</button>`
+                        : `<button type="button" class="btn btn-sm admin-approve-store" id="campaign-toggle-${id}" onclick="setCampaignActive(${id}, true)" aria-label="เปิดอีกครั้ง ${title}">เปิดอีกครั้ง</button>`}
+                </div></td></tr>`;
+        }).join('')}</tbody></table></div>`;
+}
+
+// The same form makes and edits campaigns
+function setCampaignFormMode(id) {
+    editingCampaignId = id;
+    document.getElementById('campaign-form-title').textContent = id ? 'แก้ไขแคมเปญ' : 'สร้างแคมเปญใหม่';
+    document.getElementById('campaign-submit').textContent = id ? 'บันทึกการแก้ไข' : 'สร้างแคมเปญ';
+    document.getElementById('campaign-cancel-edit').hidden = !id;
+    document.getElementById('campaign-back').hidden = !!id;
+}
+
+function editCampaign(id) {
+    const campaign = adminCampaigns.find(c => Number(c.id) === id);
+    if (!campaign) return;
+    const fields = { title: 'title', location: 'location', start: 'start_date', end: 'end_date', image: 'image_url', desc: 'description' };
+    for (const [field, key] of Object.entries(fields)) document.getElementById(`camp-${field}`).value = campaign[key] || '';
+    setCampaignFormMode(id);
+    document.getElementById('campaign-status').textContent = '';
+    updateCampaignPreview();
+    document.getElementById('campaign-form-title').focus();
+}
+
+function cancelCampaignEdit() {
+    const id = editingCampaignId;
+    document.getElementById('campaign-form').reset();
+    document.getElementById('campaign-status').textContent = '';
+    setCampaignFormMode(null);
+    updateCampaignPreview();
+    document.getElementById(`campaign-edit-${id}`)?.focus();
+}
+
+function askCloseCampaign(id) {
+    const campaign = adminCampaigns.find(c => Number(c.id) === id);
+    if (!campaign) return;
+    closingCampaignId = id;
+    document.getElementById('campaign-close-error').textContent = '';
+    document.getElementById('campaign-close-text').textContent = `"${campaign.title}" จะไม่แสดงบนเว็บและร้านค้าสมัครไม่ได้ ข้อมูลร้านที่เข้าร่วม ${campaign.participating_stores_count} ร้านยังอยู่ และเปิดอีกครั้งได้ภายหลัง`;
+    document.getElementById('campaign-close-dialog').showModal();
+}
+
+async function confirmCloseCampaign() {
+    const button = document.getElementById('campaign-close-confirm');
+    button.disabled = true;
+    try {
+        await setCampaignActive(closingCampaignId, false);
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function setCampaignActive(id, active) {
+    const dialog = document.getElementById('campaign-close-dialog');
+    try {
+        const res = await API.put(`/campaigns/${id}/status`, { is_active: active });
+        if (dialog.open) dialog.close();
+        window.showToast(res.message, 'success');
+        await loadAdminCampaigns();
+        document.getElementById(`campaign-toggle-${id}`)?.focus();
+    } catch (err) {
+        if (dialog.open) document.getElementById('campaign-close-error').textContent = err.message;
+        else window.showToast(err.message, 'error');
+    }
+}
+
 async function handleCreateCampaign(e) {
     e.preventDefault();
     const submit = document.getElementById('campaign-submit');
@@ -394,29 +638,37 @@ async function handleCreateCampaign(e) {
         description: document.getElementById('camp-desc').value.trim()
     };
 
-    if (payload.end_date < payload.start_date) {
-        status.textContent = 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มต้น';
-        document.getElementById('camp-end').focus();
-        return;
-    }
+    // Messages under each field + a summary that takes focus (form-errors.js); nothing typed is cleared
+    const $ = id => document.getElementById(id);
+    const ok = FormErrors.validate('campaign-error-summary', [
+        { field: $('camp-title'), label: 'ชื่องาน / แคมเปญ', check: v => !v.trim() ? 'กรุณากรอกชื่องาน เช่น มหกรรมหัตถศิลป์คนพิการไทย ขอนแก่น 2569' : '' },
+        { field: $('camp-location'), label: 'สถานที่จัดงาน', check: v => !v.trim() ? 'กรุณากรอกสถานที่จัดงาน หรือช่องทางออนไลน์' : '' },
+        { field: $('camp-start'), label: 'วันที่เริ่มต้น', check: v => !v ? 'กรุณาเลือกวันที่เริ่มงาน' : '' },
+        { field: $('camp-end'), label: 'วันที่สิ้นสุด', check: v => !v ? 'กรุณาเลือกวันที่จบงาน' : $('camp-start').value && v < $('camp-start').value ? 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มต้น' : '' },
+        { field: $('camp-image'), label: 'รูปภาพแบนเนอร์', check: v => !v.trim() ? 'กรุณาอัปโหลดรูปแบนเนอร์ หรือวางลิงก์รูปภาพ' : '' },
+        { field: $('camp-desc'), label: 'รายละเอียดกิจกรรม', check: v => !v.trim() ? 'กรุณาอธิบายกิจกรรมภายในงานสั้นๆ' : '' }
+    ]);
+    if (!ok) return;
     submit.disabled = true;
-    submit.textContent = 'กำลังสร้างแคมเปญ...';
+    const id = editingCampaignId;
+    submit.textContent = 'กำลังบันทึก...';
     try {
-        const res = await API.post('/campaigns', payload);
-        if (res.success) {
-            window.showToast('สร้างแคมเปญเรียบร้อยแล้ว', 'success');
-            document.getElementById('campaign-form').reset();
-            updateCampaignPreview();
-            status.textContent = 'สร้างแคมเปญเรียบร้อยแล้ว';
-        } else {
-            throw new Error(res.message || 'ไม่สามารถสร้างแคมเปญได้');
-        }
+        const res = id ? await API.put(`/campaigns/${id}`, payload) : await API.post('/campaigns', payload);
+        if (!res.success) throw new Error(res.message || 'บันทึกแคมเปญไม่สำเร็จ');
+        const done = id ? 'บันทึกการแก้ไขแคมเปญเรียบร้อยแล้ว' : 'สร้างแคมเปญเรียบร้อยแล้ว';
+        window.showToast(done, 'success');
+        document.getElementById('campaign-form').reset();
+        setCampaignFormMode(null);
+        updateCampaignPreview();
+        status.textContent = done;
+        await loadAdminCampaigns();
+        document.getElementById(id ? `campaign-edit-${id}` : 'camp-list-title')?.focus();
     } catch (err) {
-        status.textContent = `สร้างแคมเปญไม่สำเร็จ: ${err.message}`;
-        window.showToast(status.textContent, 'error');
+        status.textContent = `บันทึกแคมเปญไม่สำเร็จ: ${err.message}`;
+        FormErrors.showMessage('campaign-error-summary', status.textContent);
     } finally {
         submit.disabled = false;
-        submit.textContent = 'สร้างแคมเปญ';
+        submit.textContent = editingCampaignId ? 'บันทึกการแก้ไข' : 'สร้างแคมเปญ';
     }
 }
 
@@ -451,8 +703,8 @@ async function saveGeminiKey() {
     const key = keyInput.value.trim();
 
     if (!key) {
-        alert('กรุณากรอก API Key ก่อนบันทึกครับ');
-        keyInput.focus();
+        // Under the key row (the row itself is a flex line with the button)
+        FormErrors.flag(keyInput, 'กรุณาวาง Gemini API Key ก่อนกดบันทึก', document.getElementById('gemini-key-error-slot'), v => v.trim() ? '' : 'กรุณาวาง Gemini API Key');
         return;
     }
 
@@ -524,7 +776,7 @@ async function handleCampaignImageUpload(input) {
 
 async function uploadCampaignImage(file) {
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
-        if (window.showToast) window.showToast('รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP', 'error');
+        FormErrors.flag(document.getElementById('camp-image'), 'ไฟล์นี้ไม่รองรับ กรุณาเลือกรูป JPG, PNG หรือ WebP');
         return;
     }
     const uploadText = document.getElementById('camp-upload-text');
@@ -543,14 +795,15 @@ async function uploadCampaignImage(file) {
         });
 
         if (res.success && res.imageUrl) {
-            document.getElementById('camp-image').value = new URL(res.imageUrl, window.location.origin).href;
+            document.getElementById('camp-image').value = res.imageUrl;      // without the host name, so it also works after a move
+            FormErrors.recheck(document.getElementById('campaign-form'), 'campaign-error-summary');
             updateCampaignPreview();
             if (window.showToast) window.showToast('อัปโหลดรูปภาพแบนเนอร์เรียบร้อยแล้ว', 'success');
         } else {
             throw new Error(res.message || 'อัปโหลดไม่สำเร็จ');
         }
     } catch (err) {
-        alert(`เกิดข้อผิดพลาดในการอัปโหลด: ${err.message}`);
+        FormErrors.flag(document.getElementById('camp-image'), `อัปโหลดรูปไม่สำเร็จ: ${err.message} ลองใหม่ หรือวางลิงก์รูปภาพแทน`);
     } finally {
         if (uploadText) uploadText.innerText = prevText;
         if (uploadBtn) uploadBtn.disabled = false;
@@ -674,6 +927,5 @@ function renderAdminOverviewDetails(data, users) {
     const labels = { completed: 'จัดส่งสำเร็จ', delivered: 'จัดส่งสำเร็จ', shipped: 'กำลังจัดส่ง', paid: 'ชำระแล้ว', processing: 'กำลังเตรียมสินค้า', preparing: 'กำลังเตรียมสินค้า', pending: 'รอชำระ', cancelled: 'ยกเลิก' };
     const esc = escapeAdminText;
     document.getElementById('overview-recent-orders').innerHTML = (data.recent_orders || []).length ? `<table class="tjd-table"><thead><tr><th scope="col">รายการ</th><th scope="col">ผู้รับ</th><th scope="col">ยอดรวม</th><th scope="col">ขนส่ง / พัสดุ</th><th scope="col">สถานะ</th></tr></thead><tbody>${data.recent_orders.map(order => `<tr><td>#${esc(order.id)}</td><td>${esc(order.shipping_name || order.buyer_name || '—')}</td><td><strong>${money(order.grand_total)}</strong></td><td>${esc(order.tracking_number ? `${order.courier_name || ''} · ${order.tracking_number}` : '—')}</td><td><span class="tjd-status-badge">${TJFormat.statusIcon(TJFormat.orderStatusKind(order.status))}${esc(labels[order.status] || order.status)}</span></td></tr>`).join('')}</tbody></table>` : '<p>ยังไม่มีคำสั่งซื้อ</p>';
-    const disabilities = { visual: 'สายตา', hearing: 'การได้ยิน', physical: 'การเคลื่อนไหว', intellectual: 'สติปัญญาและการเรียนรู้', organization: 'องค์กร' };
-    document.getElementById('overview-approved-stores').innerHTML = (data.approved_stores || []).length ? `<ul class="tjd-store-list">${data.approved_stores.map(store => `<li><a class="tjd-store-row" href="/store-detail.html?id=${encodeURIComponent(store.id)}"><span class="tjd-person-avatar" aria-hidden="true">${esc(Array.from(String(store.store_name || '?'))[0])}</span><span><strong>${esc(store.store_name)}</strong><small>${esc(disabilities[store.disability_type] || store.disability_type || 'ช่างฝีมือ')}</small></span></a></li>`).join('')}</ul>` : '<p>ยังไม่มีร้านค้าที่อนุมัติ</p>';
+    document.getElementById('overview-approved-stores').innerHTML = (data.approved_stores || []).length ? `<ul class="tjd-store-list">${data.approved_stores.map(store => `<li><a class="tjd-store-row" href="/store-detail.html?id=${encodeURIComponent(store.id)}"><span class="tjd-person-avatar" aria-hidden="true">${esc(Array.from(String(store.store_name || '?'))[0])}</span><span><strong>${esc(store.store_name)}</strong><small>${esc(TJFormat.artisanLabel(store.disability_type) || 'ช่างฝีมือ')}</small></span></a></li>`).join('')}</ul>` : '<p>ยังไม่มีร้านค้าที่อนุมัติ</p>';
 }

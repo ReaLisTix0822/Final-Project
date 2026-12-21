@@ -115,9 +115,12 @@
                         <h2 style="font-size:1.35rem; margin:0; color:var(--brand-dark); display:flex; align-items:center; gap:8px;">
                             <span>ช่องทางการชำระเงิน</span>
                         </h2>
-                        <span style="font-size:0.85rem; color:var(--primary); font-weight:700;">
-                            ปลอดภัยและได้รับการคุ้มครอง 100%
-                        </span>
+                    </div>
+
+                    <!-- Payments are simulated (README): say so before anyone picks a method -->
+                    <div id="payment-demo-notice" role="note" style="display:flex; gap:10px; align-items:flex-start; background:var(--color-warning-bg); color:var(--color-text); border:1.5px solid var(--color-accent); border-radius:var(--radius-md); padding:1rem 1.25rem; margin-bottom:1.25rem; font-size:1rem; line-height:1.6;">
+                        <span aria-hidden="true" style="color:var(--color-accent); font-weight:800;">⚠</span>
+                        <div><b>ระบบชำระเงินจำลอง</b> เว็บนี้เป็นโครงงานนักศึกษา ไม่มีการตัดเงินจริง กรุณาอย่าโอนเงินหรือกรอกเลขบัตรจริง</div>
                     </div>
 
                     <!-- 3 Large Clickable Payment Method Option Cards -->
@@ -149,7 +152,7 @@
                                     <span style="background:var(--color-info-soft); color:var(--color-info); font-size:0.75rem; font-weight:800; padding:2px 8px; border-radius:4px;">Visa • Mastercard • JCB</span>
                                 </div>
                                 <div style="font-size:0.85rem; color:var(--text-muted); margin-top:4px;">
-                                    ชำระเงินปลอดภัยมาตรฐานความปลอดภัย PCI-DSS เข้ารหัส SSL 256-bit
+                                    จำลองการชำระด้วยบัตร ไม่ต้องกรอกเลขบัตรจริง
                                 </div>
                             </div>
                             <div class="check-icon" style="font-size:1.4rem; color:var(--primary); font-weight:800; flex-shrink:0; display:none;">✓</div>
@@ -183,19 +186,16 @@
                             THAI QR PAYMENT • พร้อมเพย์
                         </div>
 
-                        <div style="font-size:0.95rem; color:var(--color-success); font-weight:700; margin-bottom:4px;">
-                            มูลนิธิตลาดใจเพื่อส่งเสริมอาชีพผู้พิการ
-                        </div>
-                        <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:1.25rem;">
-                            รหัสพร้อมเพย์ Biller ID: <b>0-1055-67890-12-3</b> (บัญชีทางการตลาดใจ)
+                        <div style="font-size:1rem; color:var(--color-text); font-weight:700; margin-bottom:1.25rem;">
+                            QR ตัวอย่างเพื่อการสาธิต ใช้ชำระเงินไม่ได้
                         </div>
 
                         <!-- Big Crisp QR Box -->
                         <div class="payment-qr-box" style="display:inline-block; background:var(--color-surface); padding:18px; border-radius:18px; border:2.5px solid var(--color-success); box-shadow:0 8px 24px rgba(0,0,0,0.09); margin-bottom:1.25rem;">
-                            <img loading="lazy" decoding="async" id="qr-image" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://taladjai.org/pay" alt="PromptPay QR Code" style="width:200px; height:200px; display:block; margin:0 auto;" onerror="this.src='/images/logo.png'">
+                            <img loading="lazy" decoding="async" id="qr-image" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=TALADJAI-DEMO-NOT-A-PAYMENT" alt="QR Code ตัวอย่าง ใช้ชำระเงินไม่ได้" style="width:200px; height:200px; display:block; margin:0 auto;" onerror="this.onerror=null; this.src='/images/taladjai-mark.svg'">
                             
                             <div style="margin-top:12px; border-top:1.5px dashed var(--color-divider); padding-top:10px;">
-                                <div style="font-size:0.85rem; color:var(--text-muted); font-weight:600;">ยอดเงินที่ต้องสแกนชำระ:</div>
+                                <div style="font-size:0.85rem; color:var(--text-muted); font-weight:600;">ยอดของคำสั่งซื้อนี้:</div>
                                 <div style="font-family:var(--font-heading); font-size:1.85rem; font-weight:800; color:var(--primary); line-height:1.2;">
                                     <span id="qr-amount-text">฿0</span>
                                 </div>
@@ -219,31 +219,31 @@
                     <!-- 2. Credit Card View Panel -->
                     <div id="panel-credit_card" style="display:none; background:var(--bg-main); border:1.5px solid var(--border-color); border-radius:var(--radius-xl); padding:1.75rem;">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
-                            <h3 style="font-size:1.05rem; margin:0; color:var(--brand-dark);">กรอกข้อมูลบัตรเครดิต / เดบิต</h3>
+                            <h3 style="font-size:1.05rem; margin:0; color:var(--brand-dark);">ตัวอย่างฟอร์มบัตรเครดิต / เดบิต</h3>
                             <div style="display:flex; gap:6px; font-size:1.3rem;">
                                 
                             </div>
                         </div>
                         <div style="margin-bottom:1rem;">
-                            <label style="display:block; font-weight:700; font-size:0.9rem; margin-bottom:4px;" for="cc-number">หมายเลขบัตร (16 หลัก) *</label>
-                            <input type="text" id="cc-number" placeholder="4xxx xxxx xxxx xxxx" maxlength="19" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:1rem; font-family:monospace;">
+                            <label style="display:block; font-weight:700; font-size:0.9rem; margin-bottom:4px;" for="cc-number">หมายเลขบัตร (16 หลัก)</label>
+                            <input type="text" id="cc-number" autocomplete="off" placeholder="4xxx xxxx xxxx xxxx" maxlength="19" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:1rem; font-family:monospace;">
                         </div>
                         <div style="margin-bottom:1rem;">
-                            <label style="display:block; font-weight:700; font-size:0.9rem; margin-bottom:4px;" for="cc-name">ชื่อที่ปรากฏบนบัตร *</label>
-                            <input type="text" id="cc-name" placeholder="ชื่อ-นามสกุล ภาษาอังกฤษตามหน้าบัตร" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:0.95rem;">
+                            <label style="display:block; font-weight:700; font-size:0.9rem; margin-bottom:4px;" for="cc-name">ชื่อที่ปรากฏบนบัตร</label>
+                            <input type="text" id="cc-name" autocomplete="off" placeholder="ชื่อ-นามสกุล ภาษาอังกฤษตามหน้าบัตร" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:0.95rem;">
                         </div>
                         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1rem;">
                             <div>
-                                <label style="display:block; font-weight:700; font-size:0.9rem; margin-bottom:4px;" for="cc-exp">วันหมดอายุ (MM/YY) *</label>
-                                <input type="text" id="cc-exp" placeholder="MM/YY" maxlength="5" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:0.95rem; font-family:monospace;">
+                                <label style="display:block; font-weight:700; font-size:0.9rem; margin-bottom:4px;" for="cc-exp">วันหมดอายุ (MM/YY)</label>
+                                <input type="text" id="cc-exp" autocomplete="off" placeholder="MM/YY" maxlength="5" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:0.95rem; font-family:monospace;">
                             </div>
                             <div>
-                                <label style="display:block; font-weight:700; font-size:0.9rem; margin-bottom:4px;" for="cc-cvv">รหัสความปลอดภัย CVV (3 หลัก) *</label>
-                                <input type="password" id="cc-cvv" placeholder="•••" maxlength="3" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:0.95rem; font-family:monospace;">
+                                <label style="display:block; font-weight:700; font-size:0.9rem; margin-bottom:4px;" for="cc-cvv">รหัสความปลอดภัย CVV (3 หลัก)</label>
+                                <input type="password" id="cc-cvv" autocomplete="off" placeholder="•••" maxlength="3" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:0.95rem; font-family:monospace;">
                             </div>
                         </div>
                         <div style="margin-top:1rem; font-size:0.8rem; color:var(--text-muted); display:flex; align-items:center; gap:6px;">
-                            ข้อมูลบัตรได้รับการเข้ารหัสปลอดภัย ไม่มีการจัดเก็บรหัส CVV ในระบบ
+                            ฟอร์มนี้มีไว้สาธิต ระบบไม่อ่าน ไม่ส่ง และไม่เก็บข้อมูลในช่องเหล่านี้ เว้นว่างไว้แล้วกดยืนยันได้เลย
                         </div>
                     </div>
 
@@ -252,16 +252,16 @@
                         
                         <div style="font-weight:800; color:var(--color-accent); font-size:1.15rem; margin-bottom:6px;">บริการเก็บเงินปลายทาง (Cash on Delivery)</div>
                         <p style="font-size:0.9rem; color:var(--color-accent); margin:0 auto; max-width:440px; line-height:1.6;">
-                            กรุณาเตรียมเงินสดพอดีตามยอดชำระสุทธิ เพื่อส่งมอบแก่เจ้าหน้าที่ไปรษณีย์เมื่อนำจ่ายพัสดุถึงที่อยู่ของท่าน
+                            จำลองการเก็บเงินปลายทาง ไม่มีการจัดส่งพัสดุหรือเก็บเงินจริง
                         </p>
                     </div><div id="payment-guide" style="background:var(--color-surface); border:1px solid var(--color-divider); border-radius:var(--radius-lg); padding:1rem 1.25rem; max-width:480px; margin:0 auto; font-size:0.85rem; color:var(--color-success); line-height:1.6; text-align:left;">
                             <div style="font-weight:700; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
                                 ขั้นตอนการชำระเงิน:
                             </div>
                             <ol style="margin:0; padding-left:20px;">
-                                <li>เปิดแอปพลิเคชันธนาคารในมือถือของคุณ</li>
-                                <li>เลือกเมนู <b>"สแกน" (Scan QR)</b> แล้วสแกนภาพ QR Code ด้านบน</li>
-                                <li>ตรวจสอบยอดเงินให้ตรงกัน แล้วกดปุ่ม <b>"ยืนยันการชำระเงิน"</b> ทางขวามือ</li>
+                                <li>ไม่ต้องสแกนหรือโอนเงิน</li>
+                                <li>ตรวจสอบรายการและยอดในสรุปคำสั่งซื้อ</li>
+                                <li>กดปุ่ม <b>"ยืนยันการชำระเงิน"</b> เพื่อจำลองการชำระ</li>
                             </ol>
                         </div>
                 </div>
@@ -278,7 +278,7 @@
                     </h2>
 
                     <!-- Items Preview -->
-                    <div id="payment-items-preview" style="max-height:180px; overflow-y:auto; margin-bottom:1rem; padding-right:4px;">
+                    <div id="payment-items-preview" role="region" tabindex="0" aria-label="รายการสินค้าที่สั่งซื้อ" style="max-height:180px; overflow-y:auto; margin-bottom:1rem; padding-right:4px;">
                         <!-- Rendered by js -->
                     </div>
 
@@ -295,6 +295,7 @@
                             <span>เงินสมทบทุนสนับสนุนช่างฝีมือ:</span>
                             <span id="summary-tip">฿0</span>
                         </div>
+                        <p id="store-split-note" class="store-split-note" hidden></p>
                         <div style="display:flex; justify-content:space-between; align-items:baseline; font-size:1.3rem; font-weight:800; color:var(--brand-dark); border-top:2px dashed var(--border-color); padding-top:10px; margin-top:8px;">
                             <span>ยอดชำระสุทธิ:</span>
                             <span id="summary-grand-total" style="font-family:var(--font-heading); font-size:1.75rem; color:var(--brand-dark);">฿0</span>
@@ -312,7 +313,7 @@
 <div class="payment-protection" style="display:flex; align-items:center; gap:12px; background:var(--color-surface); border:1px solid var(--border-color); border-radius:var(--radius-lg); padding:1rem 1.25rem;">
                     
                     <div style="font-size:0.85rem; color:var(--text-muted); line-height:1.5;">
-                        <b style="color:var(--brand-dark);">การันตีความปลอดภัย 100% จากตลาดใจ</b>: สินค้าส่งตรงจากช่างฝีมือผู้พิการทุกชิ้น พร้อมระบบตรวจสอบและคุ้มครองผู้ซื้อตลอดกระบวนการจัดส่ง
+                        <b style="color:var(--brand-dark);">มีปัญหากับคำสั่งซื้อ?</b> แจ้งได้ที่หน้า <a href="/complaints.html" style="color:var(--color-info); text-decoration:underline;">แจ้งเรื่องร้องเรียน</a>
                     </div>
                 </div>
             </div>
@@ -323,7 +324,7 @@
         <div class="container">
             <div class="footer-bottom">
                 <div>© 2569 ตลาดใจ (TaladJai) - เพื่อโอกาสและรายได้ที่ยั่งยืนของช่างฝีมือผู้พิการ</div>
-                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · WCAG 2.1 Level AA Compliant</div>
+                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>

@@ -43,3 +43,14 @@
     .pv-table tr { display: grid; padding: .5rem 0; border-bottom: 1px solid var(--border-color); }
     .pv-table th, .pv-table td { width: auto !important; border: 0; padding: .2rem 0; }
 }
+
+/* /help.html: frequently asked questions (help.js) */
+.help-list { display: flex; flex-direction: column; gap: 1rem; }
+.help-item { border-top: 1px solid var(--border-color); }
+.help-item:first-of-type { border-top: 0; }
+.help-item summary { display: flex; align-items: center; min-height: 44px; padding: 10px 0; font-weight: 700; color: var(--brand-dark); cursor: pointer; overflow-wrap: anywhere; }
+.help-item summary::before { content: "+" / ""; flex-shrink: 0; width: 1.5rem; font-weight: 700; }
+.help-item[open] summary::before { content: "−" / ""; }
+.help-item summary::-webkit-details-marker { display: none; }
+.help-answer { padding: 0 0 12px 1.5rem; }
+.help-answer p { margin: 0 0 .5rem; white-space: pre-line; overflow-wrap: anywhere; }

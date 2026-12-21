@@ -222,6 +222,7 @@ html.font-size-xl .a11y-grid { grid-template-columns: minmax(0, 1fr); }
 .a11y-keys kbd { padding: 1px 6px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface-alt); font: inherit; font-size: 0.875rem; }
 .a11y-menu-foot { flex-shrink: 0; padding: 12px 18px; border-top: 1px solid var(--color-divider); background: var(--color-surface); }
 .a11y-reset { width: 100%; min-height: 44px; border: 1.5px solid var(--color-primary); border-radius: 999px; background: transparent; color: var(--color-primary); font: inherit; font-weight: 700; cursor: pointer; }
+.a11y-statement-link { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 6px; color: var(--color-primary); font-weight: 600; text-align: center; text-decoration: underline; }
 .a11y-reset:hover { border-color: var(--color-primary-hover); color: var(--color-primary-hover); }
 .a11y-corner-btn {
     position: fixed; right: 24px; bottom: 92px; z-index: 9997; display: grid; place-items: center;
@@ -367,10 +368,11 @@ html.a11y-stop-motion .reveal-item { opacity: 1 !important; transform: none !imp
 }
 @media (max-width: 640px) {
     .site-topbar-tools .site-topbar-a11y span { display: none; }
-    .site-topbar-tools > span[aria-hidden="true"] { display: none; }
     .site-topbar-tools .site-topbar-a11y { padding: 0 8px; }
     .a11y-menu { top: 44px; right: 16px; }
 }
+/* The "ขนาดตัวอักษร" words stay while the strip has room for them (the group keeps that name for screen readers) */
+@container (max-width: 20rem) { .site-topbar-tools > span[aria-hidden="true"] { display: none; } }
 
 
 /* ==============================================================================
@@ -378,8 +380,8 @@ html.a11y-stop-motion .reveal-item { opacity: 1 !important; transform: none !imp
    Loaded on every page; !important only where page styles would otherwise win.
    ============================================================================== */
 /* Field borders: 3:1 against the background (WCAG 1.4.11) */
-input:not([type="hidden"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="image"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
-select, textarea {
+input:not([type="hidden"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="image"]):not([type="submit"]):not([type="button"]):not([type="reset"]):where(:not([aria-invalid="true"])),
+:is(select, textarea):where(:not([aria-invalid="true"])) {   /* a wrong field keeps its red border */
     border-color: var(--color-border) !important;
 }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--color-primary); }
@@ -388,8 +390,9 @@ input, select, textarea { color: var(--color-text); }
 select option { background: var(--color-surface); color: var(--color-text); }
 ::placeholder { color: var(--color-text-muted); opacity: 1; }
 
-/* Links inside text are underlined, not told apart by color only (WCAG 1.4.1) */
-main :is(p, li, dd, td, .field-hint, .form-hint, label):not(nav *, nav) a:not(.btn):not([class*="btn"]):not([role="button"]):not([class*="chip"]):not([class*="tag"]) {
+/* Links inside text are underlined, not told apart by color only (WCAG 1.4.1).
+   Not in the error summary: its links keep the error colour (main.css) and are underlined there too */
+main :is(p, li, dd, td, .field-hint, .form-hint, label):not(nav *, nav, .form-error-summary *) a:not(.btn):not([class*="btn"]):not([role="button"]):not([class*="chip"]):not([class*="tag"]) {
     color: var(--color-info);
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -443,7 +446,7 @@ main:has(.cart-layout) .step-label { font-size: 0.875rem; }
 :is(.fav-store, .admin-topbar-account) { display: inline-flex; align-items: center; min-height: 44px; }
 body:has(.cart-layout) #main-content .checkout-steps-bar .step-label { font-size: 0.875rem; }
 /* Name links in admin tables and headings that are links */
-:is(.apd-name, .arv-product-name, .arv-store-name), :is(h2, h3, h4) > a { display: inline-flex; align-items: center; min-height: 44px; }
+:is(.apd-name, .arv-product-name, .arv-store-name), :is(h2, h3, h4) > a { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }   /* a long name with no spaces wraps instead of running out of the card */
 /* A video's own controls take focus inside the player, so the ring goes on the player itself */
 video:is(:focus, :focus-within) {
     outline: 3px solid var(--color-focus) !important; outline-offset: 2px !important;
@@ -461,7 +464,7 @@ html:is(.font-size-lg, .font-size-xl) .category-chips-bar [class*="chip"] { whit
    login button keep their full size (main.css puts it on one row from 1181px) */
 @media (min-width: 761px) {
     html.font-size-xl .site-header--search .header-inner {
-        grid-template-columns: auto minmax(220px, 1fr) auto;
+        grid-template-columns: auto minmax(180px, 1fr) max-content;
         grid-template-areas: "brand search actions" "menu menu menu";
     }
 }
@@ -477,12 +480,33 @@ html:is(.font-size-lg, .font-size-xl) #home-campaigns-list { grid-template-colum
 html:is(.font-size-lg, .font-size-xl) .sort-control-wrap select { min-width: 0; max-width: 100%; }
 /* Selects and the boxes around them shrink to the screen; the chosen text may wrap inside the list */
 html:is(.font-size-lg, .font-size-xl) main select { max-width: 100%; }
-html:is(.font-size-lg, .font-size-xl) .catalog-search-sort-row > * { min-width: 0; max-width: 100%; }
-html:is(.font-size-lg, .font-size-xl) :is(.artisan-card-title, .artisan-card-desc, .artisan-store-line, .artisan-store-line span,
-    .store-card-name, .craft-type-tag, .team-member-tag, .goal-title-txt, .category-desc, .product-story-snippet, .demo-chip-name, .reg-doc-name) {
+html:is(.font-size-lg, .font-size-xl) .catalog-sort-row > * { min-width: 0; max-width: 100%; }
+html:is(.font-size-lg, .font-size-xl) :is(.artisan-store-line, .artisan-store-line span,
+    .store-card-name, .craft-type-tag, .team-member-tag, .goal-title-txt, .category-desc, .demo-chip-name, .reg-doc-name) {
     white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
     -webkit-line-clamp: none !important; line-clamp: none !important; max-height: none !important; height: auto !important;
 }
+@media (max-width: 640px) { html:is(.font-size-lg, .font-size-xl) .hero-metrics-strip { grid-auto-flow: row; } }
+/* Narrow phones and 400% zoom: the three numbers of the product page go under each other */
+@media (max-width: 480px) {
+    html:is(.font-size-lg, .font-size-xl) .hero-metric-card.hero-metric-card { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    html:is(.font-size-lg, .font-size-xl) .hero-metric-card .hero-metric-item::after { display: none; }
+    html:is(.font-size-lg, .font-size-xl) .auth-segmented-tabs { display: grid; grid-template-columns: minmax(0, 1fr); border-radius: 24px; }
+    html:is(.font-size-lg, .font-size-xl) .segmented-tab-btn { white-space: normal; }
+}
+@media (max-width: 360px) { html:is(.font-size-lg, .font-size-xl) .tjd-segment { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 320 px wide (a 1280 px screen at 400% zoom, WCAG 1.4.10): long button labels wrap instead of being cut */
+@media (max-width: 360px) { :is(main, .site-footer, dialog) .btn.btn { max-width: 100%; white-space: normal !important; height: auto; } }
+/* Store photo: the badges, province and name stack under each other and the photo grows with them, so nothing overlaps */
+html:is(.font-size-lg, .font-size-xl) .store-cover-media { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 8px; height: auto; min-height: 195px; padding: 12px; }
+html:is(.font-size-lg, .font-size-xl) .store-cover-media img.cover-img { position: absolute; inset: 0; }
+html:is(.font-size-lg, .font-size-xl) .store-cover-media .store-media-gradient { background: var(--color-photo-overlay); }
+html:is(.font-size-lg, .font-size-xl) .store-cover-media :is(.store-verified-pill, .store-cover-info-left, .store-rating-pill) { position: relative; inset: auto; max-width: 100%; }
+html:is(.font-size-lg, .font-size-xl) :is(.craft-type-tag, .team-member-tag, .artisan-type-label) { max-width: 100%; border-radius: 16px; }
+html:is(.font-size-lg, .font-size-xl) .match-rating { top: auto !important; bottom: 12px; }
+/* Card buttons grow with a label that wraps, and go under each other when they no longer fit side by side */
+html:is(.font-size-lg, .font-size-xl) .product-action-btns { flex-wrap: wrap; }
+html:is(.font-size-lg, .font-size-xl) .product-footer .product-action-btns.product-action-btns > :is(a, button) { flex: 1 1 auto; height: auto; min-height: 44px; }
 
 /* ==============================================================================
    SPEAK INSTEAD OF TYPING (fields marked data-voice-input, accessibility.js initVoiceInputs)
@@ -506,3 +530,9 @@ html:is(.font-size-lg, .font-size-xl) :is(.artisan-card-title, .artisan-card-des
 .form-voice-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 1rem; padding: 10px 12px; border-radius: 12px; background: var(--color-info-soft); color: var(--color-text); font-size: 1rem; line-height: 1.6; }
 .form-voice-note svg { flex-shrink: 0; margin-top: 3px; color: var(--color-info); }
 .form-voice-note[hidden] { display: none; }
+
+/* "แจ้งปัญหาการเข้าถึง" dialog (accessibility.js, table accessibility_feedback) */
+#a11y-feedback-dialog { z-index: 10001; }
+#a11y-feedback-dialog form[hidden], #a11y-feedback-done[hidden] { display: none; }
+.a11y-feedback-thanks { margin: 0 0 1rem; font-size: 1rem; line-height: 1.7; }
+#a11y-feedback-dialog textarea[aria-invalid="true"] { border-color: var(--color-error); border-width: 2px; }
