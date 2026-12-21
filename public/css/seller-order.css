@@ -68,3 +68,5 @@
 
 .order-item-product { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .order-item-thumbnail { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 8px; object-fit: cover; border: 1px solid var(--color-divider); background: var(--color-surface-alt); }
+.order-status-note { margin: 8px 0 0; color: var(--color-text-muted); font-size: 1rem; line-height: 1.6; }
+.order-field select:disabled, .order-field input:disabled, .order-form-actions button:disabled { opacity: 1; background: var(--color-surface-alt); color: var(--color-text-muted); cursor: not-allowed; }

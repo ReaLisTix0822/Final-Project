@@ -1,12 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
+const { IMAGE_ALT_SQL } = require('../services/productImages');
 const { authenticate, authorize } = require('../middleware/auth');
 const { cleanPhone, PHONE_ERROR } = require('../services/phone');
 const { captionStoreVideo } = require('../services/videoCaptionService');
 const { saveStoreVideo, withStoreVideo } = require('../services/storeVideos');
 const { CONSENT_REQUIRED_MESSAGE, PUBLIC_DISABILITY_SQL, isConsentGiven, giveConsent, getConsent } = require('../services/consent');
+const { SUPPORTER_COUNT_SQL } = require('../services/orderRecordService');
 const { DOC_TYPE_LABELS, sendStoreDocument } = require('../services/storeDocuments');
+const { notify } = require('../services/notificationService');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -86,6 +89,7 @@ router.get('/', async (req, res, next) => {
                 u.avatar_url as owner_avatar_url,
                 COALESCE(dt.label, dt.name) as disability_name,
                 (SELECT COUNT(*) FROM follows f WHERE f.store_id = s.id) as follower_count,
+                ${SUPPORTER_COUNT_SQL} as supporter_count,
                 COUNT(DISTINCT p.id) as product_count,
                 AVG(r.rating) as average_rating,   -- NULL when there are no reviews (no fake 5 stars)
                 COUNT(DISTINCT r.id) as total_reviews
@@ -113,10 +117,10 @@ router.get('/', async (req, res, next) => {
 
         const stores = await db.all(query, params);
         const products = await db.all(`
-            SELECT id, store_id, category_id, name, price, image_url
-            FROM products
-            WHERE is_active = 1
-            ORDER BY is_featured DESC, id ASC
+            SELECT p.id, p.store_id, p.category_id, p.name, p.price, p.image_url, ${IMAGE_ALT_SQL} as image_alt
+            FROM products p
+            WHERE p.is_active = 1
+            ORDER BY p.is_featured DESC, p.id ASC
         `);
 
         const mappedStores = stores.map(s => {
@@ -127,7 +131,7 @@ router.get('/', async (req, res, next) => {
                 product_count: parseInt(s.product_count || 0, 10),
                 total_reviews: parseInt(s.total_reviews || 0, 10),
                 category_ids: [...new Set(storeProducts.map(p => Number(p.category_id)))],
-                sample_products: storeProducts.slice(0, 3).map(p => ({ id: p.id, name: p.name, price: Number(p.price), image_url: p.image_url }))
+                sample_products: storeProducts.slice(0, 3).map(p => ({ id: p.id, name: p.name, price: Number(p.price), image_url: p.image_url, image_alt: p.image_alt }))
             };
         });
         res.json({ success: true, count: mappedStores.length, data: mappedStores });
@@ -148,6 +152,7 @@ router.get('/:id', async (req, res, next) => {
                 u.avatar_url as owner_avatar_url,
                 COALESCE(dt.label, dt.name) as disability_name,
                 (SELECT COUNT(*) FROM follows f WHERE f.store_id = s.id) as follower_count,
+                ${SUPPORTER_COUNT_SQL} as supporter_count,
                 (SELECT COUNT(*) FROM tips t WHERE t.store_id = s.id) as tip_count,
                 (SELECT COUNT(*) FROM orders o WHERE o.store_id = s.id AND o.status IN ('delivered', 'completed')) as completed_orders,
                 AVG(r.rating) as average_rating,   -- NULL when there are no reviews (no fake 5 stars)
@@ -172,7 +177,7 @@ router.get('/:id', async (req, res, next) => {
         store.completed_orders = Number(store.completed_orders || 0);
 
         const products = await db.all(`
-            SELECT p.*, c.name as category_name, c.icon as category_icon
+            SELECT p.*, ${IMAGE_ALT_SQL} as image_alt, c.name as category_name, c.icon as category_icon
             FROM products p
             JOIN categories c ON p.category_id = c.id
             WHERE p.store_id = ? AND p.is_active = 1
@@ -187,12 +192,21 @@ router.get('/:id', async (req, res, next) => {
             WHERE cp.store_id = ? AND cp.status = 'approved' AND c.is_active = 1
         `, [storeId]);
 
+        // Progress notes under the support goal (table support_goal_updates), newest first
+        const goal_updates = await db.all(
+            'SELECT update_id, message, created_at FROM support_goal_updates WHERE store_id = ? ORDER BY update_id DESC LIMIT 10', [storeId]);
+        // News from the store (store_announcements): the latest three
+        const announcements = await db.all(
+            'SELECT announcement_id, title, body, created_at FROM store_announcements WHERE store_id = ? ORDER BY announcement_id DESC LIMIT 3', [storeId]);
+
         res.json({
             success: true,
             data: {
                 ...publicStore(await withStoreVideo(store)),
                 products,
-                campaigns
+                campaigns,
+                goal_updates,
+                announcements
             }
         });
     } catch (err) {
@@ -296,7 +310,7 @@ router.put('/my-store', authenticate, authorize('seller', 'admin'), async (req, 
             story,
             craft_technique,
             support_goal_title,
-            support_goal_target ? parseFloat(support_goal_target) : null,
+            support_goal_target === undefined ? null : Math.max(0, parseFloat(support_goal_target) || 0),   // sent empty = no goal
             phone !== undefined ? cleanPhone(phone) : null,
             province,
             address,
@@ -307,6 +321,110 @@ router.put('/my-store', authenticate, authorize('seller', 'admin'), async (req, 
 
         const updatedStore = await withStoreVideo(await db.get('SELECT * FROM stores WHERE id = ?', [storeId]));
         res.json({ success: true, message: 'อัปเดตข้อมูลร้านค้าและเรื่องราวเรียบร้อยแล้ว', data: updatedStore });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------- Posts of the seller's own store: goal progress (support_goal_updates) ----------
+const badRequest = message => Object.assign(new Error(message), { status: 400 });
+const readText = (value, label, min, max) => {
+    const text = typeof value === 'string' ? value.trim() : '';
+    if (text.length < min || text.length > max) throw badRequest(`${label}ต้องมี ${min}–${max.toLocaleString('th-TH')} ตัวอักษร`);
+    return text;
+};
+const readPostId = value => { const id = Number(value); if (!Number.isSafeInteger(id) || id < 1) throw badRequest('รหัสไม่ถูกต้อง'); return id; };
+// The seller's store, only when an admin has approved it (else answers 403 and returns null)
+async function approvedOwnStore(req, res) {
+    const store = await db.get('SELECT id, store_name, support_goal_title, support_goal_target, verification_status FROM stores WHERE user_id = ?', [req.user.id]);
+    if (!store || store.verification_status !== 'approved') {
+        res.status(403).json({ success: false, message: 'ร้านค้าต้องได้รับการอนุมัติก่อนจึงจะโพสต์ได้' });
+        return null;
+    }
+    return store;
+}
+
+// POST /api/stores/my-store/goal-updates { message } - A short progress note under the support goal
+router.post('/my-store/goal-updates', authenticate, authorize('seller'), async (req, res, next) => {
+    try {
+        const store = await approvedOwnStore(req, res);
+        if (!store) return;
+        if (!String(store.support_goal_title || '').trim() || !(Number(store.support_goal_target) > 0)) {
+            return res.status(400).json({ success: false, message: 'กรุณาตั้งเป้าหมายก่อน แล้วจึงโพสต์ความคืบหน้า' });
+        }
+        const message = readText(req.body.message, 'ความคืบหน้า', 1, 300);
+        const goal = await db.get('SELECT MAX(goal_id) AS goal_id FROM support_goals WHERE store_id = ?', [store.id]);
+        const result = await db.run('INSERT INTO support_goal_updates (store_id, goal_id, message) VALUES (?, ?, ?)', [store.id, goal?.goal_id || null, message]);
+        const saved = await db.get('SELECT update_id, message, created_at FROM support_goal_updates WHERE update_id = ?', [result.insertId]);
+        res.status(201).json({ success: true, message: 'โพสต์ความคืบหน้าแล้ว', data: saved });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /api/stores/my-store/goal-updates - All progress notes of the seller's own store
+router.get('/my-store/goal-updates', authenticate, authorize('seller'), async (req, res, next) => {
+    try {
+        const store = await db.get('SELECT id FROM stores WHERE user_id = ?', [req.user.id]);
+        const data = store ? await db.all('SELECT update_id, message, created_at FROM support_goal_updates WHERE store_id = ? ORDER BY update_id DESC', [store.id]) : [];
+        res.json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// DELETE /api/stores/my-store/goal-updates/:id
+router.delete('/my-store/goal-updates/:id', authenticate, authorize('seller'), async (req, res, next) => {
+    try {
+        const id = readPostId(req.params.id);
+        const result = await db.run(
+            'DELETE FROM support_goal_updates WHERE update_id = ? AND store_id = (SELECT id FROM stores WHERE user_id = ?)', [id, req.user.id]);
+        if (!result.affectedRows) return res.status(404).json({ success: false, message: 'ไม่พบความคืบหน้านี้' });
+        res.json({ success: true, message: 'ลบความคืบหน้าแล้ว' });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------- Store announcements (store_announcements): followers get a notification ----------
+// POST /api/stores/my-store/announcements { title, body }
+router.post('/my-store/announcements', authenticate, authorize('seller'), async (req, res, next) => {
+    try {
+        const store = await approvedOwnStore(req, res);
+        if (!store) return;
+        const title = readText(req.body.title, 'หัวข้อประกาศ', 3, 100);
+        const body = readText(req.body.body, 'รายละเอียดประกาศ', 5, 500);
+        const result = await db.run('INSERT INTO store_announcements (store_id, title, body) VALUES (?, ?, ?)', [store.id, title, body]);
+        const followers = await db.all('SELECT buyer_id FROM follows WHERE store_id = ?', [store.id]);
+        for (const { buyer_id } of followers) {
+            await notify(buyer_id, { type: 'store_announcement', title: `ประกาศจาก ${store.store_name}`, message: title, link: `/store-detail.html?id=${store.id}` });
+        }
+        const saved = await db.get('SELECT announcement_id, title, body, created_at FROM store_announcements WHERE announcement_id = ?', [result.insertId]);
+        res.status(201).json({ success: true, message: `โพสต์ประกาศแล้ว แจ้งผู้ติดตาม ${followers.length.toLocaleString('th-TH')} คน`, data: saved });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /api/stores/my-store/announcements - All announcements of the seller's own store
+router.get('/my-store/announcements', authenticate, authorize('seller'), async (req, res, next) => {
+    try {
+        const store = await db.get('SELECT id FROM stores WHERE user_id = ?', [req.user.id]);
+        const data = store ? await db.all('SELECT announcement_id, title, body, created_at FROM store_announcements WHERE store_id = ? ORDER BY announcement_id DESC', [store.id]) : [];
+        res.json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// DELETE /api/stores/my-store/announcements/:id
+router.delete('/my-store/announcements/:id', authenticate, authorize('seller'), async (req, res, next) => {
+    try {
+        const id = readPostId(req.params.id);
+        const result = await db.run(
+            'DELETE FROM store_announcements WHERE announcement_id = ? AND store_id = (SELECT id FROM stores WHERE user_id = ?)', [id, req.user.id]);
+        if (!result.affectedRows) return res.status(404).json({ success: false, message: 'ไม่พบประกาศนี้' });
+        res.json({ success: true, message: 'ลบประกาศแล้ว' });
     } catch (err) {
         next(err);
     }

@@ -104,7 +104,7 @@
                             <label style="display:block; font-weight:700; font-size:0.95rem; margin-bottom:6px; color:var(--brand-dark);" for="shipping-name">
                                 ชื่อ-นามสกุล ผู้รับพัสดุ <span style="color:var(--danger);">*</span>
                             </label>
-                            <input type="text" id="shipping-name" required placeholder="เช่น คุณอนุรักษ์ ส่งเสริมศิลป์" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:1rem; font-family:inherit;">
+                            <input type="text" id="shipping-name" autocomplete="name" required placeholder="เช่น คุณอนุรักษ์ ส่งเสริมศิลป์" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:1rem; font-family:inherit;">
                         </div>
 
                         <div style="margin-bottom:1.25rem;">
@@ -131,7 +131,7 @@
                                     </button>
                                 </div>
                             </div>
-                            <textarea id="shipping-address" rows="3" required placeholder="บ้านเลขที่ ซอย ถนน ตำบล/แขวง อำเภอ/เขต จังหวัด และรหัสไปรษณีย์" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:0.95rem; font-family:inherit; resize:vertical;"></textarea>
+                            <textarea id="shipping-address" autocomplete="street-address" rows="3" required placeholder="บ้านเลขที่ ซอย ถนน ตำบล/แขวง อำเภอ/เขต จังหวัด และรหัสไปรษณีย์" style="width:100%; padding:10px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-md); font-size:0.95rem; font-family:inherit; resize:vertical;"></textarea>
                             
                             <button type="button" class="shipping-map-preview" onclick="openMapModal()" aria-label="เปิดแผนที่เพื่อเปลี่ยนตำแหน่งจัดส่ง"><span id="shipping-map-preview-canvas" aria-hidden="true"></span><svg class="shipping-preview-pin" width="38" height="48" viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1a10 10 0 0 0-10 10c0 8 10 18 10 18s10-10 10-18A10 10 0 0 0 12 1Z" style="fill:var(--color-primary)"/><circle cx="12" cy="11" r="4" fill="white"/></svg><span id="shipping-map-preview-label">เลือกตำแหน่งจัดส่งบนแผนที่</span></button>
                             <!-- Pinned Location Badge Indicator -->
@@ -166,7 +166,7 @@
                         <div>
                             <h3 style="font-size:1.15rem; color:var(--brand-dark); margin:0;">ร่วมสมทบทุนสนับสนุนช่างฝีมือ (Support Fund)</h3>
                             <p style="font-size:0.85rem; color:var(--text-muted); margin:2px 0 0;">
-                                เงินสมทบทุน 100% ส่งตรงถึงช่างฝีมือคนพิการเพื่อสมทบทุนเป้าหมายพัฒนาอาชีพ (Support Goal)
+                                ระบบจะบันทึกเงินสมทบทุนเต็มจำนวนเข้ายอดเป้าหมายพัฒนาอาชีพของร้าน (Support Goal)
                             </p>
                         </div>
                     </div>
@@ -196,7 +196,7 @@
                     </h2>
 
                     <!-- Items mini list -->
-                    <div id="shipping-items-preview" style="max-height:220px; overflow-y:auto; margin-bottom:1rem; padding-right:4px;">
+                    <div id="shipping-items-preview" role="region" tabindex="0" aria-label="รายการสินค้าที่สั่งซื้อ" style="max-height:220px; overflow-y:auto; margin-bottom:1rem; padding-right:4px;">
                         <!-- Mini items list rendered via js -->
                     </div>
 
@@ -207,12 +207,13 @@
                         </div>
                         <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:0.95rem; color:var(--text-muted);">
                             <span id="shipping-summary-label">ค่าจัดส่งพัสดุ (EMS):</span>
-                            <span style="font-weight:700;">฿50</span>
+                            <span id="summary-shipping" style="font-weight:700;">฿50</span>
                         </div>
                         <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:0.95rem; color:var(--primary); font-weight:700;">
                             <span>เงินสมทบทุนสนับสนุนช่างฝีมือ:</span>
                             <span id="summary-tip">฿0</span>
                         </div>
+                        <p id="store-split-note" class="store-split-note" hidden></p>
                         <div style="display:flex; justify-content:space-between; align-items:baseline; font-size:1.25rem; font-weight:800; color:var(--brand-dark); border-top:2px dashed var(--border-color); padding-top:8px; margin-top:8px;">
                             <span>ยอดรวมประมาณการ:</span>
                             <span id="summary-grand-total" style="font-family:var(--font-heading); font-size:1.5rem; color:var(--brand-dark);">฿0</span>
@@ -317,7 +318,7 @@
         <div class="container">
             <div class="footer-bottom">
                 <div>© 2569 ตลาดใจ (TaladJai) - เพื่อโอกาสและรายได้ที่ยั่งยืนของช่างฝีมือผู้ที่มีความพิการ</div>
-                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · WCAG 2.1 Level AA Compliant</div>
+                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>

@@ -203,7 +203,7 @@ function renderAudProfile(d) {
                 <div><dt>คำสั่งซื้อที่ได้รับ</dt><dd>${audNum(s.order_count)}</dd></div>
                 <div><dt>ยอดขาย</dt><dd>${audMoney(s.revenue)}</dd></div>
                 <div><dt>ผู้ติดตาม</dt><dd>${audNum(s.follower_count)}</dd></div>
-                <div><dt>ทุนสะสม / เป้าหมาย</dt><dd>${audMoney(s.support_goal_current)} / ${audMoney(s.support_goal_target)}</dd></div>
+                <div><dt>ทุนสะสม / เป้าหมาย</dt><dd>${audMoney(s.support_goal_current)} / ${Number(s.support_goal_target) > 0 ? audMoney(s.support_goal_target) : 'ยังไม่ตั้ง'}</dd></div>
             </dl>
             <a href="/admin-stores.html" class="btn btn-sm btn-outline-dark">จัดการร้านค้านี้</a>`;
     }

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Accessibility settings before the first paint (same classes as A11y.applySettings in js/accessibility.js) -->
+    <script>(function () { try { var s = JSON.parse(localStorage.getItem('a11y_settings') || '{}'), c = document.documentElement.classList; var f = localStorage.getItem('a11y_font_v2') === '1' ? s.fontSize : ''; if (f === 'font-size-2xl') f = 'font-size-xl'; c.add(['font-size-lg', 'font-size-xl'].indexOf(f) >= 0 ? f : 'font-size-md'); if (s.dyslexiaFont) { c.add('dyslexia-font'); var l = document.createElement('link'); l.id = 'a11y-readable-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+Thai+Looped:wght@400;600;700&display=swap'; document.head.appendChild(l); } if (s.tooltips) c.add('a11y-tooltips'); if (s.contrast === 'high') c.add('a11y-contrast-high'); if (s.contrast === 'grayscale') c.add('a11y-grayscale'); if (s.highlightLinks) c.add('a11y-highlight-links'); if (s.textSpacing) c.add('a11y-text-spacing'); if (s.bigCursor) c.add('a11y-big-cursor'); if (s.stopMotion) c.add('a11y-stop-motion'); if (s.lineHeight === 'loose' || s.lineHeight === 'looser') c.add('a11y-line-height-' + s.lineHeight); } catch (e) {} })();</script>
+    <title>เปิดร้านกับตลาดใจ | ตลาดใจ</title>
+    <meta name="description" content="ขั้นตอนเปิดร้านขายงานฝีมือของผู้ที่มีความพิการบนตลาดใจ เอกสารที่ต้องใช้ การอนุมัติร้าน และเครื่องมือที่ช่วยให้ขายได้ด้วยตัวเอง">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/accessibility.css">
+    <link rel="stylesheet" href="/css/brand.css">
+    <link rel="stylesheet" href="/css/card-theme.css">
+    <link rel="stylesheet" href="/css/sell.css">
+    <script src="/js/image-fallbacks.js"></script>
+    <script src="/js/lazy-motion.js"></script>
+</head>
+<body>
+    <!-- Skip to Content Link (WCAG 2.4.1) -->
+    <a href="#main-content" class="skip-link">ข้ามไปยังเนื้อหาหลัก (Skip to Content)</a>
+
+    <!-- Site Header & Navigation -->
+    <header class="site-header site-header--search" role="banner">
+        <div class="container header-inner">
+            <a href="/index.html" class="brand-logo" aria-label="หน้าแรก ตลาดใจ">
+                <span class="taladjai-logo"><img class="taladjai-logo-mark" src="/images/taladjai-mark.svg" width="36" height="36" alt=""><span class="taladjai-logo-word">ตลาด<span>ใจ</span></span></span>
+            </a>
+
+            <!-- Primary navigation -->
+            <nav class="nav-menu" role="navigation" aria-label="เมนูหลัก">
+                <a href="/index.html" class="nav-link">หน้าแรก</a>
+                <a href="/products.html" class="nav-link">สินค้าทั้งหมด</a>
+                <a href="/matching.html" class="nav-link">จับคู่ผู้สนับสนุน</a>
+                <a href="/stores.html" class="nav-link">ร้านค้า</a>
+                <a href="/campaigns.html" class="nav-link">แคมเปญ</a>
+                <a href="/seller-dashboard.html" class="nav-link nav-role-link" hidden></a>
+            </nav>
+
+            <form id="home-search-form" class="home-search" action="/products.html" method="get" role="search" aria-label="ค้นหาสินค้าในตลาดใจ">
+                <label for="home-search-input" class="sr-only">ค้นหาสินค้าหรือชื่อร้านค้า</label>
+                <div class="home-search-controls">
+                    <input id="home-search-input" name="search" type="search" placeholder="ค้นหาสินค้า / ร้านค้า" required aria-describedby="home-search-status">
+                    <button id="home-search-voice" class="home-search-voice" type="button" title="ค้นหาด้วยเสียง" aria-pressed="false" aria-describedby="home-search-status" hidden>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"></path></svg>
+                        <span class="sr-only">ค้นหาด้วยเสียง</span>
+                    </button>
+                    <button class="home-search-submit" type="submit" title="ค้นหา">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                        <span class="sr-only">ค้นหา</span>
+                    </button>
+                </div>
+                <p id="home-search-status" class="home-search-status" role="status" aria-live="polite" aria-atomic="true">พิมพ์คำที่ต้องการ แล้วกดค้นหาหรือ Enter</p>
+            </form>
+
+            <!-- Actions: Login / User Profile -->
+            <div class="nav-actions">
+                <div id="nav-user-container"></div>
+            </div>
+
+        </div>
+    </header>
+
+    <main id="main-content" role="main">
+        <section class="hero-section" aria-labelledby="sell-title">
+            <div class="container">
+                <div class="hero-inner">
+                    <div>
+                        <div class="hero-tag">
+                            <span>สำหรับช่างฝีมือ</span>
+                            <span>•</span>
+                            <span>และองค์กร</span>
+                        </div>
+                        <h1 id="sell-title" class="hero-title">ขายงานฝีมือกับตลาดใจ</h1>
+                        <p class="hero-description">
+                            เปิดร้านออนไลน์ เล่าเรื่องราวของงานที่คุณทำ และให้ผู้ซื้อสนับสนุนเป้าหมายของร้าน หน้านี้บอกขั้นตอน เอกสารที่ต้องใช้ และเครื่องมือที่ช่วยให้ขายได้ด้วยตัวเอง
+                        </p>
+                        <div class="hero-actions">
+                            <a href="/login.html?tab=register&amp;role=seller" class="btn btn-lg btn-primary" data-sell-signup>สมัครเปิดร้าน</a>
+                            <a href="/stores.html" class="btn btn-lg btn-tts">ดูร้านค้าในตลาดใจ</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="hero-metrics-strip">
+                    <div>
+                        <div class="metric-item-val" id="sell-verified-stores">—</div>
+                        <div class="metric-item-lbl">ร้านค้าที่ยืนยันตัวตนแล้ว</div>
+                    </div>
+                    <div>
+                        <div class="metric-item-val" id="sell-product-count">—</div>
+                        <div class="metric-item-lbl">ชิ้นงานที่วางขาย</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="sell-section sell-section--alt" aria-labelledby="sell-steps-title">
+            <div class="container">
+                <div class="sell-section-head">
+                    <div class="section-eyebrow">4 ขั้นตอน</div>
+                    <h2 id="sell-steps-title" class="section-title">เปิดร้านอย่างไร</h2>
+                    <p>เตรียมไฟล์เอกสารยืนยันตัวตนไว้ก่อน แล้วสมัครได้ในครั้งเดียว</p>
+                </div>
+                <ol class="sell-steps">
+                    <li class="sell-step">
+                        <h3>สมัครบัญชีผู้ขาย</h3>
+                        <p>ในหน้าสมัครสมาชิก เลือก "ช่างฝีมือ" แล้วกรอกข้อมูลบัญชีและชื่อร้าน จะใส่เป้าหมายที่อยากพัฒนาไว้ด้วยก็ได้</p>
+                    </li>
+                    <li class="sell-step">
+                        <h3>แนบเอกสารยืนยันตัวตน</h3>
+                        <p>บัตรประจำตัวคนพิการ (ถ้าเป็นองค์กร ใช้หนังสือรับรองการจดทะเบียนองค์กร) เป็นไฟล์ PDF, JPG, PNG หรือ WebP ไม่เกิน 5 MB ผู้ดูแลระบบเท่านั้นที่เห็นเอกสารนี้</p>
+                    </li>
+                    <li class="sell-step">
+                        <h3>รอผู้ดูแลระบบอนุมัติ</h3>
+                        <p>ผู้ดูแลตรวจข้อมูลร้านก่อน ระหว่างรอยังเข้าสู่ระบบในฐานะผู้ขายไม่ได้ ถ้าไม่ผ่าน คุณจะเห็นเหตุผลตอนเข้าสู่ระบบ</p>
+                    </li>
+                    <li class="sell-step">
+                        <h3>เข้าสู่ระบบแล้วลงสินค้า</h3>
+                        <p>เมื่ออนุมัติแล้ว เข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่สมัครไว้ เล่าเรื่องราวของร้าน และลงสินค้าชิ้นแรกได้จากแดชบอร์ดร้านค้า</p>
+                    </li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="sell-section" aria-labelledby="sell-tools-title">
+            <div class="container">
+                <div class="sell-section-head">
+                    <div class="section-eyebrow">เครื่องมือที่มีให้</div>
+                    <h2 id="sell-tools-title" class="section-title">ช่วยให้คุณขายได้ด้วยตัวเอง</h2>
+                </div>
+                <ul class="sell-tools">
+                    <li class="sell-tool">
+                        <div class="category-icon category-icon--leaf"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1Z"/></svg></div>
+                        <div>
+                            <h3>AI ช่วยกรอกข้อมูลสินค้า</h3>
+                            <p>ใส่รูปหรือบอกลักษณะสินค้าสั้นๆ แล้ว AI ช่วยร่างชื่อ รายละเอียด และเรื่องราวของชิ้นงาน คุณตรวจและแก้ได้ก่อนบันทึก</p>
+                        </div>
+                    </li>
+                    <li class="sell-tool">
+                        <div class="category-icon category-icon--cream"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></div>
+                        <div>
+                            <h3>พูดแทนพิมพ์</h3>
+                            <p>กดปุ่มไมโครโฟนแล้วพูดภาษาไทย ใช้ได้ทั้งในฟอร์มสมัครและฟอร์มลงสินค้า (ขึ้นอยู่กับเบราว์เซอร์)</p>
+                        </div>
+                    </li>
+                    <li class="sell-tool">
+                        <div class="category-icon category-icon--leaf"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="4.5" r="2"/><path d="M5 8.5h14M12 8.5v5M12 13.5l-3.5 7M12 13.5l3.5 7"/></svg></div>
+                        <div>
+                            <h3>เมนูช่วยการเข้าถึง</h3>
+                            <p>ขยายตัวอักษร โหมดคอนทราสต์สูง อ่านออกเสียง และสั่งงานด้วยเสียง เปิดได้ทุกหน้าด้วยปุ่ม <span class="sell-keys">Alt + A</span></p>
+                        </div>
+                    </li>
+                    <li class="sell-tool">
+                        <div class="category-icon category-icon--cream"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></svg></div>
+                        <div>
+                            <h3>เป้าหมายและเงินสนับสนุน</h3>
+                            <p>ตั้งเป้าหมายพัฒนาอาชีพของร้าน ผู้ซื้อเพิ่มทิปได้ตอนสั่งซื้อ และยอดสนับสนุนจะนับเข้าเป้าหมายของร้าน</p>
+                        </div>
+                    </li>
+                    <li class="sell-tool">
+                        <div class="category-icon category-icon--leaf"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg></div>
+                        <div>
+                            <h3>ผู้ช่วยน้องใจดี AI</h3>
+                            <p>ถามวิธีใช้งานเว็บได้ตลอดจากปุ่มแชตมุมขวาล่าง หรือกด <span class="sell-keys">Alt + B</span></p>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="sell-section sell-section--alt" aria-labelledby="sell-faq-title">
+            <div class="container">
+                <div class="sell-section-head">
+                    <div class="section-eyebrow">ก่อนสมัคร</div>
+                    <h2 id="sell-faq-title" class="section-title">คำถามที่พบบ่อย</h2>
+                </div>
+                <div class="sell-faq">
+                    <details>
+                        <summary>ต้องบอกว่ามีความพิการแบบใดไหม<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+                        <div><p>ไม่บังคับ ถ้าเลือกระบุ ต้องกดยินยอมให้เก็บข้อมูลก่อน ข้อมูลนี้ใช้แสดงเรื่องราวของร้านและในระบบจับคู่ผู้สนับสนุน ถ้าไม่ระบุก็เปิดร้านและขายได้ตามปกติ แต่ร้านจะไม่แสดงในการค้นหาตามกลุ่มความพิการและระบบจับคู่ เปลี่ยนหรือถอนความยินยอมภายหลังได้ในแดชบอร์ดร้านค้า</p></div>
+                    </details>
+                    <details>
+                        <summary>มูลนิธิ สมาคม หรือศูนย์ฝึกอาชีพสมัครได้ไหม<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+                        <div><p>ได้ เลือกกลุ่ม "องค์กรสำหรับผู้ที่มีความพิการ" ตอนสมัคร แล้วแนบหนังสือรับรองการจดทะเบียนองค์กรแทนบัตรประจำตัวคนพิการ</p></div>
+                    </details>
+                    <details>
+                        <summary>ใครเห็นเอกสารที่แนบบ้าง<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+                        <div><p>ผู้ดูแลระบบใช้เอกสารนี้ตรวจสอบก่อนอนุมัติร้านค้า และไม่แสดงต่อสาธารณะ อ่านรายละเอียดได้ที่ <a href="/privacy">นโยบายความเป็นส่วนตัว</a></p></div>
+                    </details>
+                    <details>
+                        <summary>ถ้าใช้งานเว็บไม่สะดวก ต้องทำอย่างไร<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+                        <div><p>ดูสิ่งที่เว็บรองรับได้ที่หน้า <a href="/accessibility.html">การเข้าถึงเว็บไซต์</a> ถ้ายังติดปัญหา แจ้งผู้ดูแลระบบได้ที่ <a href="/complaints.html">แบบฟอร์มแจ้งเรื่อง</a></p></div>
+                    </details>
+                </div>
+            </div>
+        </section>
+
+        <section class="sell-section" aria-labelledby="sell-cta-title">
+            <div class="container">
+                <div class="sell-cta">
+                    <div>
+                        <h2 id="sell-cta-title">พร้อมเปิดร้านแล้วหรือยัง</h2>
+                        <p>สมัครได้เลยวันนี้ แล้วรอผู้ดูแลระบบอนุมัติร้านค้า</p>
+                    </div>
+                    <a href="/login.html?tab=register&amp;role=seller" class="btn btn-primary" data-sell-signup>สมัครเปิดร้าน</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+
+    <!-- Footer -->
+    <footer class="site-footer" role="contentinfo">
+        <div class="container">
+            <div class="footer-grid">
+                <div>
+                    <div class="brand-logo" style="color:var(--color-on-primary); margin-bottom:1.2rem;">
+                        <span class="taladjai-logo"><img class="taladjai-logo-mark" src="/images/taladjai-mark.svg" width="36" height="36" alt=""><span class="taladjai-logo-word">ตลาด<span>ใจ</span></span></span>
+                    </div>
+                    <p style="font-size: 1rem; line-height:1.7; color:var(--color-on-primary-muted);">
+                        แพลตฟอร์มตลาดกลางออนไลน์สำหรับส่งเสริมการจำหน่ายสินค้าและสร้างรายได้ให้แก่ผู้ที่มีความพิการ วิทยาลัยการคอมพิวเตอร์ มหาวิทยาลัยขอนแก่น
+                    </p>
+                </div>
+                <div>
+                    <h2 class="footer-title">การเข้าถึงเว็บไซต์</h2>
+                    <ul class="footer-links">
+                        <li><a href="#a11y-panel" data-a11y-open aria-controls="a11y-panel">เมนูการเข้าถึง (Alt+A)</a></li>
+                        <li><button type="button" class="footer-link-btn" onclick="A11y.startVoiceCommand()">สั่งงานด้วยเสียง</button></li>
+                    </ul>
+                </div>
+                <div>
+                    <h2 class="footer-title">สำหรับผู้สนับสนุน</h2>
+                    <ul class="footer-links">
+                        <li><a href="/products.html">ค้นหาสินค้าและเรื่องราว</a></li>
+                        <li><a href="/matching.html">ระบบจับคู่ผู้สนับสนุน</a></li>
+                        <li><a href="/campaigns.html">งานนิทรรศการและออกบูธ</a></li>
+                        <li><a href="/profile.html?tab=tracking">ติดตามคำสั่งซื้อ</a></li>
+                        <li><a href="/complaints.html">แจ้งเรื่องร้องเรียน</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h2 class="footer-title">สำหรับช่างฝีมือ</h2>
+                    <ul class="footer-links">
+                        <li><a href="/sell.html" aria-current="page">วิธีเปิดร้านกับตลาดใจ</a></li>
+                        <li><a href="/login.html?tab=register&role=seller">สมัครเปิดร้านค้าคนพิการ</a></li>
+                        <li><a href="/seller-dashboard.html">จัดการร้านค้าและเป้าหมาย</a></li>
+                        <li><a href="/admin-dashboard.html">ส่วนผู้ดูแลระบบ</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <div>© 2569 ตลาดใจ (TaladJai Platform) - IT 2569/WEB06 มหาวิทยาลัยขอนแก่น</div>
+                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="/js/format.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/accessibility.js"></script>
+    <script src="/js/chatbot.js"></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/home-search.js"></script>
+    <script src="/js/sell.js"></script>
+</body>
+</html>

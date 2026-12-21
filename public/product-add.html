@@ -73,8 +73,10 @@
         </nav>
         <p class="product-form-hint">ช่องที่มี * จำเป็นต้องกรอก · เพิ่มเรื่องราวและโมเดล 3 มิติได้ตามต้องการ</p>
 
-        <form id="product-page-form" onsubmit="handleProductFormSubmit(event)">
+        <!-- novalidate: product-add.js checks the fields and shows messages under them (form-errors.js), not browser pop-ups -->
+        <form id="product-page-form" onsubmit="handleProductFormSubmit(event)" novalidate>
             <input type="hidden" id="edit-product-id">
+            <div id="product-error-summary" class="form-error-summary" role="alert" tabindex="-1" hidden></div>
 
             <!-- AI Magic Assistant Card -->
             <section class="ai-magic-card" aria-label="AI ผู้ช่วยลงสินค้าอัจฉริยะ" style="background: linear-gradient(135deg, var(--color-text) 0%, var(--color-text) 100%); color: var(--color-on-primary); border-radius: var(--radius-xl); padding: 1.5rem 1.75rem; margin-bottom: 1.75rem; border: 2px solid var(--color-primary); box-shadow: 0 10px 30px rgba(24, 46, 37, 0.25);">
@@ -162,6 +164,13 @@
                             </div>
                         </div>
 
+                        <!-- Tags (product_tags): buyers can tap one to see similar work -->
+                        <div class="form-group">
+                            <label class="form-label" for="p-tags">แท็ก (ไม่บังคับ สูงสุด 5 คำ คั่นด้วย ,)</label>
+                            <input type="text" id="p-tags" class="form-input" maxlength="200" autocomplete="off" aria-describedby="p-tags-hint" placeholder="เช่น ทำมือ, ผ้าฝ้าย, ของขวัญ">
+                            <p id="p-tags-hint" class="product-upload-hint">คำสั้นๆ ที่ผู้ซื้อใช้ค้นหา แต่ละคำยาวไม่เกิน 30 ตัวอักษร ผู้ซื้อกดแท็กในหน้าสินค้าเพื่อดูงานแบบเดียวกันได้</p>
+                        </div>
+
                         <div class="form-group" style="margin-bottom:0;">
                             <label class="form-label" for="p-desc">คำอธิบายรายละเอียดชิ้นงาน / การดูแลรักษา</label>
                             <textarea id="p-desc" class="form-textarea" rows="3" placeholder="ระบุวัสดุ อุปกรณ์ที่ใช้ หรือวิธีการเก็บรักษาและทำความสะอาด..."></textarea>
@@ -182,7 +191,7 @@
                             <label class="form-label" for="p-story">แรงบันดาลใจ ความตั้งใจ และเทคนิคของช่างฝีมือ</label>
                             <textarea id="p-story" class="form-textarea" rows="4" placeholder="บอกเล่าความรู้สึก ขั้นตอนการทำด้วยมือ หรือคุณค่าทางใจที่อยากส่งต่อให้ผู้ซื้อ..."></textarea>
                             <span style="font-size: 1rem; color:var(--text-muted); display:block; margin-top:6px;">
-                                * ข้อความนี้จะถูกนำไปแสดงในหน้าสินค้า พร้อมมีปุ่มอ่านออกเสียง (TTS) อัตโนมัติสำหรับผู้บกพร่องทางการเห็น
+                                * ข้อความนี้จะถูกนำไปแสดงในหน้าสินค้า พร้อมมีปุ่มอ่านออกเสียง (TTS) อัตโนมัติสำหรับผู้บกพร่องทางการมองเห็น
                             </span>
                         </div>
                     </div>
@@ -210,12 +219,19 @@
                             <div id="p-upload-status" role="status" aria-live="polite" style="display:none; font-size: 0.875rem; margin-top:6px; padding:8px 12px; border-radius:8px;"></div>
                         </div>
 
+                        <div class="form-group">
+                            <label class="form-label" for="p-image-alt">คำอธิบายรูปภาพ (สำหรับผู้ที่มองไม่เห็น)</label>
+                            <textarea id="p-image-alt" class="form-textarea" rows="2" maxlength="255" aria-describedby="p-image-alt-hint" placeholder="เช่น กระเป๋าสานผักตบชวาทรงสี่เหลี่ยม สีน้ำตาลอ่อน หูหิ้วหนังสีเข้ม"></textarea>
+                            <p id="p-image-alt-hint" class="product-upload-hint">บอกสิ่งที่เห็นในรูป เช่น รูปทรง สี ลวดลาย โปรแกรมอ่านหน้าจอจะอ่านข้อความนี้ให้ผู้ซื้อฟัง ถ้าเว้นว่าง ระบบจะใช้ชื่อสินค้าแทน</p>
+                            <p id="p-image-alt-check" class="product-upload-hint" role="status"></p>
+                        </div>
+
                         <!-- Image Preview Box -->
                         <div id="p-image-preview-wrapper" style="display:none; align-items:center; gap:14px; padding:12px; background:var(--color-surface-alt); border:1.5px solid var(--color-divider); border-radius:12px;">
                             <img id="p-image-preview-img" src="" alt="พรีวิวรูปภาพสินค้า" style="width:68px; height:68px; object-fit:cover; border-radius:8px; border:1px solid var(--color-divider);">
                             <div style="flex:1; font-size: 1rem; overflow:hidden;">
                                 <div id="p-image-preview-title" style="font-weight:700; color:var(--color-text); white-space:nowrap; text-overflow:ellipsis; overflow:hidden;">รูปภาพพร้อมใช้งาน</div>
-                                <div style="color:var(--color-success); font-size: 1rem; margin-top:2px;">✓ รองรับการสแกนด้วยน้องใจดี & สร้าง 3D</div>
+                                <div style="color:var(--color-success); font-size: 1rem; margin-top:2px;">✓ น้องใจดีช่วยวิเคราะห์จากรูปนี้ได้</div>
                                 <div style="margin-top:6px;">
                                     <button type="button" onclick="triggerMagicAutofill(true)" class="btn-ai-pill" style="font-size: 0.875rem; padding:3px 10px; border-radius:9999px; cursor:pointer;" title="ให้น้องใจดีสแกนรูปนี้แล้วช่วยกรอกข้อมูลทุกช่อง">
                                         <span>✨ ให้ AI วิเคราะห์จากรูปนี้</span>
@@ -230,15 +246,16 @@
                     <div class="form-section-card" id="product-model">
                         <div class="form-section-title" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
                             <span>โมเดล 3D 360°</span>
-                            <button type="button" id="btn-trellis-generate" onclick="aiGenerate3DModelTrellis()" class="btn-ai-pill" style="background:linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary) 100%); color:var(--color-on-primary-muted); border-color:var(--color-primary);">
+                            <button type="button" id="btn-trellis-generate" hidden onclick="aiGenerate3DModelTrellis()" class="btn-ai-pill" style="background:linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary) 100%); color:var(--color-on-primary-muted); border-color:var(--color-primary);">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
-                                <span>สร้างโมเดล 3D ด้วย TRELLIS.2</span>
+                                <span>สร้างโมเดล 3 มิติจากรูป</span>
                             </button>
                         </div>
 
                         <div class="form-group">
                             <label class="form-label" for="p-3d">URL โมเดล 3D (.glb / .gltf)</label>
-                            <input type="text" id="p-3d" class="form-input" placeholder="https://.../*.glb หรือ /models/... หรือกดปุ่มด้านบนเพื่อให้ AI สร้างอัตโนมัติ" oninput="update3DPreviewFromInput()">
+                            <input type="text" id="p-3d" class="form-input" placeholder="https://.../*.glb หรือ /models/..." aria-describedby="p-3d-hint" oninput="update3DPreviewFromInput()">
+                            <p id="p-3d-hint" class="product-upload-hint">ไม่บังคับ ใส่ลิงก์ไฟล์โมเดลที่มีอยู่แล้ว ถ้าเว้นว่าง สินค้าจะแสดงเฉพาะรูปภาพ</p>
                             <div id="trellis-status-msg" style="display:none; font-size: 0.875rem; margin-top:8px; padding:10px 14px; border-radius:8px;"></div>
                         </div>
 
@@ -276,7 +293,7 @@
         <div class="container">
             <div class="footer-bottom">
                 <div>© 2569 ตลาดใจ (TaladJai) - IT 2569/WEB06 มหาวิทยาลัยขอนแก่น</div>
-                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · WCAG 2.1 Level AA Compliant</div>
+                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>
@@ -287,6 +304,7 @@
     <script src="/js/accessibility.js"></script>
     <script src="/js/chatbot.js"></script>
     <script src="/js/main.js"></script>
+    <script src="/js/form-errors.js"></script>
     <script src="/js/product-add.js"></script>
     <script src="/js/home-search.js"></script>
 </body>

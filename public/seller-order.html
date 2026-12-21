@@ -195,12 +195,13 @@
         <input type="hidden" id="ship-order-id">
         <div class="order-field">
             <label for="ship-status-select">สถานะคำสั่งซื้อ</label>
-            <select id="ship-status-select" required>
+            <select id="ship-status-select" aria-describedby="ship-status-note" required>
                 <option value="pending">รอยืนยัน</option><option value="paid">ชำระเงินแล้ว</option>
                 <option value="processing">กำลังดำเนินการ</option><option value="preparing">กำลังจัดเตรียมสินค้า</option>
                 <option value="shipped">กำลังขนส่ง</option><option value="completed">จัดส่งสำเร็จ</option>
                 <option value="delivered">ผู้ซื้อได้รับสินค้าแล้ว</option><option value="cancelled">ยกเลิกแล้ว</option>
             </select>
+            <p id="ship-status-note" class="order-status-note"></p>
         </div>
         <div class="order-field"><label for="ship-courier">บริษัทขนส่ง</label><input type="text" id="ship-courier" placeholder="เช่น ไปรษณีย์ไทย (EMS)"></div>
         <div class="order-field"><label for="ship-tracking">หมายเลขพัสดุ (Tracking Number)</label><input type="text" id="ship-tracking" placeholder="เช่น ED123456789TH"></div>

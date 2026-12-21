@@ -53,7 +53,7 @@
     <main id="main-content" class="container" style="padding: 2.5rem 1.5rem 4rem; max-width:1040px;" role="main">
         <nav class="site-breadcrumb " aria-label="เส้นทางหน้า"><ol><li><a href="/index.html">หน้าแรก</a></li><li><span aria-current="page">แคมเปญ</span></li></ol></nav>
         <div style="text-align:center; margin-bottom:2.5rem;">
-            <div style="color:var(--accent-red); font-weight:700; font-size: 1rem; margin-bottom:4px;">Community & Exhibition</div>
+            <div style="color:var(--accent-red); font-weight:700; font-size: 1rem; margin-bottom:4px;">งานและกิจกรรมของชุมชน</div>
             <h1 style="font-size:2.4rem; margin-bottom:0.5rem;">กิจกรรม นิทรรศการ และการออกบูธ</h1>
             <p style="color:var(--text-muted); max-width:650px; margin:0 auto; font-size:1.05rem;">
                 ร่วมพบปะและสนับสนุนช่างฝีมือผู้ที่มีความพิการในงานแสดงสินค้าจริงทั่วภาคอีสาน พร้อมช้อปออนไลน์ควบคู่กัน
@@ -69,7 +69,7 @@
         <div class="container">
             <div class="footer-bottom">
                 <div>© 2569 ตลาดใจ (TaladJai) - IT 2569/WEB06 มหาวิทยาลัยขอนแก่น</div>
-                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · WCAG 2.1 Level AA Compliant</div>
+                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>
@@ -92,24 +92,24 @@
 
                     // API lists open campaigns first; ended ones get a "จบกิจกรรมแล้ว" label
                     container.innerHTML = res.data.map(c => `
-                        <article class="support-goal-card${Number(c.has_ended) ? ' campaign-ended' : ''}" style="padding:0; overflow:hidden; border:1.5px solid var(--border-color); border-radius:var(--radius-xl);" aria-label="${c.title}${Number(c.has_ended) ? ' (จบกิจกรรมแล้ว)' : ''}">
+                        <article class="support-goal-card${Number(c.has_ended) ? ' campaign-ended' : ''}" style="padding:0; overflow:hidden; border:1.5px solid var(--border-color); border-radius:var(--radius-xl);" aria-label="${TJFormat.esc(c.title)}${Number(c.has_ended) ? ' (จบกิจกรรมแล้ว)' : ''}">
                             <div class="campaign-card-grid">
-                                <img loading="lazy" decoding="async" src="${c.image_url}" alt="${c.title}" style="width:100%; height:100%; min-height:240px; object-fit:cover;">
+                                <img loading="lazy" decoding="async" src="${TJFormat.esc(c.image_url)}" alt="${TJFormat.esc(c.title)}" style="width:100%; height:100%; min-height:240px; object-fit:cover;">
                                 <div class="campaign-card-body" style="display:flex; flex-direction:column;">
                                     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.5rem; flex-wrap:wrap; gap:6px;">
                                         <span style="display:inline-flex; gap:6px; flex-wrap:wrap;">
                                             ${Number(c.has_ended) ? '<span class="campaign-ended-badge">จบกิจกรรมแล้ว</span>' : ''}
-                                            <span class="disability-badge" style="background:var(--color-primary); color:var(--color-on-primary-muted);">
-                                                สถานที่: ${c.location}
+                                            <span class="campaign-place">
+                                                สถานที่: ${TJFormat.esc(c.location)}
                                             </span>
                                         </span>
                                         <span style="font-size: 1rem; color:var(--text-muted); font-weight:700;">
                                             ระยะเวลา: ${new Date(c.start_date).toLocaleDateString('th-TH')} - ${new Date(c.end_date).toLocaleDateString('th-TH')}
                                         </span>
                                     </div>
-                                    <h2 style="font-size:1.4rem; margin-bottom:0.75rem; color:var(--brand-dark);"><a href="/campaign-detail.html?id=${c.id}" style="color:inherit;">${c.title}</a></h2>
+                                    <h2 style="font-size:1.4rem; margin-bottom:0.75rem; color:var(--brand-dark);"><a href="/campaign-detail.html?id=${c.id}" style="color:inherit;">${TJFormat.esc(c.title)}</a></h2>
                                     <p style="font-size: 1rem; color:var(--text-muted); line-height:1.6; margin-bottom:1.5rem; flex-grow:1;">
-                                        ${c.description}
+                                        ${TJFormat.esc(c.description)}
                                     </p>
                                     <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border-color); padding-top:1rem; flex-wrap:wrap; gap:8px;">
                                         <span style="font-size: 1rem; color:var(--brand-dark); font-weight:700;">
@@ -121,7 +121,7 @@
                                                     สมัครเข้าร่วมบูธ
                                                 </button>
                                             ` : ''}
-                                            <a href="/campaign-detail.html?id=${c.id}" class="btn btn-sm btn-outline-dark" aria-label="ดูรายละเอียด ${c.title}">
+                                            <a href="/campaign-detail.html?id=${c.id}" class="btn btn-sm btn-outline-dark" aria-label="ดูรายละเอียด ${TJFormat.esc(c.title)}">
                                                 ดูรายละเอียด
                                             </a>
                                         </div>
@@ -132,7 +132,7 @@
                     `).join('');
                 }
             } catch (err) {
-                container.innerHTML = `<div style="color:var(--danger); padding:2rem; text-align:center;">${err.message}</div>`;
+                container.innerHTML = `<div style="color:var(--danger); padding:2rem; text-align:center;">${TJFormat.esc(err.message)}</div>`;
             }
         }
 
@@ -144,7 +144,7 @@
                     loadCampaigns();
                 }
             } catch (err) {
-                window.showToast(`สมัครไม่สำเร็จ: ${err.message}`, 'error');
+                window.showToast(`สมัครไม่สำเร็จ: ${TJFormat.esc(err.message)}`, 'error');
             }
         }
 

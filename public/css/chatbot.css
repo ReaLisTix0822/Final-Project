@@ -2,12 +2,21 @@
 #chatbot-widget-container { position: fixed; right: 24px; bottom: 24px; z-index: 9998; font-family: var(--font-body, 'Sarabun', sans-serif); }
 
 .cb-trigger {
-    display: flex; align-items: center; gap: 8px; padding: 12px 20px;
-    border: 2px solid var(--color-primary); border-radius: 999px; background: var(--color-primary); color: var(--color-on-primary);
+    display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px;
+    border: 2px solid var(--color-on-primary); border-radius: 999px; background: var(--color-primary); color: var(--color-on-primary);   /* light edge: the footer has the same green */
     font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 8px 24px rgba(62, 58, 32, .25);
+    transition: padding .2s ease, gap .2s ease, background-color .2s ease;
 }
 .cb-trigger:hover { background: var(--color-primary-hover); }
 .cb-trigger-badge { background: var(--color-primary-soft); color: var(--color-text); font-size: 0.875rem; font-weight: 800; padding: 1px 7px; border-radius: 999px; }
+/* Name and tag shrink sideways (clip only left-right, so Thai vowels and tone marks are never cut) */
+.cb-trigger-text, .cb-trigger-badge { white-space: nowrap; overflow-x: clip; max-width: 9em; transition: max-width .2s ease, opacity .15s ease, padding .2s ease; }
+/* Chat icon turns into a cross while the chat window is open */
+.cb-trigger-icon { display: grid; place-items: center; width: 20px; height: 20px; flex-shrink: 0; transition: width .2s ease, height .2s ease; }
+.cb-trigger-icon svg { grid-area: 1 / 1; width: 100%; height: 100%; transition: opacity .2s ease, transform .2s ease; }
+.cb-icon-close { opacity: 0; transform: rotate(-90deg) scale(.6); }
+#chatbot-widget-container.is-chat-open .cb-icon-chat { opacity: 0; transform: rotate(90deg) scale(.6); }
+#chatbot-widget-container.is-chat-open .cb-icon-close { opacity: 1; transform: none; }
 
 .cb-window {
     position: fixed; right: 24px; bottom: 90px; z-index: 9999;
@@ -16,7 +25,12 @@
     background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: 28px;
     box-shadow: 0 24px 54px -12px rgba(52, 60, 26, .35);
 }
-.cb-window.is-open { display: flex; }
+/* Opens out of the button corner and closes back into it (chatbot.js removes .is-closing when the animation ends) */
+.cb-window { transform-origin: bottom right; }
+.cb-window.is-open { display: flex; animation: cb-window-in .22s cubic-bezier(.2, .8, .2, 1) both; }
+.cb-window.is-closing { display: flex; pointer-events: none; animation: cb-window-out .16s ease-in both; }
+@keyframes cb-window-in { from { opacity: 0; transform: translateY(8px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes cb-window-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px) scale(.94); } }
 
 /* Header */
 .cb-header { display: flex; align-items: center; gap: 12px; padding: 16px 18px; background: var(--color-primary); color: var(--color-on-primary); flex-shrink: 0; }
@@ -25,7 +39,7 @@
 .cb-title-row { display: flex; align-items: center; gap: 8px; }
 .cb-title-row strong { font-size: 1.05rem; white-space: nowrap; }
 .cb-online { background: var(--color-primary-soft); color: var(--color-primary-hover); font-size: 1rem; font-weight: 800; padding: 1px 8px; border-radius: 999px; }
-.cb-subtitle { margin: 2px 0 0; font-size: 0.875rem; color: rgba(255, 255, 255, .85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-subtitle { margin: 2px 0 0; font-size: 0.875rem; color: var(--color-on-primary-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cb-head-btn {
     display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0;
     border: 0; border-radius: 50%; background: rgba(255, 255, 255, .16); color: var(--color-on-primary); cursor: pointer;
@@ -67,7 +81,7 @@
 .cb-product img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
 .cb-product-info { min-width: 0; flex: 1; }
 .cb-product-info strong { display: block; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cb-product-info span { font-size: 1rem; color: var(--color-primary); font-weight: 700; }
+.cb-product-info span { font-size: 1rem; color: var(--color-accent); font-weight: 700; }
 .cb-product a { font-size: 1rem; font-weight: 700; color: var(--color-primary); white-space: nowrap; }
 
 .cb-typing { align-self: flex-start; display: flex; align-items: center; gap: 4px; padding: 12px 16px; background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: 20px 20px 20px 6px; }
@@ -109,12 +123,30 @@
 .cb-powered { margin: 8px 0 0; text-align: center; font-size: 1rem; color: var(--color-text-muted); }
 
 .cb-window :focus-visible, .cb-trigger:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+/* Message list can take focus so keyboard users can scroll it. The window clips anything outside,
+   so the same ring (dark line, yellow, dark line) is drawn just inside the edge */
+.cb-window .cb-body:focus-visible {
+    outline-offset: -5px !important;
+    box-shadow: inset 0 0 0 2px var(--color-focus-line), inset 0 0 0 7px var(--color-focus-line) !important;
+}
+
+/* Round icon only: while reading down the page on a computer (covers less of the cards) and while the chat is open */
+@media (min-width: 768px) {
+    /* Round state: 2 + 13 + 26px icon + 13 + 2 = 56px both ways (accessibility.css keeps every button at least 44px) */
+    #chatbot-widget-container:is(.is-compact, .is-chat-open) .cb-trigger { height: 56px; padding-inline: 13px; gap: 0; }
+    #chatbot-widget-container:is(.is-compact, .is-chat-open) .cb-trigger-icon { width: 26px; height: 26px; }
+    #chatbot-widget-container:is(.is-compact, .is-chat-open) :is(.cb-trigger-text, .cb-trigger-badge) { max-width: 0; opacity: 0; padding-inline: 0; }
+}
 
 /* Phones and small tablets: a 56px round icon button, no text or "Gemini" tag over the content */
 @media (max-width: 767.98px) {
-    .cb-trigger { width: 56px; height: 56px; padding: 0; justify-content: center; }
-    .cb-trigger svg { width: 26px; height: 26px; }
+    .cb-trigger { width: 56px; height: 56px; padding: 0; gap: 0; }
+    .cb-trigger-icon { width: 26px; height: 26px; }
     .cb-trigger-text, .cb-trigger-badge { display: none; }
+    /* While reading down the page the button is smaller, so it covers less of the cards (full size again while the chat is open) */
+    .cb-trigger { transition: width .2s ease, height .2s ease, min-width .2s ease, min-height .2s ease, background-color .2s ease; }
+    #chatbot-widget-container.is-compact:not(.is-chat-open) .cb-trigger { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+    #chatbot-widget-container.is-compact:not(.is-chat-open) .cb-trigger-icon { width: 22px; height: 22px; }
     body.mobile-menu-open #chatbot-widget-container { display: none; }
 }
 @media (max-width: 520px) {

@@ -4,7 +4,7 @@
 //   - INCLUDES the tip (เงินสมทบ / ทิป), because it goes to the seller
 //   - EXCLUDES the shipping cost (ค่าส่ง), it pays the courier, not the seller
 //   - EXCLUDES pending (not yet paid) and cancelled orders
-// Used by the homepage ("รายได้ผู้ขายสะสม") and the admin dashboard ("ยอดขายรวม").
+// Used by the admin dashboard ("ยอดขายรวม"). Not shown on the homepage: payments are simulated.
 // ==============================================================================
 const db = require('../config/database');
 

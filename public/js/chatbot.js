@@ -25,6 +25,8 @@ const ChatbotWidget = {
     HISTORY_LIMIT: 40,
 
     init() {
+        if (this.initialized) return;   // main.js and this file both call init(): build the widget once
+        this.initialized = true;
         this.renderWidgetDOM();
         this.addWelcomeMessage();
         this.restoreHistory();
@@ -77,7 +79,10 @@ const ChatbotWidget = {
         container.id = 'chatbot-widget-container';
         container.innerHTML = `
             <button id="chatbot-trigger-btn" type="button" class="cb-trigger" aria-expanded="false" aria-controls="chatbot-window" aria-label="เปิดผู้ช่วย น้องใจดี AI" aria-keyshortcuts="Alt+B" title="น้องใจดี AI (Alt+B)">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span class="cb-trigger-icon" aria-hidden="true">
+                    <svg class="cb-icon-chat" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    <svg class="cb-icon-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </span>
                 <span class="cb-trigger-text">น้องใจดี AI</span>
                 <span class="cb-trigger-badge">Gemini</span>
             </button>
@@ -95,7 +100,7 @@ const ChatbotWidget = {
                     <button id="chatbot-close-btn" type="button" class="cb-head-btn" aria-label="ปิดหน้าต่างแชทบอท" title="ปิดหน้าต่าง"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
                 </div>
 
-                <div id="chatbot-messages-body" class="cb-body" aria-live="polite"></div>
+                <div id="chatbot-messages-body" class="cb-body" aria-live="polite" tabindex="0" aria-label="ข้อความในแชต (เลื่อนดูด้วยปุ่มลูกศร)"></div>
 
                 <div class="cb-suggest" id="chatbot-suggest">
                     <p class="cb-suggest-title">ลองถามได้เลย</p>
@@ -139,14 +144,25 @@ const ChatbotWidget = {
         const ttsToggle = document.getElementById('chatbot-tts-toggle');
 
         trigger.addEventListener('click', () => this.toggle());
+
+        // Smaller button while scrolling down, full size again on the way up (the name stays in aria-label)
+        // <body data-chat-button="small">: always small, so it does not cover the buttons of a long form (login.html)
+        const alwaysSmall = document.body.dataset.chatButton === 'small';
+        if (alwaysSmall) document.getElementById('chatbot-widget-container').classList.add('is-compact');
+        let lastY = window.scrollY;
+        window.addEventListener('scroll', () => {
+            const y = window.scrollY;
+            if (Math.abs(y - lastY) < 8) return;
+            document.getElementById('chatbot-widget-container').classList.toggle('is-compact', alwaysSmall || (y > lastY && y > 80));
+            lastY = y;
+        }, { passive: true });
         closeBtn.addEventListener('click', () => this.close());
         // Esc closes the chat window and puts focus back on the button that opened it
         document.getElementById('chatbot-window')?.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && this.isOpen) {
                 e.preventDefault();
                 e.stopPropagation();
-                this.close();
-                trigger.focus();
+                this.close();   // also puts focus back on the chat button
             }
         });
 
@@ -216,12 +232,24 @@ const ChatbotWidget = {
         }
     },
 
+    // Button state: cross icon and "ปิด" name while the chat is open
+    setTriggerState(open) {
+        const trigger = document.getElementById('chatbot-trigger-btn');
+        document.getElementById('chatbot-widget-container')?.classList.toggle('is-chat-open', open);
+        if (!trigger) return;
+        trigger.setAttribute('aria-expanded', String(open));
+        trigger.setAttribute('aria-label', open ? 'ปิดผู้ช่วย น้องใจดี AI' : 'เปิดผู้ช่วย น้องใจดี AI');
+    },
+
     open() {
         const win = document.getElementById('chatbot-window');
         if (win) {
+            this.closeSeq = (this.closeSeq || 0) + 1;   // cancels a close that is still animating
+            win.classList.remove('is-closing');
+            win.inert = false;
             win.classList.add('is-open');
             this.isOpen = true;
-            document.getElementById('chatbot-trigger-btn')?.setAttribute('aria-expanded', 'true');
+            this.setTriggerState(true);
             // Restored history: show the latest messages, not the welcome text
             const body = document.getElementById('chatbot-messages-body');
             if (body) body.scrollTop = body.scrollHeight;
@@ -229,13 +257,25 @@ const ChatbotWidget = {
         }
     },
 
+    // Plays the closing animation, then hides the window. With "หยุดภาพเคลื่อนไหว" there is no animation and it hides at once.
     close() {
         const win = document.getElementById('chatbot-window');
-        if (win) {
-            win.classList.remove('is-open');
-            this.isOpen = false;
-            document.getElementById('chatbot-trigger-btn')?.setAttribute('aria-expanded', 'false');
-        }
+        if (!win || !win.classList.contains('is-open')) return;
+        const focusWasInside = win.contains(document.activeElement);
+        this.isOpen = false;
+        this.setTriggerState(false);
+        win.classList.remove('is-open');
+        win.classList.add('is-closing');
+        win.inert = true;   // no Tab or clicks into the window while it fades out
+        if (focusWasInside) document.getElementById('chatbot-trigger-btn')?.focus();
+
+        const seq = this.closeSeq = (this.closeSeq || 0) + 1;
+        const animations = win.getAnimations ? win.getAnimations() : [];
+        Promise.allSettled(animations.map(a => a.finished)).then(() => {
+            if (seq !== this.closeSeq) return;   // opened again (or closed again) meanwhile
+            win.classList.remove('is-closing');
+            win.inert = false;
+        });
     },
 
     addWelcomeMessage() {
@@ -512,6 +552,9 @@ const ChatbotWidget = {
         if (el) el.remove();
     }
 };
+
+// accessibility.js (Alt+B, Esc, the voice command "เปิดแชท") looks for window.ChatbotWidget; a top-level const is not on window
+window.ChatbotWidget = ChatbotWidget;
 
 document.addEventListener('DOMContentLoaded', () => {
     ChatbotWidget.init();

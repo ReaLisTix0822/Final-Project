@@ -40,7 +40,7 @@ function initPaymentPage() {
     // 4. Populate Shipping Details Recap
     const courier = currentShippingData.courier_name || 'ไปรษณีย์ไทย (EMS)';
     document.getElementById('shipping-recap-carrier').textContent = courier;
-    document.getElementById('payment-shipping-label').textContent = `ค่าจัดส่งพัสดุ (${courier}):`;
+    document.getElementById('payment-shipping-label').textContent = Cart.shippingLabel(courier);
     const nameEl = document.getElementById('display-shipping-name');
     const phoneEl = document.getElementById('display-shipping-phone');
     const addressEl = document.getElementById('display-shipping-address');
@@ -79,10 +79,10 @@ function renderItemsPreview(items) {
 
     previewContainer.innerHTML = items.map(item => `
         <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border-color);">
-            <img loading="lazy" decoding="async" src="${item.image_url}" alt="${item.name}" style="width:44px; height:44px; object-fit:cover; border-radius:6px; flex-shrink:0;">
+            <img loading="lazy" decoding="async" src="${TJFormat.esc(item.image_url)}" alt="" style="width:44px; height:44px; object-fit:cover; border-radius:6px; flex-shrink:0;">
             <div style="flex-grow:1; min-width:0;">
                 <div style="font-size:0.9rem; font-weight:700; color:var(--brand-dark); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                    ${item.name}
+                    ${TJFormat.esc(item.name)}
                 </div>
                 <div style="font-size:0.8rem; color:var(--text-muted);">
                     ${item.quantity} ชิ้น × ฿${(item.price || 0).toLocaleString()}
@@ -98,7 +98,7 @@ function renderItemsPreview(items) {
 function updateTotals() {
     const subtotal = Cart.getSubtotal();
     const tip = (currentShippingData && typeof currentShippingData.tip_amount === 'number') ? currentShippingData.tip_amount : 0;
-    const shippingCost = (currentShippingData && typeof currentShippingData.shipping_cost === 'number') ? currentShippingData.shipping_cost : 50;
+    const shippingCost = Cart.getShippingCost();
     const grandTotal = subtotal + tip + shippingCost;
 
     const subtotalEl = document.getElementById('summary-subtotal');
@@ -114,6 +114,8 @@ function updateTotals() {
         const element = document.getElementById(id);
         if (element) element.textContent = `฿${shippingCost.toLocaleString()}`;
     });
+
+    Cart.renderStoreSplit(document.getElementById('store-split-note'), tip);
 
     // Update dynamic button text
     updateConfirmButtonText(grandTotal);
@@ -162,7 +164,7 @@ function selectPaymentMethod(method) {
     // 4. Update Button text
     const subtotal = Cart.getSubtotal();
     const tip = (currentShippingData && typeof currentShippingData.tip_amount === 'number') ? currentShippingData.tip_amount : 0;
-    const shippingCost = (currentShippingData && typeof currentShippingData.shipping_cost === 'number') ? currentShippingData.shipping_cost : 50;
+    const shippingCost = Cart.getShippingCost();
     const grandTotal = subtotal + tip + shippingCost;
     updateConfirmButtonText(grandTotal);
 }
@@ -194,7 +196,7 @@ function downloadQrCode() {
     document.body.removeChild(a);
 
     if (window.showToast) {
-        window.showToast('เริ่มดาวน์โหลดภาพ QR Code สำหรับชำระเงินแล้ว', 'success');
+        window.showToast('เริ่มดาวน์โหลดภาพ QR Code ตัวอย่างแล้ว', 'success');
     }
 }
 
@@ -202,7 +204,7 @@ function downloadQrCode() {
 function copyAmountToClipboard() {
     const subtotal = Cart.getSubtotal();
     const tip = (currentShippingData && typeof currentShippingData.tip_amount === 'number') ? currentShippingData.tip_amount : 0;
-    const shippingCost = (currentShippingData && typeof currentShippingData.shipping_cost === 'number') ? currentShippingData.shipping_cost : 50;
+    const shippingCost = Cart.getShippingCost();
     const grandTotal = subtotal + tip + shippingCost;
 
     navigator.clipboard.writeText(grandTotal.toString()).then(() => {
@@ -254,7 +256,7 @@ async function submitFinalOrder() {
             Cart.clear();
             sessionStorage.removeItem('taladjai_shipping_data');
 
-            window.location.replace(`/payment-success.html?id=${encodeURIComponent(res.order_id)}`);
+            window.location.replace(`/payment-success.html?id=${(res.order_ids || [res.order_id]).map(encodeURIComponent).join(',')}`);
         } else {
             throw new Error(res.message || 'ไม่สามารถสร้างคำสั่งซื้อได้');
         }
@@ -262,7 +264,7 @@ async function submitFinalOrder() {
         confirmBtn.disabled = false;
         const subtotal = Cart.getSubtotal();
         const tip = (currentShippingData && typeof currentShippingData.tip_amount === 'number') ? currentShippingData.tip_amount : 0;
-        const shippingCost = (currentShippingData && typeof currentShippingData.shipping_cost === 'number') ? currentShippingData.shipping_cost : 50;
+        const shippingCost = Cart.getShippingCost();
         updateConfirmButtonText(subtotal + tip + shippingCost);
 
         if (window.showToast) {

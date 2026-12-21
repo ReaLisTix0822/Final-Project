@@ -1,4 +1,4 @@
-.product-detail-page{--detail-cream:var(--color-surface-alt);--detail-green:var(--color-text);--detail-brown:var(--color-primary);--detail-border:var(--color-divider);--detail-mint:var(--color-primary-soft);--primary:var(--color-primary);--primary-dark:var(--color-primary-hover);background:var(--detail-cream);color:var(--color-text)}
+.product-detail-page{--detail-cream:var(--color-bg);--detail-green:var(--color-text);--detail-brown:var(--color-primary);--detail-border:var(--color-divider);--detail-mint:var(--color-primary-soft);--primary:var(--color-primary);--primary-dark:var(--color-primary-hover);background:var(--detail-cream);color:var(--color-text)}
 .product-detail-page #product-detail-grid{grid-template-columns:minmax(0,1.06fr) minmax(0,1fr)!important;gap:32px!important;align-items:start}
 #product-detail-grid>div{min-width:0}
 .detail-media-card{padding:12px!important;border:0!important;border-radius:24px 24px 0 0!important;background:var(--color-surface)!important;box-shadow:none!important}
@@ -14,10 +14,10 @@
 .detail-category{flex-wrap:wrap}.detail-category .disability-badge{background:var(--detail-green)!important;color:var(--color-on-primary-muted)!important;font-size: 0.875rem}
 .detail-category>span:last-child{font-size: 1rem!important}
 .detail-info h1{font-size:clamp(1.4rem,2.3vw,1.85rem)!important;line-height:1.4;margin:4px 0 16px!important}
-.detail-rating{flex-wrap:wrap;gap:10px!important;margin-bottom:16px!important}.detail-rating>div{color:var(--color-primary)!important;font-size: 1rem!important}.detail-rating span{font-size: 1rem!important}
+.detail-rating{flex-wrap:wrap;gap:10px!important;margin-bottom:16px!important}.detail-rating>div{color:var(--color-text)!important;font-size: 1rem!important}.detail-rating span{font-size: 1rem!important}
 .detail-info .btn-tts{background:var(--color-primary-soft);border:0;border-radius:30px;padding:10px 16px;font-size: 1rem;min-height:44px;color:var(--detail-green)}
 .detail-price{background:var(--detail-mint)!important;border:1px solid var(--color-divider)!important;border-radius:20px!important;padding:20px!important;margin-bottom:16px!important;gap:12px;flex-wrap:wrap}
-.detail-price>div:first-child>div:first-child{font-size: 1rem!important;color:var(--detail-green)!important}.detail-price>div:first-child>div:nth-child(2){color:var(--detail-green)!important;font-size:2.3rem!important;font-weight:800!important}
+.detail-price>div:first-child>div:first-child{font-size: 1rem!important;color:var(--detail-green)!important}.detail-price>div:first-child>div:nth-child(2){color:var(--color-accent)!important;font-size:2.3rem!important;font-weight:800!important}
 .detail-specs{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px 20px;margin:0 0 16px;padding:24px;background:var(--color-surface);border-radius:24px;font-size: 1rem;line-height:1.7;box-shadow:0 6px 20px #203b2e05}
 .detail-specs dt{color:var(--color-text-muted)}.detail-specs dd{margin:0;overflow-wrap:anywhere}.detail-specs a{color:inherit}
 #product-actions-wrapper{margin-top:0!important}#product-actions-wrapper .btn{min-height:48px;font-size: 1rem;border-radius:30px;white-space:normal;padding:12px 18px}
@@ -71,3 +71,52 @@
 .btn-report-link { display: inline-flex !important; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px !important;
     font-size: 1rem !important; color: var(--color-text-muted) !important; text-decoration: underline; background: transparent; border: 0; cursor: pointer; }
 .btn-report-link:hover { color: var(--color-error) !important; }
+
+/* Story: short lines (about 70 characters), open line spacing, one heading per part */
+.detail-story { max-width: 70ch; margin-bottom: 1.25rem; font-size: 1.05rem; line-height: 1.8; color: var(--color-text); }
+.detail-story h3 { margin: 1.5rem 0 .5rem; font-size: 1.15rem; line-height: 1.5; }
+.detail-story h3:first-child { margin-top: 0; }
+.detail-story p { margin: 0 0 1rem; line-height: inherit; }
+.detail-story-contact { margin: 0 0 1.75rem; }
+
+/* Support goal of the maker, in the same light green as the price box */
+.detail-goal { padding: 1.5rem; background: var(--color-primary-soft); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); }
+.detail-goal-label { margin: 0; font-weight: 700; color: var(--color-primary-hover); }
+.detail-goal-title { margin: 2px 0 12px; font-size: 1.1rem; line-height: 1.5; color: var(--color-primary-hover); }
+
+/* Shown in place of the review button when this visitor cannot review the product */
+.review-state-note { margin: 0 0 1.5rem; color: var(--color-text-muted); font-size: 1rem; line-height: 1.6; }
+
+/* Public questions and answers */
+.product-questions { margin-bottom: 2rem; padding: 2rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); }
+.product-questions .section-title { margin: 0 0 1.25rem; }
+.question-form { display: grid; gap: 8px; justify-items: start; }
+#question-form { margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); }
+.question-form label { font-weight: 700; }
+.question-form textarea { width: 100%; min-height: 72px; padding: 10px 12px; border: 1.5px solid var(--color-text-muted); border-radius: 10px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 1rem; resize: vertical; }
+.question-form :is(.report-error, .review-state-note) { margin: 0; min-height: 0; }
+.question-list { display: grid; gap: 1.25rem; margin: 0; padding: 0; list-style: none; }
+.question-list > li { display: grid; gap: 8px; justify-items: start; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); }
+.question-list > li:last-child { padding-bottom: 0; border-bottom: 0; }
+.question-list > li > :is(form, details) { width: 100%; }
+.question-list summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-primary); font-weight: 700; text-decoration: underline; cursor: pointer; }
+.question-text { margin: 0; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.question-meta { margin: 0; color: var(--color-text-muted); font-size: 1rem; }
+.question-answer { width: 100%; padding: 10px 14px; border-left: 3px solid var(--primary); border-radius: 0 8px 8px 0; background: var(--color-surface-alt); }
+@media (max-width: 600px) { .product-questions { padding: 1.25rem; } }
+
+/* Costs and rules to know before buying */
+.detail-buy-notes { margin: 0; padding-left: 1.25rem; color: var(--color-text-muted); font-size: 1rem; line-height: 1.6; }
+
+/* "มีประโยชน์" on a review (review_votes) */
+.review-helpful { min-height: 44px; margin-top: 8px; }
+/* Beats the outline-button rule in accessibility.css (:is(...):not(:hover):not(:focus-visible)). The check mark means the state is not shown by color alone */
+.btn.review-helpful[aria-pressed="true"]:not(:hover) { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
+.review-helpful[aria-pressed="true"] > span::before { content: "✓ "; content: "✓ " / ""; }
+
+/* Product tags (product_tags): each one opens the catalog filtered by it */
+.detail-tags { margin-top: 1rem; }
+.detail-tags-title { margin: 0 0 .5rem; font-size: 1rem; color: var(--text-muted); }
+.detail-tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.detail-tag { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--color-primary); border-radius: var(--radius-full); color: var(--color-primary); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.detail-tag:hover { background: var(--color-primary-soft); }

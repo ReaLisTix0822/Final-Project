@@ -55,7 +55,7 @@
             color: var(--color-on-primary);
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
+            justify-content: center;
             position: relative;
             overflow: hidden;
             box-shadow: 0 16px 40px rgba(62, 58, 32, 0.16);
@@ -133,49 +133,6 @@
             color: var(--color-on-primary-muted);
             flex-shrink: 0;
             margin-top: 2px;
-        }
-
-        .showcase-quote-box {
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(12px);
-            border-radius: 18px;
-            padding: 1.25rem 1.5rem;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            margin-top: auto;
-        }
-
-        .quote-text {
-            font-size: 1rem;
-            font-style: italic;
-            color: var(--color-on-primary);
-            line-height: 1.6;
-            margin: 0 0 8px 0;
-        }
-
-        .quote-author {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .author-avatar {
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            border: 2px solid var(--color-accent);
-            object-fit: cover;
-        }
-
-        .author-name {
-            font-size: 1rem;
-            font-weight: 700;
-            color: var(--color-on-primary);
-            line-height: 1.2;
-        }
-
-        .author-role {
-            font-size: 1rem;
-            color: var(--color-on-primary-muted);
         }
 
         /* 2. Right Auth Form Card */
@@ -476,7 +433,7 @@
             width: 28px;
             height: 28px;
             border-radius: 50%;
-            background: var(--color-surface-alt);
+            background: var(--color-primary-soft);
             color: var(--color-primary);
             display: flex;
             align-items: center;
@@ -489,20 +446,19 @@
         .demo-chip-info {
             display: flex;
             flex-direction: column;
-            overflow: hidden;
+            min-width: 0;
         }
 
         .demo-chip-name {
             font-size: 0.875rem;
             font-weight: 700;
             color: var(--brand-dark);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            line-height: 1.6;
         }
 
         .demo-chip-role {
             font-size: 0.875rem;
+            line-height: 1.6;
             color: var(--color-text-muted);
         }
 
@@ -537,18 +493,46 @@
         .form-required-note { margin: 0 0 1rem; font-size: 1rem; color: var(--color-text-muted); }
         .req-mark { color: var(--color-error); font-weight: 800; }
         #login-form .field-hint, #register-form .field-hint { font-size: 1rem; color: var(--color-text-muted); margin: 6px 0 0; }
-        #login-form .field-error, #register-form .field-error { font-size: 1rem; }
+        .forgot-password-link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--color-primary); font: inherit; font-size: 1rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
+        .forgot-steps { margin: 0 0 1rem; padding-left: 1.4rem; line-height: 1.7; }
+        /* Step-by-step "ลืมรหัสผ่าน" (fp-*): replaces the card content while open */
+        .auth-form-card.is-forgot > :not(.fp-flow) { display: none !important; }
+        .fp-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 1rem; }
+        .fp-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px 0 0; border: 0; background: none; color: var(--color-primary); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
+        .fp-back:hover span { text-decoration: underline; }
+        .fp-progress { margin: 0; font-size: 1rem; color: var(--color-text-muted); }
+        .fp-step .auth-card-title { margin-bottom: .5rem; }
+        .fp-step .auth-card-subtitle { margin-bottom: 1.25rem; }
+        .fp-email-shown { color: var(--color-text); overflow-wrap: anywhere; }
+        .fp-link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--color-primary); font: inherit; font-size: 1rem; font-weight: 700; text-decoration: underline; cursor: pointer; }
+        .fp-link[aria-disabled="true"] { color: var(--color-text-muted); text-decoration: none; cursor: default; font-weight: 600; }
+        .fp-alt, .fp-resend { margin: .75rem 0 0; font-size: 1rem; color: var(--color-text-muted); }
+        .fp-resend { margin: 0 0 .5rem; }
+        .fp-status:empty { display: none; }
+        .fp-status { margin: 0 0 1rem; padding: 10px 14px; border-radius: 12px; background: var(--color-primary-soft); color: var(--color-text); font-weight: 600; }
+        #fp-flow .report-error:empty { display: none; }
+        /* Code field: one input drawn as 6 boxes. The input lies over the boxes, its own text is invisible */
+        .otp-box { position: relative; border-radius: 14px; }
+        .otp-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; color: transparent; caret-color: transparent; font-size: 1.5rem; letter-spacing: 1em; }
+        .otp-input:focus-visible { outline: none !important; box-shadow: none !important; }
+        .otp-box:focus-within { outline: 3px solid var(--color-focus); outline-offset: 4px; box-shadow: 0 0 0 6px var(--color-focus-line); }
+        .otp-cells { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+        .otp-cells span { display: flex; align-items: center; justify-content: center; height: 3.5rem; border: 1.5px solid var(--border-color); border-radius: 12px; background: var(--color-surface); font-size: 1.5rem; font-weight: 700; color: var(--color-text); }
+        .otp-box:focus-within .otp-cells span.is-active { border: 2px solid var(--color-primary); }
+        .otp-box:has(.otp-input[aria-invalid="true"]) .otp-cells span { border: 2px solid var(--color-error); }
+        .forgot-contact { margin: 0 0 1rem; padding: 0; border: 0; }
+        .forgot-contact label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 1rem; cursor: pointer; }
+        .forgot-contact input { width: 20px; height: 20px; flex: 0 0 20px; accent-color: var(--color-primary); }
+        .login-notice { margin: 0 0 1rem; padding: 12px 16px; border-radius: 12px; background: var(--color-primary-soft); color: var(--color-text); font-weight: 600; }
+        .login-notice:empty { display: none; }
+        #forgot-dialog form[hidden] { display: none; }
+        #forgot-dialog .report-actions { margin-top: 1rem; }
+        #forgot-dialog .field-hint { margin: 0 0 1rem; font-size: 1rem; color: var(--color-text-muted); }
+        #login-form .field-error, #register-form .field-error, #forgot-dialog .field-error { font-size: 1rem; }
         /* Warning icon in front of every message (not colour alone) */
-        :is(#login-form, #register-form) .field-error:not(:empty)::before { content: "⚠ "; content: "⚠ " / ""; }
+        :is(#login-form, #register-form, #forgot-dialog) .field-error:not(:empty)::before { content: "⚠ "; content: "⚠ " / ""; }
         .modern-form-group .field-error { margin-top: 6px; }
-        .form-error-summary {
-            margin: 0 0 1.25rem; padding: 1rem 1.15rem; border: 2px solid var(--color-error); border-left-width: 6px;
-            border-radius: 12px; background: var(--color-error-soft); color: var(--color-text);
-        }
-        .form-error-summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
-        .form-error-summary h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 .5rem; font-size: 1.1rem; color: var(--color-error); }
-        .form-error-summary ul { margin: 0; padding-left: 1.25rem; display: grid; gap: 4px; }
-        .form-error-summary a { color: var(--color-error); font-weight: 700; text-decoration: underline; display: inline-flex; min-height: 44px; align-items: center; }
+        /* .form-error-summary: shared style in main.css */
         .modern-input[aria-invalid="true"], .seller-input[aria-invalid="true"] { border-color: var(--color-error) !important; border-width: 2px; background: var(--color-surface); }
         .consent-check:has(input[aria-invalid="true"]), .reg-doc-field:has(input[aria-invalid="true"]) .reg-doc-drop { border-color: var(--color-error) !important; border-width: 2px; }
         /* Account type: fieldset without the browser frame, visible focus on the chosen card */
@@ -561,6 +545,9 @@
         #register-form .role-card-text { font-size: 1rem; line-height: 1.3; }
         #register-form .role-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         @media (max-width: 440px) { #register-form .role-cards-grid { grid-template-columns: 1fr; gap: 8px; } }
+        /* Account-type cards stack when the form column is too narrow for the text size (large text, or the form beside the green panel) */
+        #register-form .role-fieldset { container-type: inline-size; }
+        @container (max-width: 22em) { #register-form .role-cards-grid { grid-template-columns: 1fr; gap: 8px; } }
         /* Phones: the card fits the screen (grid columns may shrink, long links wrap) */
         .auth-showcase-grid > * { min-width: 0; }
         @media (max-width: 960px) { .auth-showcase-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -598,13 +585,26 @@
         .remember-row { display: flex; align-items: center; gap: 8px; margin-bottom: 1.25rem; min-height: 44px; }
         .remember-row label { font-size: 1rem; color: var(--color-text-muted); cursor: pointer; }
         .btn-auth-submit[aria-busy="true"] { cursor: progress; }
+        /* Left panel: same height as the form card, its text stays at the top (does not move while scrolling) */
+        .auth-showcase-panel { justify-content: flex-start; }
+        .auth-showcase-panel .showcase-features-list { margin-bottom: 0; }
+        /* Seller sign-up: what happens after applying, in the room left under the panel text */
+        #showcase-seller-steps { position: relative; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid rgba(255, 255, 255, 0.2); }
+        #showcase-seller-steps[hidden] { display: none; }
+        #showcase-seller-steps h3 { margin: 0 0 .75rem; font-size: 1.15rem; color: var(--color-on-primary); }
+        #showcase-seller-steps ol { display: flex; flex-direction: column; gap: 10px; margin: 0; padding-left: 1.4rem; font-size: 1rem; line-height: 1.6; color: var(--color-on-primary-muted); }
+        /* Voice input: one short line, the details open on request */
+        .form-voice-note + .form-voice-more { margin: -0.5rem 0 1rem; }
+        .form-voice-more[hidden] { display: none; }
+        .form-voice-more summary { display: flex; align-items: center; min-height: 44px; width: fit-content; padding: 0 4px; color: var(--color-primary); font-weight: 600; text-decoration: underline; cursor: pointer; }
+        .form-voice-more p { margin: 0 0 .5rem; font-size: 1rem; line-height: 1.6; color: var(--color-text); }
     </style>
     <link rel="stylesheet" href="/css/brand.css">
     <link rel="stylesheet" href="/css/card-theme.css">
     <script src="/js/image-fallbacks.js"></script>
     <script src="/js/lazy-motion.js"></script>
 </head>
-<body>
+<body data-chat-button="small">
     <a href="#main-content" class="skip-link">ข้ามไปยังเนื้อหาหลัก</a>
 
     <!-- Header -->
@@ -667,34 +667,31 @@
                                 <span class="feature-icon-circle">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                 </span>
-                                <span>ตลาดกลางออนไลน์รวมงานฝีมือประณีตกว่า 320 ชุมชนทั่วประเทศ</span>
+                                <span>ตลาดกลางออนไลน์รวมงานฝีมือของผู้ที่มีความพิการ<span id="login-store-count"></span></span>
                             </div>
                             <div class="showcase-feature-item">
                                 <span class="feature-icon-circle">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                 </span>
-                                <span>รายได้ส่งตรงสู่ช่างฝีมือและกลุ่มอาชีพ 100% ไม่มีค่าแรกเข้า</span>
+                                <span>สมัครเปิดร้านได้โดยไม่มีค่าแรกเข้า</span>
                             </div>
                             <div class="showcase-feature-item">
                                 <span class="feature-icon-circle">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                 </span>
-                                <span>ออกแบบตามมาตรฐานการเข้าถึงสากล WCAG 2.1 Level AA</span>
+                                <span>ออกแบบตามแนวทาง WCAG 2.1 AA</span>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Testimonial Quote -->
-                    <div class="showcase-quote-box">
-                        <p class="quote-text">
-                            "ตลาดใจเปิดโอกาสให้พวกเราได้พึ่งพาตนเองอย่างมีศักดิ์ศรี ทุกชิ้นงานที่ส่งมอบคือกำลังใจอันยิ่งใหญ่"
-                        </p>
-                        <div class="quote-author">
-                            <img loading="lazy" decoding="async" src="/images/placeholders/product-pending.svg" alt="ภาพชั่วคราว รอภาพผลงานของครูสมชาย" width="68" height="68" class="author-avatar">
-                            <div>
-                                <div class="author-name">ครูสมชาย ทัศนีย์</div>
-                                <div class="author-role">ช่างจักสานสายตา จ.ขอนแก่น</div>
-                            </div>
+                        <!-- Shown only on the sign-up tab with "ช่างฝีมือ / องค์กร" chosen (login.js updateShowcaseSteps) -->
+                        <div id="showcase-seller-steps" hidden>
+                            <h3>สมัครแล้วเกิดอะไรขึ้น</h3>
+                            <ol>
+                                <li>สมัครบัญชีและกรอกชื่อร้าน</li>
+                                <li>แนบเอกสารยืนยันตัวตน (ผู้ดูแลระบบเท่านั้นที่เห็น)</li>
+                                <li>รอผู้ดูแลระบบอนุมัติ ถ้าไม่ผ่านจะเห็นเหตุผลตอนเข้าสู่ระบบ</li>
+                                <li>เข้าสู่ระบบแล้วลงสินค้าชิ้นแรก</li>
+                            </ol>
                         </div>
                     </div>
                 </section>
@@ -705,6 +702,9 @@
                         <h1 class="auth-card-title">ยินดีต้อนรับสู่ตลาดใจ</h1>
                         <p class="auth-card-subtitle">กรุณากรอกข้อมูลเพื่อเข้าสู่ระบบ หรือสร้างบัญชีผู้ใช้ใหม่</p>
                     </div>
+
+                    <!-- Why the person was sent here (sessionStorage login_notice). Above the tabs: seen on both "เข้าสู่ระบบ" and "ลงทะเบียนสมาชิก" -->
+                    <p id="login-notice" class="login-notice" role="status"></p>
 
                     <!-- Segmented Switcher -->
                     <div class="auth-segmented-tabs" role="tablist">
@@ -738,7 +738,7 @@
                         <div class="modern-form-group">
                             <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:5px;">
                                 <label class="modern-form-label" for="login-password" style="margin-bottom:0;">รหัสผ่าน <span class="req-mark" aria-hidden="true">*</span></label>
-                                <a href="#" class="forgot-password-link" onclick="alert('กรุณาติดต่อผู้ดูแลระบบเพื่อรีเซ็ตรหัสผ่าน'); return false;" style="font-size: 1rem; color:var(--primary); font-weight:600; text-decoration:underline;">ลืมรหัสผ่าน?</a>
+                                <button type="button" class="forgot-password-link" id="forgot-open" onclick="openForgotFlow()">ลืมรหัสผ่าน?</button>
                             </div>
                             <div class="input-icon-wrapper">
                                 <span class="input-leading-icon" aria-hidden="true">
@@ -770,8 +770,12 @@
                         <p class="form-required-note">ช่องที่มีเครื่องหมาย <span aria-hidden="true">*</span> จำเป็นต้องกรอก</p>
                         <p id="voice-input-note" class="form-voice-note" data-voice-input-note hidden>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
-                            <span>กดปุ่มไมค์ท้ายช่องชื่อ เพื่อพูดแทนการพิมพ์ได้ เสียงของคุณจะถูกส่งไปแปลงเป็นข้อความผ่านบริการของเบราว์เซอร์ (เช่น Google) ตลาดใจไม่เก็บเสียงไว้ เก็บเฉพาะข้อความที่อยู่ในช่อง</span>
+                            <span>กดปุ่มไมค์ท้ายช่องชื่อเพื่อพูดแทนการพิมพ์ ตลาดใจไม่เก็บเสียงของคุณ</span>
                         </p>
+                        <details class="form-voice-more" data-voice-input-note hidden>
+                            <summary>เสียงถูกส่งไปที่ไหน</summary>
+                            <p>เสียงจะถูกส่งไปแปลงเป็นข้อความผ่านบริการของเบราว์เซอร์ (เช่น Google) ตลาดใจเก็บเฉพาะข้อความที่อยู่ในช่อง</p>
+                        </details>
 
                         <!-- Account type: real radio buttons, arrow keys move between them -->
                         <fieldset class="modern-form-group role-fieldset">
@@ -787,8 +791,8 @@
                                 <label id="role-card-seller" class="role-card-option">
                                     <input type="radio" id="reg-role-seller" value="seller" class="role-card-radio" aria-describedby="reg-role-seller-desc" onchange="onRoleChange('seller')">
                                     <span>
-                                        <span class="role-card-text">ช่างฝีมือ<wbr><span class="nowrap">ผู้ที่มีความพิการ</span></span>
-                                        <span class="role-card-desc" id="reg-role-seller-desc">เปิดร้านขายงานคราฟต์</span>
+                                        <span class="role-card-text">ช่างฝีมือ / องค์กร</span>
+                                        <span class="role-card-desc" id="reg-role-seller-desc">ผู้ที่มีความพิการหรือองค์กรที่ขายผลงานของผู้ที่มีความพิการ</span>
                                     </span>
                                 </label>
                             </div>
@@ -800,7 +804,7 @@
                                 <span class="input-leading-icon" aria-hidden="true">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
                                 </span>
-                                <input type="text" id="reg-fullname" data-voice-input class="modern-input" required placeholder="เช่น สมชาย ใจดี" autocomplete="name" aria-describedby="reg-fullname-hint reg-fullname-error">
+                                <input type="text" id="reg-fullname" data-voice-input class="modern-input" required autocomplete="name" aria-describedby="reg-fullname-hint reg-fullname-error">
                             </div>
                             <p id="reg-fullname-hint" class="field-hint">เช่น สมชาย ใจดี</p>
                             <p id="reg-fullname-error" class="field-error"></p>
@@ -826,7 +830,7 @@
                                 </span>
                                 <input type="tel" inputmode="tel" autocomplete="tel" data-max-digits="10" id="reg-phone" class="modern-input" placeholder="0812345678" aria-describedby="reg-phone-hint reg-phone-error">
                             </div>
-                            <p id="reg-phone-hint" class="field-hint">ตัวเลข 10 หลัก เช่น 0812345678</p>
+                            <p id="reg-phone-hint" class="field-hint">ตัวเลข 10 หลัก แนะนำให้ใส่ไว้ ผู้ดูแลระบบใช้เบอร์นี้ติดต่อกลับเมื่อคุณลืมรหัสผ่าน</p>
                             <p id="reg-phone-error" class="field-error"></p>
                         </div>
 
@@ -878,19 +882,23 @@
 
                             <div class="seller-goal-grid">
                                 <div class="seller-field">
-                                    <label class="modern-form-label" for="reg-goal-title">เป้าหมายที่ต้องการพัฒนา</label>
-                                    <input type="text" id="reg-goal-title" data-voice-input class="seller-input" placeholder="เช่น ซื้อเครื่องตัดไม้ไผ่" aria-describedby="reg-goal-title-hint">
-                                    <p id="reg-goal-title-hint" class="field-hint">เช่น ซื้อเครื่องตัดไม้ไผ่</p>
+                                    <label class="modern-form-label" for="reg-goal-title">เป้าหมาย (ไม่บังคับ)</label>
+                                    <input type="text" id="reg-goal-title" data-voice-input class="seller-input" maxlength="200" placeholder="เช่น ซื้อเครื่องตัดไม้ไผ่" aria-describedby="reg-goal-title-hint reg-goal-title-error">
+                                    <p id="reg-goal-title-hint" class="field-hint">ผู้ซื้อจะเห็นเป้าหมายนี้ในหน้าร้าน ตั้งหรือแก้ภายหลังได้</p>
+                                    <p id="reg-goal-title-error" class="field-error"></p>
                                 </div>
                                 <div class="seller-field">
-                                    <label class="modern-form-label" for="reg-goal-target">เป้าหมาย (บาท)</label>
-                                    <input type="number" id="reg-goal-target" class="seller-input" value="20000" min="0" inputmode="numeric">
+                                    <label class="modern-form-label" for="reg-goal-target">ยอดเงิน (บาท)</label>
+                                    <input type="number" id="reg-goal-target" class="seller-input" min="1000" step="any" inputmode="numeric" placeholder="เช่น 5000" aria-describedby="reg-goal-target-error">
+                                    <p id="reg-goal-target-error" class="field-error"></p>
                                 </div>
                             </div>
 
                             <fieldset class="reg-docs" aria-describedby="reg-docs-help">
                                 <legend class="reg-docs-title">เอกสารยืนยันตัวตน</legend>
                                 <p id="reg-docs-help" class="reg-docs-help">ผู้ดูแลระบบใช้ตรวจสอบก่อนอนุมัติร้านค้า ไม่แสดงต่อสาธารณะ · รองรับ PDF, JPG, PNG, WebP ไม่เกิน 5 MB ต่อไฟล์</p>
+
+                                <p id="reg-org-hint" class="reg-docs-help">สมัครในนามองค์กร: เลือก "องค์กรสำหรับผู้ที่มีความพิการ" ในช่องกลุ่มความพิการด้านบน แล้วแนบหนังสือรับรองการจดทะเบียนองค์กรแทนบัตร</p>
 
                                 <div class="reg-doc-field">
                                     <label for="reg-id-document"><span id="reg-id-document-label">บัตรประจำตัวคนพิการ</span> <span class="req-mark" aria-hidden="true">*</span></label>
@@ -919,7 +927,7 @@
 
                         <div class="consent-check">
                             <input type="checkbox" id="reg-accept-terms" required aria-describedby="reg-accept-terms-error">
-                            <label for="reg-accept-terms">ฉันยอมรับเงื่อนไขการใช้งานและรับทราบ <a href="/privacy" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว<span class="sr-only"> (เปิดในแท็บใหม่)</span></a> <span class="req-mark" aria-hidden="true">*</span></label>
+                            <label for="reg-accept-terms">ฉันอ่านและรับทราบ <a href="/privacy" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว<span class="sr-only"> (เปิดในแท็บใหม่)</span></a> <span class="req-mark" aria-hidden="true">*</span></label>
                         </div>
                         <p id="reg-accept-terms-error" class="field-error"></p>
 
@@ -939,7 +947,7 @@
                         <div class="demo-chips-grid">
                             <!-- Admin -->
                             <button type="button" onclick="quickLogin('admin')" class="demo-chip-card" title="เข้าสู่ระบบในฐานะผู้ดูแลระบบ">
-                                <div class="demo-avatar-circle" style="background:var(--color-info-soft); color:var(--color-info);">
+                                <div class="demo-avatar-circle">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                                 </div>
                                 <div class="demo-chip-info">
@@ -950,7 +958,7 @@
 
                             <!-- Buyer -->
                             <button type="button" onclick="quickLogin('buyer')" class="demo-chip-card" title="เข้าสู่ระบบในฐานะผู้สนับสนุน">
-                                <div class="demo-avatar-circle" style="background:var(--color-warning-bg); color:var(--color-accent);">
+                                <div class="demo-avatar-circle">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
                                 </div>
                                 <div class="demo-chip-info">
@@ -961,48 +969,114 @@
 
                             <!-- Seller Somchai -->
                             <button type="button" onclick="quickLogin('seller_visual')" class="demo-chip-card" title="เข้าสู่ระบบในฐานะครูสมชาย">
-                                <div class="demo-avatar-circle" style="background:var(--color-success-soft); color:var(--color-success);">
+                                <div class="demo-avatar-circle">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                                 </div>
                                 <div class="demo-chip-info">
                                     <span class="demo-chip-name">ครูสมชาย</span>
-                                    <span class="demo-chip-role">ช่างจักสานสายตา</span>
+                                    <span class="demo-chip-role">ช่างฝีมือผู้บกพร่องทางการมองเห็น</span>
                                 </div>
                             </button>
 
                             <!-- Seller Wilai -->
                             <button type="button" onclick="quickLogin('seller_hearing')" class="demo-chip-card" title="เข้าสู่ระบบในฐานะคุณวิไลพร">
-                                <div class="demo-avatar-circle" style="background:var(--color-surface-alt); color:#9d174d;">
+                                <div class="demo-avatar-circle">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"></path></svg>
                                 </div>
                                 <div class="demo-chip-info">
                                     <span class="demo-chip-name">คุณวิไลพร</span>
-                                    <span class="demo-chip-role">ช่างทอผ้าหูหนวก</span>
+                                    <span class="demo-chip-role">ช่างฝีมือผู้บกพร่องทางการได้ยิน</span>
                                 </div>
                             </button>
 
                             <!-- Seller Ekkachai -->
                             <button type="button" onclick="quickLogin('seller_physical')" class="demo-chip-card" title="เข้าสู่ระบบในฐานะช่างเอกชัย">
-                                <div class="demo-avatar-circle" style="background:var(--color-surface-alt); color:var(--color-error);">
+                                <div class="demo-avatar-circle">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
                                 </div>
                                 <div class="demo-chip-info">
                                     <span class="demo-chip-name">ช่างเอกชัย</span>
-                                    <span class="demo-chip-role">งานไม้วีลแชร์</span>
+                                    <span class="demo-chip-role">ช่างฝีมือผู้บกพร่องทางร่างกาย</span>
                                 </div>
                             </button>
 
                             <!-- Seller: organization store (works of autistic youth) -->
                             <button type="button" onclick="quickLogin('seller_organization')" class="demo-chip-card" title="เข้าสู่ระบบในฐานะร้านขององค์กร">
-                                <div class="demo-avatar-circle" style="background:var(--color-info-soft); color:var(--color-info);">
+                                <div class="demo-avatar-circle">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path><circle cx="11" cy="11" r="2"></circle></svg>
                                 </div>
                                 <div class="demo-chip-info">
                                     <span class="demo-chip-name">ร้านขององค์กร</span>
-                                    <span class="demo-chip-role">องค์กรเพื่อผู้ที่มีความพิการ</span>
+                                    <span class="demo-chip-role">องค์กรสำหรับผู้ที่มีความพิการ</span>
                                 </div>
                             </button>
                         </div>
+                    </div>
+
+                    <!-- Forgot password, step by step (login.js "Forgot password by e-mail"). Shown in place of the sign-in tabs.
+                         1 e-mail -> 2 the 6-digit code from the e-mail -> 3 new password. "ขอให้ผู้ดูแลช่วย" opens the admin way (#forgot-dialog) -->
+                    <div id="fp-flow" class="fp-flow" hidden>
+                        <div class="fp-top">
+                            <button type="button" class="fp-back" id="fp-back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="15 18 9 12 15 6"></polyline></svg><span id="fp-back-label">กลับไปหน้าเข้าสู่ระบบ</span></button>
+                            <p class="fp-progress" id="fp-progress">ขั้นที่ 1 จาก 3</p>
+                        </div>
+
+                        <section id="fp-step-email" class="fp-step" aria-labelledby="fp-email-title">
+                            <h1 id="fp-email-title" class="auth-card-title" tabindex="-1">ลืมรหัสผ่าน</h1>
+                            <p class="auth-card-subtitle">กรอกอีเมลที่ใช้สมัคร เราจะส่งรหัส 6 หลักไปทางอีเมล เพื่อใช้ตั้งรหัสผ่านใหม่</p>
+                            <form id="fp-email-form" novalidate>
+                                <div class="modern-form-group">
+                                    <label class="modern-form-label" for="fp-email">อีเมล <span class="req-mark" aria-hidden="true">*</span></label>
+                                    <div class="input-icon-wrapper">
+                                        <input type="email" id="fp-email" class="modern-input" style="padding-left:14px;" required placeholder="name@example.com" autocomplete="email" aria-describedby="fp-email-error">
+                                    </div>
+                                    <p id="fp-email-error" class="field-error"></p>
+                                </div>
+                                <p id="fp-email-form-error" class="report-error" role="alert"></p>
+                                <button type="submit" class="btn-auth-submit">ส่งรหัสทางอีเมล</button>
+                            </form>
+                            <p class="fp-alt"><button type="button" class="fp-link" id="fp-have-code">มีรหัส 6 หลักจากอีเมลแล้ว</button></p>
+                            <p class="fp-alt">เข้าอีเมลไม่ได้? <button type="button" class="fp-link" data-fp-admin>ขอให้ผู้ดูแลระบบช่วย</button></p>
+                        </section>
+
+                        <section id="fp-step-code" class="fp-step" aria-labelledby="fp-code-title" hidden>
+                            <h1 id="fp-code-title" class="auth-card-title" tabindex="-1">กรอกรหัสยืนยัน</h1>
+                            <p class="auth-card-subtitle" id="fp-code-sent">เราส่งรหัส 6 หลักไปที่ <strong id="fp-code-email" class="fp-email-shown"></strong> แล้ว รหัสใช้ได้ 15 นาที</p>
+                            <form id="fp-code-form" novalidate>
+                                <div class="modern-form-group">
+                                    <label class="modern-form-label" for="fp-code">รหัส 6 หลัก <span class="req-mark" aria-hidden="true">*</span></label>
+                                    <!-- One real field (type, paste and screen readers work as usual), drawn as 6 boxes -->
+                                    <div class="otp-box">
+                                        <input type="text" id="fp-code" class="otp-input" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false" aria-describedby="fp-code-hint fp-code-error">
+                                        <div class="otp-cells" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                                    </div>
+                                    <p id="fp-code-hint" class="field-hint">ตัวเลข 6 หลัก ถ้าไม่เห็นอีเมล ให้ดูในโฟลเดอร์จดหมายขยะ</p>
+                                    <p id="fp-code-error" class="field-error"></p>
+                                </div>
+                                <p class="fp-resend">ยังไม่ได้รับรหัส? <button type="button" class="fp-link" id="fp-resend" aria-disabled="true">ส่งรหัสใหม่ได้ใน 60 วินาที</button></p>
+                                <p id="fp-code-status" class="fp-status" role="status"></p>
+                                <button type="submit" class="btn-auth-submit">ถัดไป</button>
+                            </form>
+                            <p class="fp-alt">เข้าอีเมลไม่ได้? <button type="button" class="fp-link" data-fp-admin>ขอให้ผู้ดูแลระบบช่วย</button></p>
+                        </section>
+
+                        <section id="fp-step-password" class="fp-step" aria-labelledby="fp-password-title" hidden>
+                            <h1 id="fp-password-title" class="auth-card-title" tabindex="-1">ตั้งรหัสผ่านใหม่</h1>
+                            <p class="auth-card-subtitle">รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร ใช้ตัวอักษร ตัวเลข และสัญลักษณ์ผสมกันจะปลอดภัยกว่า</p>
+                            <form id="fp-password-form" novalidate>
+                                <input type="email" id="fp-username" autocomplete="username" hidden>
+                                <div class="modern-form-group">
+                                    <label class="modern-form-label" for="fp-password">รหัสผ่านใหม่ <span class="req-mark" aria-hidden="true">*</span></label>
+                                    <div class="input-icon-wrapper">
+                                        <input type="password" id="fp-password" class="modern-input" style="padding-left:14px;" required autocomplete="new-password" aria-describedby="fp-password-error">
+                                        <button type="button" class="btn-password-toggle" onclick="togglePasswordVisibility('fp-password', this)" aria-label="แสดงรหัสผ่าน" aria-pressed="false" aria-controls="fp-password"></button>
+                                    </div>
+                                    <p id="fp-password-error" class="field-error"></p>
+                                </div>
+                                <p id="fp-password-form-error" class="report-error" role="alert"></p>
+                                <button type="submit" class="btn-auth-submit">บันทึกรหัสผ่านใหม่</button>
+                            </form>
+                        </section>
                     </div>
 
                 </section>
@@ -1013,19 +1087,81 @@
     <!-- Footer -->
     <footer class="site-footer">
         <div class="container">
-            <div class="footer-bottom-bar">
-                <div class="footer-copyright">
-                    © 2026 ตลาดใจ (TaladJai) Marketplace. IT 2569/WEB06 มหาวิทยาลัยขอนแก่น
-                </div>
-                <div class="footer-legal-links">
-                    <a href="/complaints.html">แจ้งเรื่องร้องเรียน</a>
-                    <a href="/terms.html">ข้อกำหนดการใช้งาน</a>
-                    <a href="/privacy">นโยบายความเป็นส่วนตัว</a>
-                    <span>WCAG 2.1 Level AA Compliant</span>
-                </div>
+            <div class="footer-bottom">
+                <div>© 2569 ตลาดใจ (TaladJai) - IT 2569/WEB06 มหาวิทยาลัยขอนแก่น</div>
+                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>
+
+    <!-- Forgot password, the admin way (fallback from the step-by-step page): ask an admin for a one-time code, then set a new password with it -->
+    <dialog id="forgot-dialog" class="report-dialog" aria-labelledby="forgot-title">
+        <h2 id="forgot-title" tabindex="-1">ลืมรหัสผ่าน</h2>
+        <form id="forgot-form" onsubmit="handleForgotRequest(event)" novalidate>
+            <ol class="forgot-steps">
+                <li>กรอกอีเมลที่ใช้สมัคร แล้วส่งคำขอ</li>
+                <li>ผู้ดูแลระบบติดต่อกลับตามช่องทางที่คุณเลือก เพื่อยืนยันตัวตนและแจ้งรหัส 8 ตัว (ใช้ได้ 30 นาที)</li>
+                <li>กลับมาที่นี่เพื่อตั้งรหัสผ่านใหม่</li>
+            </ol>
+            <p class="field-hint">ถ้าบัญชีไม่มีเบอร์โทรศัพท์ ให้เลือกอีเมล ผู้ดูแลจะตอบกลับทางอีเมลที่ใช้สมัครเท่านั้น</p>
+                <div class="modern-form-group">
+                    <label class="modern-form-label" for="forgot-email">อีเมล <span class="req-mark" aria-hidden="true">*</span></label>
+                    <div class="input-icon-wrapper">
+                        <input type="email" id="forgot-email" class="modern-input" style="padding-left:14px;" required placeholder="name@example.com" autocomplete="email" aria-describedby="forgot-email-error">
+                        
+                    </div>
+                    
+                    <p id="forgot-email-error" class="field-error"></p>
+                </div>
+                <fieldset class="forgot-contact">
+                    <legend class="modern-form-label">ให้ติดต่อกลับทางไหน</legend>
+                    <label><input type="radio" name="contact_by" value="call" checked> โทรศัพท์</label>
+                    <label><input type="radio" name="contact_by" value="sms"> ข้อความ SMS (ไม่ต้องคุยโทรศัพท์)</label>
+                    <label><input type="radio" name="contact_by" value="email"> อีเมล (ผู้ดูแลตอบกลับทางอีเมลที่ใช้สมัคร)</label>
+                </fieldset>
+            <p id="forgot-form-status" class="report-dialog-target" role="status"></p>
+            <p id="forgot-form-error" class="report-error" role="alert"></p>
+            <div class="report-actions">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('forgot-dialog').close()">ปิด</button>
+                <button type="button" class="btn btn-outline" onclick="showForgotStep('reset-form')">มีรหัสแล้ว</button>
+                <button type="submit" class="btn btn-primary">ส่งคำขอ</button>
+            </div>
+        </form>
+        <form id="reset-form" onsubmit="handleResetPassword(event)" novalidate hidden>
+                <div class="modern-form-group">
+                    <label class="modern-form-label" for="reset-email">อีเมล <span class="req-mark" aria-hidden="true">*</span></label>
+                    <div class="input-icon-wrapper">
+                        <input type="email" id="reset-email" class="modern-input" style="padding-left:14px;" required placeholder="name@example.com" autocomplete="email" aria-describedby="reset-email-error">
+                        
+                    </div>
+                    
+                    <p id="reset-email-error" class="field-error"></p>
+                </div>
+                <div class="modern-form-group">
+                    <label class="modern-form-label" for="reset-code">รหัสจากผู้ดูแลระบบ <span class="req-mark" aria-hidden="true">*</span></label>
+                    <div class="input-icon-wrapper">
+                        <input type="text" id="reset-code" class="modern-input" style="padding-left:14px;" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX" aria-describedby="reset-code-hint reset-code-error">
+                        
+                    </div>
+                    <p id="reset-code-hint" class="field-hint">ตัวอักษรและตัวเลข 8 ตัว พิมพ์เล็กหรือใหญ่ก็ได้</p>
+                    <p id="reset-code-error" class="field-error"></p>
+                </div>
+                <div class="modern-form-group">
+                    <label class="modern-form-label" for="reset-password">รหัสผ่านใหม่ <span class="req-mark" aria-hidden="true">*</span></label>
+                    <div class="input-icon-wrapper">
+                        <input type="password" id="reset-password" class="modern-input" style="padding-left:14px;" required autocomplete="new-password" aria-describedby="reset-password-hint reset-password-error">
+                        <button type="button" class="btn-password-toggle" onclick="togglePasswordVisibility('reset-password', this)" aria-label="แสดงรหัสผ่าน" aria-pressed="false" aria-controls="reset-password"></button>
+                    </div>
+                    <p id="reset-password-hint" class="field-hint">อย่างน้อย 8 ตัวอักษร</p>
+                    <p id="reset-password-error" class="field-error"></p>
+                </div>
+            <p id="reset-form-error" class="report-error" role="alert"></p>
+            <div class="report-actions">
+                <button type="button" class="btn btn-outline" onclick="showForgotStep('forgot-form')">ย้อนกลับ</button>
+                <button type="submit" class="btn btn-primary">ตั้งรหัสผ่านใหม่</button>
+            </div>
+        </form>
+    </dialog>
 
     <script src="/js/format.js"></script>
     <script src="/js/api.js"></script>
@@ -1033,6 +1169,7 @@
     <script src="/js/accessibility.js"></script>
     <script src="/js/chatbot.js"></script>
     <script src="/js/main.js"></script>
+    <script src="/js/form-errors.js"></script>
     <script src="/js/login.js"></script>
     <script src="/js/home-search.js"></script>
 </body>

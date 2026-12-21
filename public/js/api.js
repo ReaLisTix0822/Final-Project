@@ -28,6 +28,11 @@ const API = {
         return headers;
     },
 
+    // Nothing the person typed is wrong: forms show this above the form, not under a field
+    connectionError(message) {
+        return Object.assign(new Error(message), { isConnection: true });
+    },
+
     async request(endpoint, options = {}) {
         const url = `${this.baseUrl}${endpoint}`;
         const headers = {
@@ -46,12 +51,18 @@ const API = {
         };
 
         try {
-            const response = await fetch(url, config);
-            const data = await response.json();
+            let response;
+            try {
+                response = await fetch(url, config);
+            } catch (err) {
+                if (err.name === 'AbortError') throw err;
+                throw this.connectionError('เชื่อมต่อไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต แล้วลองใหม่อีกครั้ง');
+            }
+            const data = await response.json().catch(() => null);   // e.g. an HTML error page from a proxy
 
-            if (!response.ok) {
-                const errorMsg = data.message || `เกิดข้อผิดพลาดในการเชื่อมต่อ (${response.status})`;
-                throw new Error(errorMsg);
+            if (!response.ok || data === null) {
+                if (data?.message) throw new Error(data.message);
+                throw this.connectionError(`ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งในอีกสักครู่ (รหัส ${response.status})`);
             }
 
             return data;
@@ -93,8 +104,8 @@ const API = {
         });
     },
 
-    delete(endpoint) {
-        return this.request(endpoint, { method: 'DELETE' });
+    delete(endpoint, body) {
+        return this.request(endpoint, body === undefined ? { method: 'DELETE' } : { method: 'DELETE', body: JSON.stringify(body) });
     }
 };
 

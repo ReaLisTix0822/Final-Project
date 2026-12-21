@@ -6,12 +6,16 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
+    "test": "node --test tests/*.test.js",
     "view-db": "node view-db.js",
+    "db:backup": "node scripts/db-backup.js",
+    "db:restore": "node scripts/db-restore.js",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f app",
     "docker:restart": "docker compose restart app",
-    "docker:ps": "docker compose ps"
+    "docker:ps": "docker compose ps",
+    "docker:rebuild": "docker compose build app && docker compose up -d --renew-anon-volumes app"
   },
   "keywords": [
     "marketplace",
@@ -33,6 +37,8 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^1.4.5-lts.1",
     "mysql2": "^3.9.7",
-    "sqlite3": "^5.1.7"
+    "nodemailer": "^10.6.7",
+    "sqlite3": "^5.1.7",
+    "web-push": "^4.0.0"
   }
 }

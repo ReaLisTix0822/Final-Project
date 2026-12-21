@@ -3,8 +3,8 @@
 // Toast Notifications, Cart Helpers, Layout Initializations
 // ==============================================================================
 
-// Global Toast Notification Manager
-window.showToast = function(message, type = 'info', duration = 3500) {
+// The live region has to be on the page before the first message, or screen readers may miss that message
+function getToastContainer() {
     let container = document.getElementById('toast-container');
     if (!container) {
         container = document.createElement('div');
@@ -15,6 +15,14 @@ window.showToast = function(message, type = 'info', duration = 3500) {
         container.setAttribute('aria-atomic', 'false');
         document.body.appendChild(container);
     }
+    return container;
+}
+
+// Global Toast Notification Manager
+// Long messages stay longer (about 10 letters a second, never under 6 seconds) and wait while the pointer is on them
+window.showToast = function(message, type = 'info', duration = Math.max(6000, String(message).length * 100)) {
+    const container = getToastContainer();
+    while (container.children.length > 2) container.firstElementChild.remove();      // never more than three at once
 
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
@@ -32,20 +40,30 @@ window.showToast = function(message, type = 'info', duration = 3500) {
 
     toast.innerHTML = `
         <span style="display:inline-flex; align-items:center; flex-shrink:0; color:${COLORS[kind]};">${iconSvg}</span>
-        <div style="flex-grow:1; line-height:1.4;">${message}</div>
+        <div style="flex-grow:1; line-height:1.4;"></div>
     `;
+    toast.lastElementChild.textContent = message;    // plain text: messages can hold names typed by other people
 
     container.appendChild(toast);
 
-    setTimeout(() => {
+    const hide = () => {
         toast.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(10px)';
         setTimeout(() => toast.remove(), 300);
-    }, duration);
+    };
+    let timer = setTimeout(hide, duration);
+    toast.addEventListener('mouseenter', () => clearTimeout(timer));
+    toast.addEventListener('mouseleave', () => { timer = setTimeout(hide, 2000); });
 };
 
 // Cart State Manager (Stored in LocalStorage)
+// Adding to the cart needs a signed-in account: a visitor who presses "ใส่ตะกร้า" goes to the sign-in page,
+// and the product they chose is added once they are back (CART_PENDING_KEY, applied after loadFromServer).
+// A cart filled before this rule is still merged into the account's cart after sign-in (mergeAfterLogin).
+const CART_MERGE_KEY = 'marketplace_cart_merge_pending';   // set by Auth.saveSession on a new login
+const CART_PENDING_KEY = 'cart_pending_add';                  // { item, quantity, at } chosen before signing in (this tab only)
+const CART_PENDING_MAX_AGE = 30 * 60 * 1000;                  // older choices are dropped, not added by surprise later
 const Cart = {
     getItems() {
         try {
@@ -64,7 +82,8 @@ const Cart = {
     // Mirror the local cart into the cart_items table (keepalive survives page navigation)
     syncToServer(items = this.getItems()) {
         const token = localStorage.getItem('token');
-        if (!token) return;
+        // Until the merge is done the server copy still holds items this browser has not seen: do not overwrite it
+        if (!token || localStorage.getItem(CART_MERGE_KEY)) return;
         fetch('/api/cart', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
@@ -76,6 +95,15 @@ const Cart = {
     // Local cart wins; when it is empty (e.g. after login) restore it from the server
     async loadFromServer() {
         if (!localStorage.getItem('token') || !window.API) return;
+        if (localStorage.getItem(CART_MERGE_KEY)) {
+            const added = await this.mergeAfterLogin();
+            // The merge finished late, on a checkout page: let the person review the cart before paying
+            if (added > 0 && /\/(shipping|payment)\.html$/.test(window.location.pathname)) {
+                sessionStorage.setItem('cart_merge_notice', String(added));
+                window.location.replace('/cart.html');
+            }
+            return;
+        }
         if (this.getItems().length > 0) {
             this.syncToServer();
             return;
@@ -92,24 +120,95 @@ const Cart = {
         }
     },
 
-    addItem(product, quantity = 1) {
-        const isLoggedIn = (window.Auth && Auth.isLoggedIn && Auth.isLoggedIn()) || 
-                           (typeof Auth !== 'undefined' && Auth.isLoggedIn && Auth.isLoggedIn()) || 
-                           (!!localStorage.getItem('token') && !!localStorage.getItem('user'));
-        if (!isLoggedIn) {
-            if (window.showToast) window.showToast('กรุณาเข้าสู่ระบบก่อนเพิ่มสินค้าลงในตะกร้า', 'warning');
-            setTimeout(() => window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.href)}`, 800);
-            return;
-        }
+    // Join this browser's cart with the account's cart. For a product that is in both, the larger quantity is kept:
+    // running it twice (page closed half-way, expired session) can then never double an order.
+    // Returns how many products came from the account.
+    mergeAfterLogin() {
+        this.merging = this.merging || this.runMerge().finally(() => { this.merging = null; });
+        return this.merging;
+    },
 
+    async runMerge() {
+        if (!localStorage.getItem(CART_MERGE_KEY)) return 0;
+        try {
+            const res = await API.get('/cart');
+            const items = this.getItems();   // read after the request: the cart may have changed meanwhile
+            let added = 0;
+            res.data.forEach(saved => {
+                const local = items.find(i => Number(i.id) === Number(saved.id));
+                if (local) local.quantity = Math.max(local.quantity, saved.quantity);
+                else { items.push(saved); added++; }
+            });
+            localStorage.removeItem(CART_MERGE_KEY);
+            this.saveItems(items);
+            document.dispatchEvent(new CustomEvent('cart:loaded'));
+            return added;
+        } catch (e) {
+            console.warn('[Cart] Merge failed, will retry on the next page:', e.message);
+            return 0;
+        }
+    },
+
+    // Visitors: remember the choice, then go and sign in. Returns false when nothing was added.
+    // options.goToCart: "สั่งซื้อทันที" was pressed, so the cart page opens once the product is added
+    requireLogin(product, quantity = 1, options = {}) {
+        if (window.Auth && Auth.isLoggedIn()) return true;
+        if (product) {
+            const item = { id: product.id, name: product.name, price: product.price, image_url: product.image_url, store_id: product.store_id,
+                store_name: product.store_name, disability_type: product.disability_type, stock: product.stock };
+            sessionStorage.setItem(CART_PENDING_KEY, JSON.stringify({ item, quantity, goToCart: !!options.goToCart, at: Date.now() }));
+        }
+        let name = String(product?.name || '').trim();
+        if (name.length > 40) name = name.slice(0, 40).trim() + '…';   // a long name made the message 5 lines on a phone
+        const message = !product
+            ? 'กรุณาเข้าสู่ระบบหรือสมัครสมาชิกก่อนใส่สินค้าลงตะกร้า'
+            : `กรุณาเข้าสู่ระบบหรือสมัครสมาชิกก่อนใส่สินค้าลงตะกร้า เสร็จแล้วระบบจะเพิ่ม "${name}" ลงตะกร้า${options.goToCart ? 'และพาไปหน้าตะกร้า' : ''}ให้`;
+        if (window.Auth) Auth.goToLogin(message);
+        else window.location.href = '/login.html?redirect=' + encodeURIComponent(location.pathname + location.search);
+        return false;
+    },
+
+    // Back from the sign-in page: add the product chosen before (once, and only if it is recent)
+    applyPending() {
+        const raw = sessionStorage.getItem(CART_PENDING_KEY);
+        if (!raw || !(window.Auth && Auth.isLoggedIn())) return;
+        sessionStorage.removeItem(CART_PENDING_KEY);
+        try {
+            const { item, quantity, goToCart, at } = JSON.parse(raw);
+            if (!item || !item.id || Date.now() - Number(at) >= CART_PENDING_MAX_AGE) return;
+            const added = this.addItem(item, Math.max(1, Number(quantity) || 1));
+            if (added && goToCart && !/\/cart\.html$/.test(location.pathname)) setTimeout(() => { location.href = '/cart.html'; }, 900);   // let the message be seen first
+        } catch (e) { /* broken entry: drop it */ }
+    },
+
+    // Visitors only: every card "ใส่ตะกร้า" button says, for screen readers, that it leads to the sign-in page first
+    describeForVisitors(root = document) {
+        if (window.Auth && Auth.isLoggedIn()) return;
+        let hint = document.getElementById('cart-login-hint');
+        if (!hint) {
+            hint = document.createElement('span');
+            hint.id = 'cart-login-hint';
+            hint.hidden = true;   // still read through aria-describedby
+            hint.textContent = 'ต้องเข้าสู่ระบบก่อน กดแล้วจะไปหน้าเข้าสู่ระบบ';
+            document.body.append(hint);
+        }
+        root.querySelectorAll?.('.product-purchase-btn, [data-featured-cart], [data-match-cart]').forEach(button => {
+            const ids = (button.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+            if (!ids.includes('cart-login-hint')) button.setAttribute('aria-describedby', [...ids, 'cart-login-hint'].join(' '));
+        });
+    },
+
+    addItem(product, quantity = 1, options = {}) {
+        if (!this.requireLogin(product, quantity, options)) return false;
+        const name = String(product.name || '');
         const items = this.getItems();
         const existing = items.find(i => i.id === product.id);
         const stock = Number.isFinite(Number(product.stock)) && product.stock !== null && product.stock !== undefined ? Number(product.stock) : null;
         if (stock !== null) {
             const inCart = existing ? existing.quantity : 0;
             if (stock <= 0 || inCart >= stock) {
-                window.showToast?.(stock <= 0 ? `"${product.name}" หมดสต็อกแล้ว` : `ในตะกร้ามี "${product.name}" ครบจำนวนคงเหลือ ${stock} ชิ้นแล้ว`, 'warning');
-                return;
+                window.showToast?.(stock <= 0 ? `"${name}" หมดสต็อกแล้ว` : `ในตะกร้ามี "${name}" ครบจำนวนคงเหลือ ${stock} ชิ้นแล้ว`, 'warning');
+                return false;
             }
             if (inCart + quantity > stock) {
                 quantity = stock - inCart;
@@ -134,8 +233,9 @@ const Cart = {
         }
         this.saveItems(items);
         if (window.showToast) {
-            window.showToast(`เพิ่ม "${product.name}" ลงในตะกร้าเรียบร้อยแล้ว`, 'success');
+            window.showToast(`เพิ่ม ${name} ลงตะกร้าแล้ว`, 'success');
         }
+        return true;
     },
 
     removeItem(productId) {
@@ -176,6 +276,7 @@ const Cart = {
 
     clear() {
         localStorage.removeItem('marketplace_cart');
+        localStorage.removeItem(CART_MERGE_KEY);
         this.updateBadge();
         this.syncToServer([]);
     },
@@ -188,12 +289,51 @@ const Cart = {
         return this.getItems().reduce((acc, item) => acc + (item.price * item.quantity), 0);
     },
 
+    // ---- Several stores in one cart: every store gets its own order and sends its own parcel ----
+    SHIPPING_PER_STORE: 50,   // same number as SHIPPING_COST in routes/orders.js, the server decides the real price
+
+    // [{ id, name }] in the order of the cart
+    getStores() {
+        const stores = new Map();
+        this.getItems().forEach(item => {
+            const id = Number(item.store_id) || 0;
+            if (!stores.has(id)) stores.set(id, { id, name: item.store_name || 'ร้านค้า' });
+        });
+        return [...stores.values()];
+    },
+
+    getShippingCost() {
+        return this.getStores().length * this.SHIPPING_PER_STORE;
+    },
+
+    // "ค่าจัดส่งพัสดุ (KERRY):" or "ค่าจัดส่งพัสดุ (KERRY) 2 ร้าน × ฿50:"
+    shippingLabel(carrier) {
+        const count = this.getStores().length;
+        return `ค่าจัดส่งพัสดุ (${carrier})${count > 1 ? ` ${count} ร้าน × ${TJFormat.money(this.SHIPPING_PER_STORE)}` : ''}:`;
+    },
+
+    // Explains the split before the buyer pays. Nothing is shown for a cart with one store.
+    renderStoreSplit(element, tip = 0) {
+        if (!element) return;
+        const stores = this.getStores();
+        element.hidden = stores.length < 2;
+        if (element.hidden) return;
+        // Same sharing as routes/orders.js: equal whole baht, the first store gets what is left over
+        const share = Math.floor(tip / stores.length);
+        const extra = tip - share * stores.length;
+        const tipText = !tip ? ''
+            : extra ? ` เงินสมทบแบ่งให้ ${stores.map((store, i) => `${store.name} ${TJFormat.money(share + (i ? 0 : extra))}`).join(', ')}`
+            : ` เงินสมทบแบ่งให้ร้านละ ${TJFormat.money(share)}`;
+        element.textContent = `สินค้ามาจาก ${stores.length} ร้าน จะแยกเป็น ${stores.length} คำสั่งซื้อ แต่ละร้านส่งพัสดุเอง ค่าจัดส่งร้านละ ${TJFormat.money(this.SHIPPING_PER_STORE)}${tipText}`;
+    },
+
     updateBadge() {
         const badges = document.querySelectorAll('.cart-count-badge');
         const count = this.getCount();
         badges.forEach(b => {
             b.innerText = count;
             b.style.display = count > 0 ? 'inline-flex' : 'none';
+            b.closest('a')?.setAttribute('aria-label', count > 0 ? `ตะกร้าสินค้า ${count} ชิ้น` : 'ตะกร้าสินค้า');
         });
     }
 };
@@ -373,6 +513,7 @@ function initMobileHeader() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    getToastContainer();
     renderSiteTopbar();
     initMobileHeader();
 
@@ -388,7 +529,13 @@ document.addEventListener('DOMContentLoaded', () => {
         Auth.updateAuthUI();
     }
     Cart.updateBadge();
-    Cart.loadFromServer();
+    Promise.resolve(Cart.loadFromServer()).finally(() => Cart.applyPending());   // after the account's cart is in, so nothing is overwritten
+    // Card buttons are drawn after data loads: describe them as they appear
+    Cart.describeForVisitors();
+    if (!(window.Auth && Auth.isLoggedIn()) && 'MutationObserver' in window) {
+        new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && Cart.describeForVisitors(n.parentNode || n))))
+            .observe(document.body, { childList: true, subtree: true });
+    }
 
     // 3. Initialize AI Chatbot Widget
     if (window.ChatbotWidget) {

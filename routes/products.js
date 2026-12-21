@@ -5,17 +5,49 @@ const path = require('path');
 const multer = require('multer');
 const db = require('../config/database');
 const { PUBLIC_DISABILITY_SQL } = require('../services/consent');
+const { SUPPORTER_COUNT_SQL, reviewState } = require('../services/orderRecordService');
+const { IMAGE_ALT_SQL } = require('../services/productImages');
+const { recordStock, STOCK_REASONS } = require('../services/stockService');
+const { logAdmin } = require('../services/adminLog');
 const { authenticate, authorize, optionalUserId } = require('../middleware/auth');
 const { notify } = require('../services/notificationService');
+const { cleanTags, setProductTags, getProductTags } = require('../services/productTags');
 
-// Mirror the product's main image and 3D model into product_images / product_3d_models
-async function syncProductMedia(product) {
+// Pieces in stock: a whole number from 0. undefined = not sent
+function readStock(value) {
+    if (value === undefined || value === null || value === '') return undefined;
+    const stock = Number(value);
+    if (!Number.isInteger(stock) || stock < 0 || stock > 1000000) {
+        const err = new Error('จำนวนสินค้าในสต็อกต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป');
+        err.status = 400;
+        throw err;
+    }
+    return stock;
+}
+
+// The image description the seller wrote: undefined = not sent, '' = left empty
+function readImageAlt(value) {
+    if (value === undefined || value === null) return undefined;
+    const alt = typeof value === 'string' ? value.trim() : null;
+    if (alt === null || alt.length > 255) {
+        const err = new Error('คำอธิบายรูปภาพต้องเป็นข้อความไม่เกิน 255 ตัวอักษร');
+        err.status = 400;
+        throw err;
+    }
+    return alt;
+}
+
+// Mirror the product's main image and 3D model into product_images / product_3d_models.
+// Without a description the product name is used; a description that was written stays until it is changed.
+async function syncProductMedia(product, imageAlt, oldName) {
     if (product.image_url) {
-        const main = await db.get('SELECT id FROM product_images WHERE product_id = ? AND sort_order = 0', [product.id]);
+        const main = await db.get('SELECT id, alt_text FROM product_images WHERE product_id = ? AND sort_order = 0', [product.id]);
+        const written = main && main.alt_text !== oldName ? main.alt_text : '';
+        const alt = (imageAlt === undefined ? written : imageAlt) || product.name;
         if (main) {
-            await db.run('UPDATE product_images SET image_url = ?, alt_text = ? WHERE id = ?', [product.image_url, product.name, main.id]);
+            await db.run('UPDATE product_images SET image_url = ?, alt_text = ? WHERE id = ?', [product.image_url, alt, main.id]);
         } else {
-            await db.run('INSERT INTO product_images (product_id, image_url, alt_text, sort_order) VALUES (?, ?, ?, 0)', [product.id, product.image_url, product.name]);
+            await db.run('INSERT INTO product_images (product_id, image_url, alt_text, sort_order) VALUES (?, ?, ?, 0)', [product.id, product.image_url, alt]);
         }
     }
 
@@ -99,12 +131,14 @@ router.get('/', async (req, res, next) => {
             featured,
             has_3d,
             store_id,
-            sort
+            sort,
+            tag
         } = req.query;
 
         let query = `
             SELECT 
                 p.*,
+                ${IMAGE_ALT_SQL} as image_alt,
                 c.name as category_name,
                 c.icon as category_icon,
                 s.store_name,
@@ -113,6 +147,7 @@ router.get('/', async (req, res, next) => {
                 s.support_goal_title,
                 s.support_goal_target,
                 s.support_goal_current,
+                ${SUPPORTER_COUNT_SQL} as supporter_count,
                 AVG(r.rating) as average_rating,   -- NULL when there are no reviews (no fake 5 stars)
                 COUNT(r.id) as review_count
             FROM products p
@@ -133,6 +168,13 @@ router.get('/', async (req, res, next) => {
         if (store_id) {
             query += ` AND p.store_id = ?`;
             params.push(parseInt(store_id, 10) || 0);
+        }
+
+        // ?tag=ทำมือ - products carrying this tag (product_tag_map)
+        if (typeof tag === 'string' && tag.trim()) {
+            query += ` AND EXISTS (SELECT 1 FROM product_tag_map tm JOIN product_tags tg ON tg.tag_id = tm.tag_id
+                WHERE tm.product_id = p.id AND LOWER(tg.name) = LOWER(?))`;
+            params.push(tag.replace(/\s+/g, ' ').trim());
         }
 
         if (category_id) {
@@ -209,6 +251,7 @@ router.get('/:id', async (req, res, next) => {
         const product = await db.get(`
             SELECT 
                 p.*,
+                ${IMAGE_ALT_SQL} as image_alt,
                 c.name as category_name,
                 c.icon as category_icon,
                 s.id as store_id,
@@ -219,6 +262,7 @@ router.get('/:id', async (req, res, next) => {
                 s.support_goal_title,
                 s.support_goal_target,
                 s.support_goal_current,
+                ${SUPPORTER_COUNT_SQL} as supporter_count,
                 s.province,
                 s.avatar_image as store_avatar,
                 s.cover_image as store_cover,
@@ -235,9 +279,9 @@ router.get('/:id', async (req, res, next) => {
         if (!product) {
             return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลสินค้านี้ในระบบ' });
         }
+        const viewerId = optionalUserId(req);
         // Products removed by an admin are only visible to admins and the store owner
         if (Number(product.removed_by_admin)) {
-            const viewerId = optionalUserId(req);
             const viewer = viewerId && await db.get(
                 'SELECT u.role, (SELECT user_id FROM stores WHERE id = ?) as owner_id FROM users u WHERE u.id = ?', [product.store_id, viewerId]);
             if (!viewer || (viewer.role !== 'admin' && Number(viewer.owner_id) !== Number(viewerId))) {
@@ -254,21 +298,29 @@ router.get('/:id', async (req, res, next) => {
             SELECT 
                 r.*,
                 u.full_name as buyer_name,
-                u.avatar_url as buyer_avatar
+                u.avatar_url as buyer_avatar,
+                (SELECT COUNT(*) FROM review_votes v WHERE v.review_id = r.id) as helpful_count,
+                (SELECT COUNT(*) FROM review_votes v WHERE v.review_id = r.id AND v.user_id = ?) as my_votes
             FROM reviews r
             JOIN users u ON r.buyer_id = u.id
             WHERE r.product_id = ? AND r.status = 'approved'
             ORDER BY r.created_at DESC
-        `, [productId]);
+        `, [viewerId || 0, productId]);
+        // "Helpful" votes (review_votes): the count and whether the viewer voted
+        for (const review of reviews) {
+            review.helpful_count = Number(review.helpful_count) || 0;
+            review.voted_by_me = Number(review.my_votes) > 0;
+            delete review.my_votes;
+        }
 
         const images = await db.all('SELECT id, image_url, alt_text, sort_order FROM product_images WHERE product_id = ? ORDER BY sort_order ASC, id ASC', [productId]);
         const model3d = await db.get('SELECT model_url, status, source_image_count, updated_at FROM product_3d_models WHERE product_id = ?', [productId]);
 
         // Fetch related products from same store
         const relatedProducts = await db.all(`
-            SELECT id, name, price, image_url, model_3d_url
-            FROM products
-            WHERE store_id = ? AND id != ? AND is_active = 1
+            SELECT p.id, p.name, p.price, p.image_url, p.model_3d_url, ${IMAGE_ALT_SQL} as image_alt
+            FROM products p
+            WHERE p.store_id = ? AND p.id != ? AND p.is_active = 1
             LIMIT 4
         `, [product.store_id, productId]);
 
@@ -279,6 +331,8 @@ router.get('/:id', async (req, res, next) => {
                 images,
                 model_3d: model3d,
                 reviews,
+                tags: await getProductTags(productId),
+                review_state: await reviewState(viewerId, productId),   // may this visitor write a review?
                 relatedProducts
             }
         });
@@ -288,9 +342,28 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/products (Seller only)
+// GET /api/products/:id/stock-history - Why the stock changed (the store's owner and admins)
+router.get('/:id/stock-history', authenticate, authorize('seller', 'admin'), async (req, res, next) => {
+    try {
+        const product = await db.get('SELECT id, name, stock, store_id FROM products WHERE id = ?', [parseInt(req.params.id, 10) || 0]);
+        if (!product) return res.status(404).json({ success: false, message: 'ไม่พบสินค้า' });
+        if (req.user.role !== 'admin' && (!req.store || product.store_id !== req.store.id)) {
+            return res.status(403).json({ success: false, message: 'ดูได้เฉพาะสินค้าในร้านของคุณ' });
+        }
+        const rows = await db.all(`SELECT movement_id, change_qty, stock_after, reason, order_id, created_at
+            FROM stock_movements WHERE product_id = ? ORDER BY movement_id DESC LIMIT 100`, [product.id]);
+        res.json({ success: true, product: { id: product.id, name: product.name, stock: Number(product.stock) }, data: rows.map(row => ({ ...row, reason_label: STOCK_REASONS[row.reason] })) });
+    } catch (err) {
+        next(err);
+    }
+});
+
 router.post('/', authenticate, authorize('seller', 'admin'), async (req, res, next) => {
     try {
         const { category_id, name, story, description, price, stock, image_url, model_3d_url, dimensions, weight, is_featured } = req.body;
+        const imageAlt = readImageAlt(req.body.image_alt);
+        const newStock = readStock(stock);
+        const tags = cleanTags(req.body.tags);
 
         if (!req.store && req.user.role !== 'admin') {
             return res.status(400).json({ success: false, message: 'ไม่พบข้อมูลร้านค้าของคุณ' });
@@ -302,26 +375,31 @@ router.post('/', authenticate, authorize('seller', 'admin'), async (req, res, ne
             return res.status(400).json({ success: false, message: 'กรุณากรอกข้อมูลสินค้าให้ครบถ้วน (ชื่อ, ราคา, หมวดหมู่, รูปภาพ)' });
         }
 
-        const result = await db.run(`
-            INSERT INTO products (store_id, category_id, name, story, description, price, stock, image_url, model_3d_url, dimensions, weight, is_featured, is_active)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-        `, [
-            storeId,
-            category_id,
-            name,
-            story || '',
-            description || '',
-            parseFloat(price),
-            parseInt(stock, 10) || 10,
-            image_url,
-            model_3d_url || null,
-            dimensions || '',
-            weight || '',
-            is_featured ? 1 : 0
-        ]);
+        const productId = await db.withTransaction(async () => {
+            const { insertId } = await db.run(`
+                INSERT INTO products (store_id, category_id, name, story, description, price, stock, image_url, model_3d_url, dimensions, weight, is_featured, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            `, [
+                storeId,
+                category_id,
+                name,
+                story || '',
+                description || '',
+                parseFloat(price),
+                newStock ?? 10,
+                image_url,
+                model_3d_url || null,
+                dimensions || '',
+                weight || '',
+                is_featured ? 1 : 0
+            ]);
+            await recordStock(insertId, newStock ?? 10, 'initial', { userId: req.user.id });
+            await setProductTags(insertId, tags);
+            return insertId;
+        });
 
-        const newProduct = await db.get('SELECT * FROM products WHERE id = ?', [result.insertId]);
-        await syncProductMedia(newProduct);
+        const newProduct = await db.get('SELECT * FROM products WHERE id = ?', [productId]);
+        await syncProductMedia(newProduct, imageAlt);
 
         // Tell the store's followers about the new product
         const store = await db.get('SELECT store_name FROM stores WHERE id = ?', [storeId]);
@@ -346,6 +424,9 @@ router.put('/:id', authenticate, authorize('seller', 'admin'), async (req, res, 
     try {
         const productId = parseInt(req.params.id, 10);
         const { category_id, name, story, description, price, stock, image_url, model_3d_url, dimensions, weight, is_featured, is_active } = req.body;
+        const imageAlt = readImageAlt(req.body.image_alt);
+        const newStock = readStock(stock);
+        const tags = req.body.tags === undefined ? undefined : cleanTags(req.body.tags);   // no tags sent = keep the old ones
 
         const product = await db.get('SELECT * FROM products WHERE id = ?', [productId]);
         if (!product) {
@@ -359,40 +440,50 @@ router.put('/:id', authenticate, authorize('seller', 'admin'), async (req, res, 
             return res.status(403).json({ success: false, message: `สินค้านี้ถูกผู้ดูแลระบบนำออก (${product.removal_reason || 'ไม่ระบุเหตุผล'}) แก้ไขหรือเปิดขายไม่ได้ กรุณาส่งเรื่องร้องเรียนหากต้องการอุทธรณ์` });
         }
 
-        await db.run(`
-            UPDATE products SET
-                category_id = COALESCE(?, category_id),
-                name = COALESCE(?, name),
-                story = COALESCE(?, story),
-                description = COALESCE(?, description),
-                price = COALESCE(?, price),
-                stock = COALESCE(?, stock),
-                image_url = COALESCE(?, image_url),
-                model_3d_url = COALESCE(?, model_3d_url),
-                dimensions = COALESCE(?, dimensions),
-                weight = COALESCE(?, weight),
-                is_featured = COALESCE(?, is_featured),
-                is_active = COALESCE(?, is_active),
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-        `, [
-            category_id,
-            name,
-            story,
-            description,
-            price ? parseFloat(price) : null,
-            stock !== undefined ? parseInt(stock, 10) : null,
-            image_url,
-            model_3d_url,
-            dimensions,
-            weight,
-            is_featured !== undefined ? (is_featured ? 1 : 0) : null,
-            is_active !== undefined ? (is_active ? 1 : 0) : null,
-            productId
-        ]);
+        await db.withTransaction(async () => {
+            // Lock the row first, so a sale at the same moment is not mixed up with this change
+            await db.run('UPDATE products SET id = id WHERE id = ?', [productId]);
+            const before = await db.get('SELECT stock FROM products WHERE id = ?', [productId]);
+            await db.run(`
+                UPDATE products SET
+                    category_id = COALESCE(?, category_id),
+                    name = COALESCE(?, name),
+                    story = COALESCE(?, story),
+                    description = COALESCE(?, description),
+                    price = COALESCE(?, price),
+                    stock = COALESCE(?, stock),
+                    image_url = COALESCE(?, image_url),
+                    model_3d_url = COALESCE(?, model_3d_url),
+                    dimensions = COALESCE(?, dimensions),
+                    weight = COALESCE(?, weight),
+                    is_featured = COALESCE(?, is_featured),
+                    is_active = COALESCE(?, is_active),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+            `, [
+                category_id,
+                name,
+                story,
+                description,
+                price ? parseFloat(price) : null,
+                newStock ?? null,
+                image_url,
+                model_3d_url,
+                dimensions,
+                weight,
+                is_featured !== undefined ? (is_featured ? 1 : 0) : null,
+                is_active !== undefined ? (is_active ? 1 : 0) : null,
+                productId
+            ]);
+            if (newStock !== undefined && newStock !== Number(before.stock)) {
+                await recordStock(productId, newStock - Number(before.stock), 'adjust', { userId: req.user.id });
+            }
+            if (tags !== undefined) await setProductTags(productId, tags);
+        });
 
         const updated = await db.get('SELECT * FROM products WHERE id = ?', [productId]);
-        await syncProductMedia(updated);
+        await syncProductMedia(updated, imageAlt, product.name);
+        if (req.user.role === 'admin') await logAdmin(req, 'product_edit', productId, updated.name);
         res.json({ success: true, message: 'บันทึกการแก้ไขสินค้าเรียบร้อยแล้ว', data: updated });
     } catch (err) {
         next(err);
@@ -423,6 +514,7 @@ router.delete('/:id', authenticate, authorize('seller', 'admin'), async (req, re
         }
 
         await db.run('DELETE FROM products WHERE id = ?', [productId]);
+        if (req.user.role === 'admin') await logAdmin(req, 'product_delete', productId, product.name);
         res.json({ success: true, message: 'ลบสินค้าเรียบร้อยแล้ว' });
     } catch (err) {
         next(err);

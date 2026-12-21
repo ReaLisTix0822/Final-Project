@@ -1088,7 +1088,8 @@ body.seller-body {
 
 .dash-goal-left {
     flex: 1;
-    min-width: 280px;
+    min-width: min(280px, 100%);
+    overflow-wrap: anywhere;
 }
 
 .dash-goal-badge {
@@ -1618,7 +1619,7 @@ body.seller-body {
 .inventory-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 1.5rem; }
 .inventory-card { padding: 18px 16px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--color-surface); color: var(--text-main); text-align: left; font: inherit; box-shadow: var(--shadow-sm); min-width: 0; }
 .inventory-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.inventory-card-heading h3 { font-size: 1rem; line-height: 1.5; color: var(--text-muted); font-weight: 700; margin: 0; }
+:is(.inventory-card-heading h2, .inventory-card-heading h3) { font-size: 1rem; line-height: 1.5; color: var(--text-muted); font-weight: 700; margin: 0; }
 .inventory-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 7px; background: var(--color-primary-soft); }
 .inventory-icon svg { width: 20px; height: 20px; }
 .inventory-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px; margin: 10px 0 3px; }
@@ -1716,3 +1717,23 @@ body.seller-body {
 
 /* The loading line keeps its height after the text clears, so the order list below does not jump up */
 #order-summary-status { min-height: 1.6em; }
+
+/* Stock history of one product (seller.js) */
+.table-action-group > * { flex-shrink: 0; white-space: nowrap; }
+.stock-history-dialog { width: min(640px, calc(100vw - 32px)); }
+.stock-history-scroll { max-height: 50vh; overflow: auto; margin-bottom: 1rem; }
+
+/* Seller posts: goal progress notes and store announcements (seller-posts.js) */
+.dash-post-card { margin-top: 1.5rem; }
+.dash-post-intro { margin: 0 0 1rem; font-size: 1rem; color: var(--dash-text-muted); }
+.dash-post-count { display: block; margin-top: 4px; font-size: 1rem; color: var(--dash-text-muted); }
+.dash-post-submit { min-height: 44px; padding: 10px 24px; font-weight: 700; }
+.dash-post-status { margin: 1rem 0 0; font-size: 1rem; color: var(--dash-text-muted); }
+.dash-post-status:empty { display: none; }
+.dash-post-list { display: flex; flex-direction: column; gap: 12px; margin: 1rem 0 0; padding: 0; list-style: none; }
+.dash-post-list li { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 12px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--color-surface); }
+.dash-post-list li > div { min-width: 0; overflow-wrap: anywhere; line-height: 1.6; }
+.dash-post-list strong { display: block; }
+.dash-post-list p { margin: 0; }
+.dash-post-list time { display: block; font-size: 1rem; color: var(--dash-text-muted); }
+.dash-post-delete { flex-shrink: 0; min-height: 44px; padding: 0 14px; }

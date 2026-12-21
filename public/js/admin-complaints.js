@@ -36,7 +36,7 @@ function renderAcmSummary() {
     document.getElementById('acm-count-done').textContent = (count('resolved') + count('closed')).toLocaleString('th-TH');
 }
 
-// Two tabs on one page: member complaints and content reports (reports are rendered by admin.js)
+// Three tabs on one page: member complaints and content reports (reports are rendered by admin.js)
 function setAcmTab(tab, focus = false) {
     document.querySelectorAll('[data-acm-tab]').forEach(btn => {
         const active = btn.dataset.acmTab === tab;
@@ -46,7 +46,7 @@ function setAcmTab(tab, focus = false) {
         if (active && focus) btn.focus();
     });
     const url = new URL(window.location.href);
-    if (tab === 'reports') url.searchParams.set('tab', 'reports'); else url.searchParams.delete('tab');
+    if (tab !== 'complaints') url.searchParams.set('tab', tab); else url.searchParams.delete('tab');
     history.replaceState(null, '', url);
 }
 
@@ -158,13 +158,77 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.querySelector('.acm-tabs').addEventListener('keydown', e => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
         e.preventDefault();
-        const current = document.querySelector('[data-acm-tab][aria-selected="true"]').dataset.acmTab;
-        setAcmTab(current === 'complaints' ? 'reports' : 'complaints', true);
+        const names = [...tabs].map(btn => btn.dataset.acmTab);
+        const at = names.indexOf(document.querySelector('[data-acm-tab][aria-selected="true"]').dataset.acmTab);
+        const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: names.length - 1 }[e.key];
+        setAcmTab(names[(next + names.length) % names.length], true);
     });
-    setAcmTab(new URLSearchParams(window.location.search).get('tab') === 'reports' ? 'reports' : 'complaints');
+    const askedTab = new URLSearchParams(window.location.search).get('tab');
+    setAcmTab(['reports', 'a11y'].includes(askedTab) ? askedTab : 'complaints');
+    document.getElementById('a11y-fb-refresh').addEventListener('click', () => loadA11yFeedback());
+    loadA11yFeedback();
     document.getElementById('acm-list').addEventListener('submit', e => {
         e.preventDefault();
         saveAcm(e.target.closest('.acm-reply-form'));
     });
     loadAcm(Number(new URLSearchParams(window.location.search).get('id')) || null);
+});
+
+// ---------- Accessibility reports (table accessibility_feedback), third tab ----------
+const A11Y_KINDS = { visual: 'การมองเห็น', hearing: 'การได้ยิน', motor: 'การใช้มือ / คีย์บอร์ด', cognitive: 'การอ่านและทำความเข้าใจ', other: 'อื่น ๆ' };
+const A11Y_STATUS = { new: 'ใหม่', in_progress: 'กำลังแก้ไข', resolved: 'แก้ไขแล้ว' };
+let a11yFeedback = [];
+
+function renderA11yFeedback() {
+    const box = document.getElementById('a11y-fb-table');
+    const open = a11yFeedback.filter(f => f.status !== 'resolved').length;
+    document.getElementById('acm-tab-count-a11y').textContent = open.toLocaleString('th-TH');
+    document.getElementById('a11y-fb-status').textContent = a11yFeedback.length
+        ? `ทั้งหมด ${a11yFeedback.length.toLocaleString('th-TH')} เรื่อง ยังไม่แก้ ${open.toLocaleString('th-TH')} เรื่อง`
+        : 'ยังไม่มีผู้แจ้งปัญหาการเข้าถึง';
+    if (!a11yFeedback.length) { box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="admin-users-scroll" role="region" aria-label="ตารางปัญหาการเข้าถึง เลื่อนแนวนอนเพื่อดูข้อมูลเพิ่มเติม" tabindex="0"><table class="admin-users-table admin-stores-table">
+        <caption class="sr-only">ปัญหาการเข้าถึงที่ผู้ใช้แจ้ง ล่าสุดอยู่บนสุด</caption>
+        <thead><tr><th scope="col">ประเภท</th><th scope="col">รายละเอียด</th><th scope="col">หน้าที่แจ้ง</th><th scope="col">ผู้แจ้ง</th><th scope="col">วันที่</th><th scope="col">สถานะ</th></tr></thead>
+        <tbody>${a11yFeedback.map(f => {
+            const id = Number(f.feedback_id);
+            const page = String(f.page_url || '/');
+            const options = Object.entries(A11Y_STATUS).map(([v, l]) => `<option value="${v}"${v === f.status ? ' selected' : ''}>${l}</option>`).join('');
+            return `<tr><td>${acmEsc(A11Y_KINDS[f.category] || f.category)}</td>
+                <td class="a11y-fb-text">${acmEsc(f.description)}</td>
+                <td>${page.startsWith('/') && !page.startsWith('//') ? `<a href="${acmEsc(page)}" target="_blank" rel="noopener">${acmEsc(page)}</a>` : acmEsc(page)}</td>
+                <td>${f.full_name ? `<strong>${acmEsc(f.full_name)}</strong><small>${acmEsc(f.email)}</small>` : 'ผู้เยี่ยมชม (ไม่ได้เข้าสู่ระบบ)'}</td>
+                <td>${acmEsc(acmDate(f.created_at))}</td>
+                <td><label class="sr-only" for="a11y-fb-status-${id}">สถานะเรื่องที่ ${id}</label>
+                    <select id="a11y-fb-status-${id}" data-feedback-id="${id}">${options}</select></td></tr>`;
+        }).join('')}</tbody></table></div>`;
+}
+
+async function loadA11yFeedback() {
+    try {
+        a11yFeedback = (await API.get('/accessibility-feedback')).data || [];
+        renderA11yFeedback();
+    } catch (err) {
+        document.getElementById('a11y-fb-status').textContent = `โหลดไม่สำเร็จ: ${err.message}`;
+    }
+}
+
+document.addEventListener('change', async e => {
+    const select = e.target.closest('select[data-feedback-id]');
+    if (!select) return;
+    const id = Number(select.dataset.feedbackId);
+    const item = a11yFeedback.find(f => Number(f.feedback_id) === id);
+    select.disabled = true;
+    try {
+        const res = await API.put(`/accessibility-feedback/${id}`, { status: select.value });
+        if (item) item.status = select.value;
+        document.getElementById('acm-tab-count-a11y').textContent = a11yFeedback.filter(f => f.status !== 'resolved').length.toLocaleString('th-TH');
+        if (window.showToast) window.showToast(res.message, 'success');
+    } catch (err) {
+        if (item) select.value = item.status;
+        if (window.showToast) window.showToast(err.message || 'บันทึกสถานะไม่สำเร็จ', 'error');
+    } finally {
+        select.disabled = false;
+        select.focus();
+    }
 });

@@ -1010,10 +1010,15 @@ const A11y = {
                         <button type="button" data-a11y-rate="1.5" aria-pressed="false">เร็ว</button>
                     </div>
                 </section>
+                <section class="a11y-group" aria-labelledby="a11y-g-feedback">
+                    <h3 id="a11y-g-feedback">พบปัญหาในการใช้งาน?</h3>
+                    <button type="button" class="a11y-reset" id="a11y-feedback-open" aria-haspopup="dialog">แจ้งปัญหาการเข้าถึง</button>
+                </section>
                 <p class="a11y-keys"><b>ปุ่มลัด:</b> <kbd>Alt</kbd>+<kbd>A</kbd> เมนูนี้ · <kbd>Alt</kbd>+<kbd>S</kbd> หยุดเสียง · <kbd>Alt</kbd>+<kbd>B</kbd> แชทบอท · <kbd>Alt</kbd>+<kbd>H</kbd> หน้าแรก · เปิด "อ่านออกเสียงตามโฟกัส" แล้วกด <kbd>Tab</kbd> เพื่อฟังทีละจุด</p>
             </div>
             <div class="a11y-menu-foot">
                 <button type="button" class="a11y-reset" id="a11y-reset">คืนค่าเริ่มต้นทั้งหมด</button>
+                <a class="a11y-statement-link" href="/accessibility.html">อ่านสิ่งที่เว็บไซต์รองรับและข้อจำกัด</a>
             </div>`;
         document.body.appendChild(panel);
         this.announceToScreenReader('');   // the live region exists before the page behind the menu is made inert
@@ -1073,6 +1078,7 @@ const A11y = {
         panel.querySelector('#a11y-stop').addEventListener('click', () => this.stopSpeech());
         panel.querySelector('#a11y-voice').addEventListener('click', () => this.toggleVoiceCommand());
         panel.querySelector('#a11y-reset').addEventListener('click', () => this.resetSettings());
+        panel.querySelector('#a11y-feedback-open').addEventListener('click', () => this.openFeedback());
         // Shadow at the edge while there is more to scroll
         const body = panel.querySelector('.a11y-menu-body');
         const edges = () => {
@@ -1085,6 +1091,102 @@ const A11y = {
         this.menuEdges = edges;
         this.updateOpeners(false);
         this.updateWidgetUI();
+    },
+
+    // "แจ้งปัญหาการเข้าถึง" (table accessibility_feedback): a real <dialog>, so Esc closes it and focus stays inside.
+    // The menu closes while the dialog is open, then opens again with focus back on the same button.
+    ensureFeedbackDialog() {
+        let dialog = document.getElementById('a11y-feedback-dialog');
+        if (dialog) return dialog;
+        const kinds = [['visual', 'การมองเห็น เช่น ตัวอักษรเล็ก สีกลืนกัน'], ['hearing', 'การได้ยิน เช่น วิดีโอไม่มีคำบรรยาย'],
+            ['motor', 'การใช้มือหรือคีย์บอร์ด เช่น ปุ่มเล็ก กด Tab ไปไม่ถึง'], ['cognitive', 'การอ่านและทำความเข้าใจ เช่น ขั้นตอนสับสน'], ['other', 'อื่น ๆ']];
+        dialog = document.createElement('dialog');
+        dialog.id = 'a11y-feedback-dialog';
+        dialog.className = 'report-dialog';
+        dialog.setAttribute('aria-labelledby', 'a11y-feedback-title');
+        dialog.innerHTML = `
+            <form id="a11y-feedback-form" novalidate>
+                <h2 id="a11y-feedback-title">แจ้งปัญหาการเข้าถึง</h2>
+                <p class="report-dialog-target" id="a11y-feedback-page"></p>
+                <fieldset class="report-reasons">
+                    <legend>ปัญหาเกี่ยวกับเรื่องใด</legend>
+                    ${kinds.map(([value, label], i) => `<label><input type="radio" name="a11y-feedback-kind" value="${value}"${i === 0 ? ' checked' : ''}> ${label}</label>`).join('')}
+                </fieldset>
+                <label for="a11y-feedback-text" class="report-detail-label">เล่าปัญหาที่พบ</label>
+                <textarea id="a11y-feedback-text" rows="4" maxlength="1000" aria-describedby="a11y-feedback-hint a11y-feedback-error"></textarea>
+                <p id="a11y-feedback-hint" class="report-dialog-target">10–1,000 ตัวอักษร บอกว่าติดตรงไหน และใช้อุปกรณ์อะไร เช่น โปรแกรมอ่านหน้าจอ ไม่ต้องเข้าสู่ระบบ</p>
+                <p id="a11y-feedback-error" class="report-error" role="alert"></p>
+                <div class="report-actions">
+                    <button type="button" class="btn btn-secondary" id="a11y-feedback-cancel">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary" id="a11y-feedback-submit">ส่งรายงาน</button>
+                </div>
+            </form>
+            <div id="a11y-feedback-done" hidden>
+                <p role="status" id="a11y-feedback-thanks" class="a11y-feedback-thanks"></p>
+                <div class="report-actions"><button type="button" class="btn btn-primary" id="a11y-feedback-close">ปิด</button></div>
+            </div>`;
+        document.body.append(dialog);
+        dialog.querySelector('#a11y-feedback-cancel').addEventListener('click', () => dialog.close());
+        dialog.querySelector('#a11y-feedback-close').addEventListener('click', () => dialog.close());
+        dialog.querySelector('#a11y-feedback-form').addEventListener('submit', event => { event.preventDefault(); this.sendFeedback(); });
+        dialog.addEventListener('close', () => {
+            this.toggleWidgetPanel(this.feedbackReturn);
+            document.getElementById('a11y-feedback-open')?.focus();
+        });
+        return dialog;
+    },
+
+    openFeedback() {
+        this.feedbackReturn = this.menuTrigger;
+        this.closeWidgetPanel(false);
+        const dialog = this.ensureFeedbackDialog();
+        const form = dialog.querySelector('#a11y-feedback-form');
+        form.reset();
+        form.hidden = false;
+        dialog.querySelector('#a11y-feedback-done').hidden = true;
+        dialog.querySelector('#a11y-feedback-error').textContent = '';
+        dialog.querySelector('#a11y-feedback-text').removeAttribute('aria-invalid');
+        dialog.querySelector('#a11y-feedback-page').textContent = `หน้าที่แจ้ง: ${document.title || location.pathname}`;
+        dialog.showModal();
+        dialog.querySelector('input[name="a11y-feedback-kind"]').focus();
+    },
+
+    async sendFeedback() {
+        const dialog = this.ensureFeedbackDialog();
+        const text = dialog.querySelector('#a11y-feedback-text');
+        const error = dialog.querySelector('#a11y-feedback-error');
+        const button = dialog.querySelector('#a11y-feedback-submit');
+        const description = text.value.trim();
+        if (description.length < 10) {
+            text.setAttribute('aria-invalid', 'true');
+            error.textContent = 'กรุณาเล่าปัญหาอย่างน้อย 10 ตัวอักษร';
+            text.focus();
+            return;
+        }
+        text.removeAttribute('aria-invalid');
+        error.textContent = '';
+        button.disabled = true;
+        const body = { category: dialog.querySelector('input[name="a11y-feedback-kind"]:checked').value, description, page_url: location.pathname + location.search };
+        try {
+            let message;
+            if (window.API) {
+                message = (await API.post('/accessibility-feedback', body)).message;
+            } else {
+                const res = await fetch('/api/accessibility-feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.message || 'ส่งรายงานไม่สำเร็จ กรุณาลองอีกครั้ง');
+                message = data.message;
+            }
+            dialog.querySelector('#a11y-feedback-form').hidden = true;
+            dialog.querySelector('#a11y-feedback-done').hidden = false;
+            dialog.querySelector('#a11y-feedback-thanks').textContent = message || 'ขอบคุณที่แจ้ง';
+            dialog.querySelector('#a11y-feedback-close').focus();
+        } catch (err) {
+            error.textContent = err.message || 'ส่งรายงานไม่สำเร็จ กรุณาลองอีกครั้ง';
+            text.focus();
+        } finally {
+            button.disabled = false;
+        }
     },
 
     menuFocusables() {

@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const { notify } = require('../services/notificationService');
+const { logAdmin } = require('../services/adminLog');
 
 const TARGET_TABLES = { product: 'products', store: 'stores', review: 'reviews', user: 'users' };
 const STATUSES = ['pending', 'reviewing', 'resolved', 'rejected'];
@@ -91,6 +92,7 @@ router.put('/:id/status', authorize('admin'), async (req, res, next) => {
         }
 
         await db.run('UPDATE reports SET status = ? WHERE id = ?', [status, reportId]);
+        if (status !== report.status) await logAdmin(req, 'report_update', reportId, `สถานะ: ${STATUS_LABELS[status]}`);
         if (status !== report.status && ['resolved', 'rejected'].includes(status)) {
             await notify(report.reporter_id, {
                 type: 'report_update',

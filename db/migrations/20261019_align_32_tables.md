@@ -52,6 +52,22 @@
 - `chatbot_logs` (log แชทบอทแบบเดิม ยังเขียนคู่กับ bot_*)
 - `reports` (รายงานเนื้อหา)
 - `store_documents` (ไฟล์เอกสารยืนยันตัวตน)
+- `password_resets` (คำขอตั้งรหัสผ่านใหม่) เพิ่มเมื่อ 14 ธ.ค. 2569
+- `stock_movements` (ประวัติสต็อก) เพิ่มเมื่อ 14 ธ.ค. 2569
+- `admin_actions` (บันทึกการทำงานของผู้ดูแล) เพิ่มเมื่อ 14 ธ.ค. 2569
+- `product_questions` (ถาม-ตอบใต้สินค้า) เพิ่มเมื่อ 14 ธ.ค. 2569
+- เพิ่มเมื่อ 18 ธ.ค. 2569 (migration `20261218_ten_new_tables.sql`):
+  - `support_goal_updates` (ความคืบหน้าของเป้าหมาย)
+  - `store_announcements` (ประกาศจากร้าน)
+  - `review_votes` (โหวตรีวิวที่มีประโยชน์)
+  - `product_tags` และ `product_tag_map` (แท็กสินค้า)
+  - `accessibility_feedback` (ปัญหาการเข้าถึงที่ผู้ใช้แจ้ง)
+  - `notification_preferences` (ตั้งค่าการแจ้งเตือน)
+  - `push_subscriptions` (เครื่องที่รับแจ้งเตือนแบบ push)
+  - `faqs` (คำถามที่พบบ่อย)
+  - `site_announcements` (ประกาศหน้าแรก)
+
+รวมฐานข้อมูลจริง 50 ตาราง = 32 ในรายงาน + 18 ตารางนี้ Data Dictionary และความสัมพันธ์สำหรับ ER Diagram ของ 8 ตารางแรกอยู่ใน `docs/data-dictionary-8-tables.docx` ส่วน 10 ตารางที่เพิ่มเมื่อ 18 ธ.ค. ยังไม่มี
 
 ## ตารางเทียบชื่อคอลัมน์ (เฉพาะที่ต่างจากรายงาน)
 

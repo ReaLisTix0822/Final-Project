@@ -28,7 +28,7 @@
     padding: clamp(1.15rem, 2vw, 2rem);
     text-align: left;
 }
-:is(.inventory-card-heading h3, .history-summary-label, .dash-stat-title, .admin-summary-info p,
+:is(:is(.inventory-card-heading h2, .inventory-card-heading h3), .history-summary-label, .dash-stat-title, .admin-summary-info p,
 .admin-user-summary > :is(div, button) > span) {
     color: var(--card-muted) !important;
     font-size: 1rem;

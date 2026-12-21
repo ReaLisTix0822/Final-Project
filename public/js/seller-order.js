@@ -79,9 +79,24 @@ function renderOrderDetails(order) {
     document.getElementById('order-breadcrumb').textContent = 'รายละเอียด #ORD-' + order.id;
     document.title = 'รายละเอียดคำสั่งซื้อ #ORD-' + order.id + ' | ตลาดใจ';
     document.getElementById('ship-order-id').value = order.id;
-    document.getElementById('ship-status-select').value = order.status;
+    renderStatusForm(order);
     document.getElementById('ship-tracking').value = order.tracking_number || '';
     document.getElementById('ship-courier').value = order.courier_name || '';
+}
+// An order only moves forward: steps that are over are hidden, a finished order cannot be changed
+function renderStatusForm(order) {
+    const select = document.getElementById('ship-status-select');
+    const next = order.next_statuses || [order.status];
+    [...select.options].forEach(option => {
+        option.hidden = option.disabled = !next.includes(option.value);
+    });
+    select.value = order.status;
+    const closed = order.status === 'cancelled' || order.status === 'delivered';
+    document.querySelectorAll('#ship-form select, #ship-form input[type="text"], #ship-form button').forEach(control => { control.disabled = closed; });
+    const note = document.getElementById('ship-status-note');
+    note.textContent = order.status === 'cancelled' ? 'คำสั่งซื้อนี้ถูกยกเลิกแล้ว จึงแก้ไขไม่ได้ สินค้าถูกคืนเข้าสต็อกแล้ว'
+        : order.status === 'delivered' ? 'ผู้ซื้อได้รับสินค้าแล้ว คำสั่งซื้อนี้เสร็จสมบูรณ์'
+        : 'เปลี่ยนไปขั้นถัดไปได้เท่านั้น ย้อนกลับไม่ได้ และยกเลิกได้ก่อนส่งพัสดุ';
 }
 async function handleSaveShipping(event) {
     event.preventDefault();
@@ -90,6 +105,7 @@ async function handleSaveShipping(event) {
     const message = document.getElementById('order-save-status');
     button.disabled = true;
     message.textContent = 'กำลังบันทึก...';
+    let saved = false;
     try {
         const payload = {
             status: document.getElementById('ship-status-select').value,
@@ -99,9 +115,15 @@ async function handleSaveShipping(event) {
         if (!payload.status) throw new Error('กรุณาเลือกสถานะคำสั่งซื้อ');
         const result = await API.put('/orders/' + encodeURIComponent(managedOrder.id) + '/status', payload);
         if (!result.success) throw new Error(result.message || 'บันทึกไม่สำเร็จ');
-        managedOrder = { ...managedOrder, ...payload };
+        managedOrder = { ...managedOrder, ...result.data };
+        saved = true;
         message.textContent = 'บันทึกคำสั่งซื้อเรียบร้อยแล้ว';
     } catch (error) { message.textContent = 'บันทึกไม่สำเร็จ: ' + error.message; }
-    finally { button.disabled = false; }
+    finally {
+        button.disabled = false;
+        if (saved) renderStatusForm(managedOrder);      // after an error the choices of the seller stay
+        // A finished order has no controls left: keep the focus in this form
+        if (button.disabled) { message.tabIndex = -1; message.focus(); }
+    }
 }
 initSellerOrder();

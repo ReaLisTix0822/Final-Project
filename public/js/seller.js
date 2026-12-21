@@ -382,7 +382,7 @@ function handleDashAvatarFileSelect(e) {
 
     const nameLabel = document.getElementById('dash-selected-avatar-name');
     if (nameLabel) {
-        nameLabel.innerHTML = `✓ เลือก: <b>${file.name}</b> (${(file.size / 1024).toFixed(0)} KB)`;
+        nameLabel.innerHTML = `✓ เลือก: <b>${TJFormat.esc(file.name)}</b> (${(file.size / 1024).toFixed(0)} KB)`;
         nameLabel.style.color = 'var(--color-success)';
     }
 
@@ -464,12 +464,9 @@ async function handleDashChangePassword(e) {
     const btn = document.getElementById('btn-save-dash-pwd');
     const current_password = document.getElementById('dash-pwd-current').value;
     const new_password = document.getElementById('dash-pwd-new').value;
-    const confirm_password = document.getElementById('dash-pwd-confirm').value;
 
-    if (new_password !== confirm_password) {
-        if (window.showToast) window.showToast('รหัสผ่านใหม่และการยืนยันรหัสผ่านไม่ตรงกัน', 'warning');
-        return;
-    }
+    const $ = id => document.getElementById(id);
+    if (!FormErrors.checkPasswordChange('dash-password-error-summary', $('dash-pwd-current'), $('dash-pwd-new'), $('dash-pwd-confirm'))) return;
 
     const originalText = btn.innerText;
     btn.innerText = 'กำลังเปลี่ยนรหัสผ่าน...';
@@ -483,14 +480,13 @@ async function handleDashChangePassword(e) {
 
         if (res.success) {
             document.getElementById('dash-password-form').reset();
+            FormErrors.hideSummary('dash-password-error-summary');
             if (window.showToast) {
                 window.showToast('เปลี่ยนรหัสผ่านใหม่สำเร็จเรียบร้อยแล้ว', 'success');
             }
         }
     } catch (err) {
-        if (window.showToast) {
-            window.showToast(`เปลี่ยนรหัสผ่านไม่สำเร็จ: ${err.message}`, 'error');
-        }
+        FormErrors.showPasswordServerError('dash-password-error-summary', document.getElementById('dash-pwd-current'), err.message);
     } finally {
         btn.innerText = originalText;
         btn.disabled = false;
@@ -528,9 +524,9 @@ function renderProductsTableHtml(products) {
             <div style="padding:3rem 2rem; text-align:center; background:var(--color-surface); border:1.5px dashed var(--dash-border, var(--color-divider)); border-radius:12px;">
                 <div style="font-size:1.1rem; font-weight:700; color:var(--brand-dark, var(--color-primary)); margin-bottom:8px;">ยังไม่มีสินค้าในร้านของคุณ</div>
                 <p style="color:var(--color-text-muted); font-size: 1rem; margin-bottom:1.25rem;">เริ่มต้นสร้างรายได้ด้วยการลงชิ้นงานหัตถกรรม พร้อมสร้างโมเดล 3D ได้ทันที</p>
-                <a href="/product-add.html" class="dash-btn-primary">
+                <a href="/product-add.html" class="btn btn-primary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    <span>เพิ่มสินค้าใหม่ (พร้อม 3D)</span>
+                    <span>เพิ่มสินค้าใหม่</span>
                 </a>
             </div>
         `;
@@ -555,21 +551,21 @@ function renderProductsTableHtml(products) {
                             <td>
                                 <div style="display:flex; align-items:center; gap:14px;">
                                     <div class="prod-thumb-container">
-                                        <img loading="lazy" decoding="async" data-image-store-id="${p.store_id || ''}" src="${p.image_url}" alt="${p.name}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=200&auto=format&fit=crop&q=80';">
+                                        <img loading="lazy" decoding="async" data-image-store-id="${p.store_id || ''}" src="${TJFormat.esc(p.image_url)}" alt="${TJFormat.esc(p.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=200&auto=format&fit=crop&q=80';">
                                     </div>
                                     <div style="min-width:0;">
-                                        <div style="font-weight:700; color:var(--brand-dark, var(--color-primary)); font-size: 1rem; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:280px;" title="${p.name}">
-                                            ${p.name}
+                                        <div style="font-weight:700; color:var(--brand-dark, var(--color-primary)); font-size: 1rem; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:280px;" title="${TJFormat.esc(p.name)}">
+                                            ${TJFormat.esc(p.name)}
                                         </div>
                                         <div style="font-size: 1rem; color:var(--color-text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:260px;">
-                                            ${(p.story || p.description || 'หัตถกรรมฝีมือประณีต').substring(0, 45)}...
+                                            ${TJFormat.esc((p.story || p.description || 'หัตถกรรมฝีมือประณีต').substring(0, 45))}...
                                         </div>
                                     </div>
                                 </div>
                             </td>
                             <td>
-                                <span style="background:var(--color-surface-alt); color:var(--color-primary); font-size: 1rem; font-weight:600; padding:4px 10px; border-radius:9999px; display:inline-block;">
-                                    ${p.category_name || 'ทั่วไป'}
+                                <span style="background:var(--color-surface-alt); color:var(--color-primary); font-size: 1rem; font-weight:600; padding:4px 10px; border-radius:16px; display:inline-block;">
+                                    ${TJFormat.esc(p.category_name || 'ทั่วไป')}
                                 </span>
                             </td>
                             <td>
@@ -596,6 +592,7 @@ function renderProductsTableHtml(products) {
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                                         แก้ไข
                                     </a>
+                                    <button type="button" onclick="showStockHistory(${Number(p.id)})" class="btn-action-edit" aria-label="ประวัติสต็อก ${TJFormat.esc(p.name)}">ประวัติสต็อก</button>
                                     <button onclick="deleteProduct(${p.id})" class="btn-action-delete" title="ลบสินค้า">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                                         ลบ
@@ -628,7 +625,7 @@ async function loadSellerProducts() {
             updateProfileHeroStats();
         }
     } catch (err) {
-        const errorHtml = `<div style="color:var(--danger); padding:1.5rem; text-align:center;">โหลดสินค้าไม่สำเร็จ: ${err.message}</div>`;
+        const errorHtml = `<div style="color:var(--danger); padding:1.5rem; text-align:center;">โหลดสินค้าไม่สำเร็จ: ${TJFormat.esc(err.message)}</div>`;
         if (previewContainer) previewContainer.innerHTML = errorHtml;
         if (fullContainer) fullContainer.innerHTML = errorHtml;
     }
@@ -717,11 +714,11 @@ async function loadSellerOrders() {
                                             </td>
                                             <td>
                                                 <div style="font-weight:700; color:var(--color-text);">
-                                                    ${o.shipping_name || 'ผู้สนับสนุนใจดี'} 
-                                                    <span style="font-weight:400; color:var(--color-text-muted); font-size: 1rem;">(${o.shipping_phone || '-'})</span>
+                                                    ${TJFormat.esc(o.shipping_name || 'ผู้สนับสนุนใจดี')} 
+                                                    <span style="font-weight:400; color:var(--color-text-muted); font-size: 1rem;">(${TJFormat.esc(o.shipping_phone || '-')})</span>
                                                 </div>
-                                                <div style="font-size: 1rem; color:var(--color-text-muted); max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${o.shipping_address}">
-                                                    ${o.shipping_address || '-'}
+                                                <div style="font-size: 1rem; color:var(--color-text-muted); max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${TJFormat.esc(o.shipping_address)}">
+                                                    ${TJFormat.esc(o.shipping_address || '-')}
                                                 </div>
                                             </td>
                                             <td>
@@ -740,7 +737,7 @@ async function loadSellerOrders() {
                                                 </span>
                                                 ${o.tracking_number ? `
                                                     <div style="font-size: 1rem; color:var(--color-text-muted); margin-top:4px; font-family:monospace;">
-                                                        ${o.courier_name ? o.courier_name + ': ' : ''}${o.tracking_number}
+                                                        ${TJFormat.esc(o.courier_name ? o.courier_name + ': ' : '')}${TJFormat.esc(o.tracking_number)}
                                                     </div>
                                                 ` : ''}
                                             </td>
@@ -764,15 +761,21 @@ async function loadSellerOrders() {
         document.querySelectorAll('[id^="order-summary-"]').forEach(element => {
             element.textContent = element.id === 'order-summary-status' ? 'โหลดสรุปคำสั่งซื้อไม่สำเร็จ กรุณาลองใหม่' : '—';
         });
-        if (container) container.innerHTML = `<div style="color:var(--danger); padding:1rem;">โหลดคำสั่งซื้อไม่สำเร็จ: ${err.message}</div>`;
+        if (container) container.innerHTML = `<div style="color:var(--danger); padding:1rem;">โหลดคำสั่งซื้อไม่สำเร็จ: ${TJFormat.esc(err.message)}</div>`;
     }
+}
+
+// The goal amount for a form field: empty when the store has no goal (never a made-up number)
+function goalTargetValue(store) {
+    const target = Number(store?.support_goal_target) || 0;
+    return target > 0 ? target : '';
 }
 
 function populateStoreProfileForm(store) {
     setSellerProfileAvatar(document.getElementById('store-cover-preview'), store.cover_image, store.store_name);
     document.getElementById('store-name-input').value = store.store_name || '';
     document.getElementById('store-goal-title').value = store.support_goal_title || '';
-    document.getElementById('store-goal-target').value = store.support_goal_target || 20000;
+    document.getElementById('store-goal-target').value = goalTargetValue(store);
     document.getElementById('store-story-input').value = store.story || '';
     document.getElementById('store-craft-input').value = store.craft_technique || '';
     storeVideoState = { url: store.story_video_url || '', removed: false };
@@ -814,7 +817,7 @@ function renderStoreVideoPreview(url) {
     const id = youtubeId(url);
     box.innerHTML = id
         ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="ตัวอย่างวิดีโอเรื่องราวร้าน" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`
-        : url ? `<video src="${url.replace(/"/g, '')}" controls preload="metadata" aria-label="ตัวอย่างวิดีโอเรื่องราวร้าน"></video>` : '';
+        : url ? `<video src="${TJFormat.esc(url)}" controls preload="metadata" aria-label="ตัวอย่างวิดีโอเรื่องราวร้าน"></video>` : '';
     box.hidden = !url;
     remove.hidden = !url;
 }
@@ -853,6 +856,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function handleSaveStoreProfile(e) {
     e.preventDefault();
+    // A goal needs both a name and an amount; leaving both empty means the store has no goal
+    const goalTitleField = document.getElementById('store-goal-title');
+    const goalTargetField = document.getElementById('store-goal-target');
+    if (Boolean(goalTitleField.value.trim()) !== Boolean(goalTargetField.value)) {
+        const missing = goalTargetField.value ? goalTitleField : goalTargetField;
+        FormErrors.flag(missing, missing === goalTitleField
+            ? 'กรอกยอดเงินแล้ว กรุณาบอกด้วยว่าจะนำเงินไปทำอะไร หรือลบยอดเงินออกถ้ายังไม่ตั้งเป้าหมาย'
+            : 'กรอกชื่อเป้าหมายแล้ว กรุณากรอกยอดเงินด้วย หรือลบชื่อเป้าหมายออกถ้ายังไม่ตั้งเป้าหมาย',
+        undefined, () => Boolean(goalTitleField.value.trim()) !== Boolean(goalTargetField.value) ? document.getElementById(`${missing.id}-error`).textContent : '');
+        return;
+    }
+    [goalTitleField, goalTargetField].forEach(field => FormErrors.clear(field));
     const button = e.currentTarget.querySelector('[type="submit"]');
     const fileInput = document.getElementById('store-cover-file');
     button.disabled = true;
@@ -860,7 +875,7 @@ async function handleSaveStoreProfile(e) {
         const body = {
             store_name: document.getElementById('store-name-input').value.trim(),
             support_goal_title: document.getElementById('store-goal-title').value.trim(),
-            support_goal_target: parseFloat(document.getElementById('store-goal-target').value),
+            support_goal_target: parseFloat(document.getElementById('store-goal-target').value) || 0,
             story: document.getElementById('store-story-input').value.trim(),
             craft_technique: document.getElementById('store-craft-input').value.trim()
         };
@@ -950,9 +965,11 @@ function renderSupportGoalMetrics() {
     // Same source and formula as every other page: support_goal_current (all real tips) / support_goal_target
     const orderTips = currentOrders.reduce((sum, o) => sum + (parseFloat(o.tip_amount) || 0), 0);
     const totalTips = currentSellerStore.support_goal_current != null ? Number(currentSellerStore.support_goal_current) || 0 : orderTips;
-    const target = parseFloat(currentSellerStore.support_goal_target) || 20000;
-    const title = currentSellerStore.support_goal_title || 'ระดมทุนสนับสนุนพัฒนาอาชีพช่างฝีมือ';
-    const pct = TJFormat.goalPercent(totalTips, target);
+    const target = parseFloat(currentSellerStore.support_goal_target) || 0;
+    const hasGoal = target > 0 && Boolean(currentSellerStore.support_goal_title);
+    const title = hasGoal ? currentSellerStore.support_goal_title : 'ยังไม่ได้ตั้งเป้าหมาย';
+    const targetText = hasGoal ? TJFormat.money(target) : '—';
+    const pct = hasGoal ? TJFormat.goalPercent(totalTips, target) : 0;
     const supporters = currentOrders.filter(o => (parseFloat(o.tip_amount) || 0) > 0);
 
     // 1. Overview Banner elements
@@ -964,7 +981,7 @@ function renderSupportGoalMetrics() {
     const ovSupp = document.getElementById('dash-overview-goal-supporters');
     if (ovTitle) ovTitle.innerText = title;
     if (ovCurr) ovCurr.innerText = `${TJFormat.money(totalTips)}`;
-    if (ovTgt) ovTgt.innerText = `${TJFormat.money(target)}`;
+    if (ovTgt) ovTgt.innerText = targetText;
     if (ovBar) ovBar.style.width = `${pct}%`;
     if (ovPct) ovPct.innerText = `${pct}%`;
     if (ovSupp) ovSupp.innerText = `(จากผู้สนับสนุน ${supporters.length} ออเดอร์)`;
@@ -976,7 +993,7 @@ function renderSupportGoalMetrics() {
     const gPct = document.getElementById('dash-goal-stat-percent');
     if (gTitle) gTitle.innerText = title;
     if (gRaised) gRaised.innerText = `${TJFormat.money(totalTips)}`;
-    if (gTgt) gTgt.innerText = `${TJFormat.money(target)}`;
+    if (gTgt) gTgt.innerText = targetText;
     if (gPct) gPct.innerText = `${pct}%`;
 
     // 2.1 Dedicated Support Progress Tube (หลอดแสดงการสนับสนุน)
@@ -992,7 +1009,9 @@ function renderSupportGoalMetrics() {
     if (tubeTitle) tubeTitle.innerText = title;
     if (tubePctBadge) tubePctBadge.innerText = `${pct}%`;
     if (tubeStatusText) {
-        if (remaining <= 0) {
+        if (!hasGoal) {
+            tubeStatusText.innerText = 'ตั้งชื่อเป้าหมายและยอดเงินในแบบฟอร์มด้านล่าง ผู้ซื้อจึงจะเห็นเป้าหมายของร้าน';
+        } else if (remaining <= 0) {
             tubeStatusText.innerHTML = '<span style="color:var(--color-success); font-weight:800;">ยอดเยี่ยม! สำเร็จตามเป้าหมาย 100% แล้ว</span>';
         } else {
             tubeStatusText.innerText = `ขาดอีก ${TJFormat.money(remaining)} จะบรรลุเป้าหมาย`;
@@ -1010,10 +1029,10 @@ function renderSupportGoalMetrics() {
     const step50 = document.getElementById('dash-tube-step-50');
     const step75 = document.getElementById('dash-tube-step-75');
     const step100 = document.getElementById('dash-tube-step-100');
-    if (step25) step25.innerText = `${TJFormat.money(Math.round(target * 0.25))}`;
-    if (step50) step50.innerText = `${TJFormat.money(Math.round(target * 0.50))}`;
-    if (step75) step75.innerText = `${TJFormat.money(Math.round(target * 0.75))}`;
-    if (step100) step100.innerText = `${TJFormat.money(Math.round(target))}`;
+    if (step25) step25.innerText = hasGoal ? TJFormat.money(Math.round(target * 0.25)) : '—';
+    if (step50) step50.innerText = hasGoal ? TJFormat.money(Math.round(target * 0.50)) : '—';
+    if (step75) step75.innerText = hasGoal ? TJFormat.money(Math.round(target * 0.75)) : '—';
+    if (step100) step100.innerText = targetText;
 
     // Tube footer summary
     const tubeRaised = document.getElementById('dash-tube-raised-amount');
@@ -1021,7 +1040,7 @@ function renderSupportGoalMetrics() {
     const tubeSupporters = document.getElementById('dash-tube-supporters-count');
     const tubeRate = document.getElementById('dash-tube-completion-rate');
     if (tubeRaised) tubeRaised.innerText = `${TJFormat.money(totalTips)}`;
-    if (tubeTarget) tubeTarget.innerText = `${TJFormat.money(target)}`;
+    if (tubeTarget) tubeTarget.innerText = targetText;
     if (tubeSupporters) tubeSupporters.innerText = `${supporters.length} คน (${supporters.length} ออเดอร์)`;
     if (tubeRate) tubeRate.innerText = `${pct}%`;
 
@@ -1036,7 +1055,7 @@ function renderSupportGoalMetrics() {
     const inTgt = document.getElementById('store-goal-target-dedicated');
     const inStory = document.getElementById('store-story-input-dedicated');
     if (inTitle && document.activeElement !== inTitle) inTitle.value = currentSellerStore.support_goal_title || '';
-    if (inTgt && document.activeElement !== inTgt) inTgt.value = currentSellerStore.support_goal_target || 20000;
+    if (inTgt && document.activeElement !== inTgt) inTgt.value = goalTargetValue(currentSellerStore);
     if (inStory && document.activeElement !== inStory) inStory.value = currentSellerStore.story || '';
 
     // 5. Public store links
@@ -1058,7 +1077,7 @@ function renderSupportGoalMetrics() {
                 return `
                     <div class="dash-supporter-item">
                         <div>
-                            <div style="font-weight:700; color:var(--brand-dark); font-size: 1rem;">${s.shipping_name || 'ผู้สนับสนุนใจดี'}</div>
+                            <div style="font-weight:700; color:var(--brand-dark); font-size: 1rem;">${TJFormat.esc(s.shipping_name || 'ผู้สนับสนุนใจดี')}</div>
                             <div style="font-size: 1rem; color:var(--dash-text-muted); margin-top:2px;">คำสั่งซื้อ #ORD-${s.id} • ${dateStr}</div>
                         </div>
                         <div style="font-weight:800; color:var(--primary); font-size:1.05rem; font-family:var(--font-heading);">
@@ -1081,7 +1100,7 @@ async function handleSaveGoalForm(e) {
 
     try {
         const titleVal = document.getElementById('store-goal-title-dedicated').value.trim();
-        const targetVal = parseFloat(document.getElementById('store-goal-target-dedicated').value) || 20000;
+        const targetVal = parseFloat(document.getElementById('store-goal-target-dedicated').value) || 0;
         const storyVal = document.getElementById('store-story-input-dedicated').value.trim();
 
         const body = {
@@ -1123,7 +1142,7 @@ async function handleSaveGoalForm(e) {
 
 async function aiGenerateStoreStoryForGoal() {
     const storeName = (currentSellerStore && currentSellerStore.store_name) || 'ช่างฝีมือตลาดใจ';
-    const goalTitle = document.getElementById('store-goal-title-dedicated').value.trim() || (currentSellerStore && currentSellerStore.support_goal_title) || 'สนับสนุนอาชีพ';
+    const goalTitle = document.getElementById('store-goal-title-dedicated').value.trim() || (currentSellerStore && currentSellerStore.support_goal_title) || '';
     const currentNotes = document.getElementById('store-story-input-dedicated').value.trim();
 
     if (window.showToast) window.showToast('น้องใจดีกำลังร้อยเรียงเรื่องราวร้านค้า...', 'info');
@@ -1203,6 +1222,40 @@ async function handleSaveProduct(e) {
         }
     } catch (err) {
         window.showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
+    }
+}
+
+// Why the stock of one product changed (sales, cancelled orders, edits)
+async function showStockHistory(productId) {
+    document.getElementById('stock-history-dialog')?.remove();
+    const dialog = document.createElement('dialog');
+    dialog.id = 'stock-history-dialog';
+    dialog.className = 'report-dialog stock-history-dialog';
+    dialog.setAttribute('aria-labelledby', 'stock-history-title');
+    dialog.innerHTML = `
+        <h2 id="stock-history-title" tabindex="-1">ประวัติสต็อก</h2>
+        <p class="report-dialog-target" role="status">กำลังโหลด...</p>
+        <div data-history></div>
+        <div class="report-actions"><button type="button" class="btn btn-primary" data-close>ปิด</button></div>`;
+    dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.querySelector('h2').focus();
+    const status = dialog.querySelector('[role="status"]');
+    try {
+        const { product, data } = await API.get(`/products/${productId}/stock-history`);
+        status.textContent = `${product.name} · คงเหลือตอนนี้ ${product.stock.toLocaleString('th-TH')} ชิ้น${data.length === 100 ? ' (แสดง 100 รายการล่าสุด)' : ''}`;
+        dialog.querySelector('[data-history]').innerHTML = !data.length ? '<p>ยังไม่มีประวัติ</p>' : `
+            <div class="stock-history-scroll" role="region" aria-label="ตารางประวัติสต็อก" tabindex="0"><table class="dashboard-table">
+                <thead><tr><th scope="col">เวลา</th><th scope="col">เหตุผล</th><th scope="col">เปลี่ยน</th><th scope="col">คงเหลือ</th></tr></thead>
+                <tbody>${data.map(row => {
+                    const change = Number(row.change_qty);
+                    return `<tr><td>${new Date(row.created_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}</td>
+                        <td>${TJFormat.esc(row.reason_label)}${row.order_id ? ` (คำสั่งซื้อ #${Number(row.order_id)})` : ''}</td>
+                        <td>${change > 0 ? `+${change}` : change < 0 ? `−${-change}` : '0'}</td><td>${Number(row.stock_after)}</td></tr>`;
+                }).join('')}</tbody></table></div>`;
+    } catch (err) {
+        status.textContent = `โหลดประวัติไม่สำเร็จ: ${err.message}`;
     }
 }
 
@@ -1314,10 +1367,10 @@ async function aiGenerate3DModelTrellis() {
 
     if (statusMsg) {
         statusMsg.style.display = 'block';
-        statusMsg.innerHTML = `<strong>TRELLIS.2:</strong> กำลังวิเคราะห์โครงสร้างภาพ (Structured Latents) และสังเคราะห์โมเดล 3D (.glb)...`;
+        statusMsg.innerHTML = `กำลังสร้างโมเดล 3 มิติจากรูป...`;
     }
 
-    if (window.showToast) window.showToast('TRELLIS.2 กำลังแปลงภาพ 2D เป็นโมเดล 3D...', 'info');
+    if (window.showToast) window.showToast('กำลังสร้างโมเดล 3 มิติจากรูป...', 'info');
 
     try {
         const res = await API.post('/ai/generate-3d', {
@@ -1339,7 +1392,7 @@ async function aiGenerate3DModelTrellis() {
             show3DPreview(modelUrl, imageUrl);
 
             if (window.showToast) {
-                window.showToast('สร้างโมเดล 3 มิติด้วย TRELLIS.2 สำเร็จแล้ว! หมุนดูรอบทิศทางได้ทันที', 'success');
+                window.showToast('สร้างโมเดล 3 มิติสำเร็จแล้ว! หมุนดูรอบทิศทางได้ทันที', 'success');
             }
         } else {
             throw new Error(res.message || 'ไม่สามารถสร้างโมเดลได้');
@@ -1389,7 +1442,7 @@ async function handleProductImageUpload(inputElement) {
             statusMsg.style.display = 'block';
             statusMsg.style.background = 'var(--color-info-soft)';
             statusMsg.style.color = 'var(--color-info)';
-            statusMsg.innerHTML = `กำลังอัปโหลดรูปภาพ <strong>${file.name}</strong> เข้าสู่ระบบ...`;
+            statusMsg.innerHTML = `กำลังอัปโหลดรูปภาพ <strong>${TJFormat.esc(file.name)}</strong> เข้าสู่ระบบ...`;
         }
 
         const formData = new FormData();
@@ -1408,7 +1461,7 @@ async function handleProductImageUpload(inputElement) {
             if (statusMsg) {
                 statusMsg.style.background = 'var(--color-success-soft)';
                 statusMsg.style.color = 'var(--color-success)';
-                statusMsg.innerHTML = `<strong>อัปโหลดสำเร็จ!</strong> รูปภาพพร้อมใช้งานและพร้อมส่งต่อไปยัง TRELLIS.2`;
+                statusMsg.innerHTML = `<strong>อัปโหลดสำเร็จ!</strong> รูปภาพพร้อมใช้งาน`;
             }
 
             if (window.showToast) {
@@ -1458,7 +1511,7 @@ function syncProductImagePreview(url, customTitle = '') {
             img.src = 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=200&auto=format&fit=crop&q=80';
         };
         if (titleEl) titleEl.innerText = customTitle || (url.startsWith('/uploads/') ? 'รูปภาพอัปโหลดจากเครื่อง' : 'รูปภาพจาก URL');
-        if (subEl) subEl.innerText = 'พร้อมนำไปสร้างโมเดล 3D ด้วย TRELLIS.2';
+        if (subEl) subEl.innerText = 'พร้อมนำไปสร้างโมเดล 3 มิติ';
         wrapper.style.display = 'flex';
     } else {
         wrapper.style.display = 'none';

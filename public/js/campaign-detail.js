@@ -120,7 +120,7 @@ function renderCampaignDetail(c) {
                                 <img loading="lazy" decoding="async" src="${campaignEsc(p.owner_avatar_url || p.avatar_image || p.cover_image || '')}" alt="" data-image-store-id="${Number(p.id)}">
                                 <span class="cd-store-info">
                                     <strong>${campaignEsc(p.store_name)}</strong>
-                                    <span>${campaignEsc(p.disability_name ? p.disability_name : (p.craft_technique || 'ช่างฝีมือตลาดใจ'))} · ${campaignEsc(p.province || '')}</span>
+                                    <span>${campaignEsc(TJFormat.artisanLabel(p.disability_type) || p.craft_technique || 'ช่างฝีมือตลาดใจ')} · ${campaignEsc(p.province || '')}</span>
                                     <span>${p.product_count.toLocaleString('th-TH')} สินค้าในร้าน</span>
                                 </span>
                                 <span class="cd-booth" aria-label="หมายเลขบูธ ${campaignEsc(p.booth_number || '-')}">บูธ<b>${campaignEsc(p.booth_number || '-')}</b></span>

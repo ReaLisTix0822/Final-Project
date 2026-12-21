@@ -33,6 +33,11 @@ async function initProductAddPage() {
         }
     }
 
+    // The button appears only when the server can really make a model
+    API.get('/ai/status').then(res => {
+        document.getElementById('btn-trellis-generate').hidden = !res.model_3d_configured;
+    }).catch(() => {});
+
     // Check if in edit mode from URL parameter (?id=123)
     const urlParams = new URLSearchParams(window.location.search);
     const productId = urlParams.get('id') || urlParams.get('edit');
@@ -49,6 +54,8 @@ async function initProductAddPage() {
     }
 }
 
+let loadedStock = null;      // the stock when the form was opened
+
 async function loadExistingProduct(productId) {
     try {
         const res = await API.get(`/products/${productId}`);
@@ -63,9 +70,12 @@ async function loadExistingProduct(productId) {
         document.getElementById('p-category').value = p.category_id || 1;
         document.getElementById('p-price').value = p.price || '';
         document.getElementById('p-stock').value = p.stock ?? 10;
+        loadedStock = Number(p.stock ?? 10);
         document.getElementById('p-dimensions').value = p.dimensions || '';
+        document.getElementById('p-tags').value = (p.tags || []).join(', ');
         document.getElementById('p-image').value = p.image_url || '';
         document.getElementById('p-3d').value = p.model_3d_url || '';
+        document.getElementById('p-image-alt').value = p.image_alt && p.image_alt !== p.name ? p.image_alt : '';
         document.getElementById('p-story').value = p.story || '';
         document.getElementById('p-desc').value = p.description || '';
 
@@ -88,8 +98,35 @@ async function loadExistingProduct(productId) {
 // FORM SUBMISSION (CREATE OR UPDATE)
 // ==============================================================================
 
+// Same rules as the server (routes/products.js); messages say how to fix the field
+function validateProductForm() {
+    const $ = id => document.getElementById(id);
+    return FormErrors.validate('product-error-summary', [
+        { field: $('p-name'), label: 'ชื่อสินค้า', check: v => !v.trim() ? 'กรุณากรอกชื่อสินค้า เช่น กระเป๋าสะพายผักตบชวา' : '' },
+        { field: $('p-category'), label: 'หมวดหมู่สินค้า', check: v => !v ? 'กรุณาเลือกหมวดหมู่สินค้า' : '' },
+        { field: $('p-price'), label: 'ราคาจำหน่าย', check: v => v.trim() === '' ? 'กรุณากรอกราคาเป็นตัวเลข เช่น 490' : !(Number(v) >= 1) ? 'ราคาต้องเป็นตัวเลขตั้งแต่ 1 บาทขึ้นไป' : '' },
+        { field: $('p-stock'), label: 'จำนวนในสต็อก', check: v => v.trim() === '' ? 'กรุณากรอกจำนวนสินค้า (ใส่ 0 ถ้ายังไม่มีของ)' : !Number.isInteger(Number(v)) || Number(v) < 0 ? 'จำนวนต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' : Number(v) > 1000000 ? 'จำนวนต้องไม่เกิน 1,000,000 ชิ้น' : '' },
+        { field: $('p-image'), label: 'รูปภาพหลัก', check: v => !v.trim() ? 'กรุณาเลือกรูปจากเครื่อง หรือวางลิงก์รูปภาพสินค้า' : '' },
+        { field: $('p-image-alt'), label: 'คำอธิบายรูปภาพ', check: v => v.trim().length > 255 ? 'คำอธิบายรูปต้องไม่เกิน 255 ตัวอักษร' : '' },
+        { field: $('p-tags'), label: 'แท็ก', check: checkTags }
+    ]);
+}
+
+// Same rules as services/productTags.js: at most 5 different tags, each up to 30 characters
+function splitTags(value) {
+    const seen = new Set();
+    return value.split(',').map(t => t.replace(/\s+/g, ' ').trim()).filter(t => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()));
+}
+function checkTags(value) {
+    const tags = splitTags(value);
+    const long = tags.find(t => t.length > 30);
+    if (long) return `แท็ก "${long.slice(0, 12)}…" ยาวเกิน 30 ตัวอักษร กรุณาย่อให้สั้นลง`;
+    return tags.length > 5 ? `ใส่แท็กได้ไม่เกิน 5 คำ ตอนนี้มี ${tags.length} คำ` : '';
+}
+
 async function handleProductFormSubmit(e) {
     e.preventDefault();
+    if (!validateProductForm()) return;   // nothing typed is cleared
 
     const btnSubmit = document.getElementById('btn-submit-product');
     const submitText = document.getElementById('btn-submit-text');
@@ -107,10 +144,15 @@ async function handleProductFormSubmit(e) {
         stock: parseInt(document.getElementById('p-stock').value, 10),
         dimensions: document.getElementById('p-dimensions').value.trim(),
         image_url: document.getElementById('p-image').value.trim(),
+        image_alt: document.getElementById('p-image-alt').value.trim(),
         model_3d_url: document.getElementById('p-3d').value.trim() || null,
         story: document.getElementById('p-story').value.trim(),
-        description: document.getElementById('p-desc').value.trim()
+        description: document.getElementById('p-desc').value.trim(),
+        tags: splitTags(document.getElementById('p-tags').value)
     };
+
+    // Not changed here: leave it out, so a sale made while this form was open is not undone
+    if (isEditMode && payload.stock === loadedStock) delete payload.stock;
 
     try {
         let res;
@@ -134,8 +176,9 @@ async function handleProductFormSubmit(e) {
             throw new Error(res.message || 'บันทึกไม่สำเร็จ');
         }
     } catch (err) {
-        alert('เกิดข้อผิดพลาด: ' + err.message);
-        if (statusIndicator) statusIndicator.innerText = '❌ ' + err.message;
+        // Shown above the form; everything typed stays in the fields
+        FormErrors.showMessage('product-error-summary', `บันทึกไม่สำเร็จ: ${err.message}`);
+        if (statusIndicator) statusIndicator.innerText = 'บันทึกไม่สำเร็จ: ' + err.message;
     } finally {
         btnSubmit.disabled = false;
         submitText.innerText = origText;
@@ -154,13 +197,13 @@ async function handleProductImageUpload(inputElement) {
     const file = inputElement.files[0];
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
     if (!allowedTypes.includes(file.type)) {
-        alert('กรุณาเลือกไฟล์รูปภาพที่ถูกต้อง (JPG, PNG, WebP, GIF)');
+        FormErrors.flag(document.getElementById('p-image'), 'ไฟล์นี้ไม่ใช่รูปภาพที่รองรับ กรุณาเลือกไฟล์ JPG, PNG, WebP หรือ GIF');
         inputElement.value = '';
         return;
     }
 
     if (file.size > 10 * 1024 * 1024) {
-        alert('ขนาดไฟล์ต้องไม่เกิน 10MB');
+        FormErrors.flag(document.getElementById('p-image'), 'ไฟล์ใหญ่เกิน 10 MB กรุณาย่อขนาดรูปหรือเลือกรูปอื่น');
         inputElement.value = '';
         return;
     }
@@ -175,7 +218,7 @@ async function handleProductImageUpload(inputElement) {
             statusMsg.style.display = 'block';
             statusMsg.style.background = 'var(--color-info-soft)';
             statusMsg.style.color = 'var(--color-info)';
-            statusMsg.innerHTML = `⏳ กำลังอัปโหลดไฟล์ <strong>${file.name}</strong> เข้าสู่ระบบ...`;
+            statusMsg.innerHTML = `⏳ กำลังอัปโหลดไฟล์ <strong>${TJFormat.esc(file.name)}</strong> เข้าสู่ระบบ...`;
         }
 
         const formData = new FormData();
@@ -190,6 +233,7 @@ async function handleProductImageUpload(inputElement) {
             const imageUrl = res.imageUrl;
             document.getElementById('p-image').value = imageUrl;
             syncProductImagePreview(imageUrl, file.name);
+            remindImageAlt();
 
             if (statusMsg) {
                 statusMsg.style.background = 'var(--color-success-soft)';
@@ -214,7 +258,7 @@ async function handleProductImageUpload(inputElement) {
             statusMsg.style.display = 'block';
             statusMsg.style.background = 'var(--color-error-soft)';
             statusMsg.style.color = 'var(--color-error)';
-            statusMsg.innerHTML = `❌ อัปโหลดไม่สำเร็จ: ${err.message}`;
+            statusMsg.innerHTML = `❌ อัปโหลดไม่สำเร็จ: ${TJFormat.esc(err.message)}`;
         }
         if (window.showToast) window.showToast(`เกิดข้อผิดพลาดในการอัปโหลด: ${err.message}`, 'error');
     } finally {
@@ -225,6 +269,7 @@ async function handleProductImageUpload(inputElement) {
 
 function handleProductImageInputChanged() {
     const url = document.getElementById('p-image').value.trim();
+    remindImageAlt();
     if (url) {
         syncProductImagePreview(url);
     } else {
@@ -232,7 +277,14 @@ function handleProductImageInputChanged() {
     }
 }
 
+// A new picture: the description that is already there may belong to the old one
+function remindImageAlt() {
+    const written = document.getElementById('p-image-alt').value.trim();
+    document.getElementById('p-image-alt-check').textContent = written ? 'เปลี่ยนรูปแล้ว กรุณาตรวจว่าคำอธิบายรูปภาพยังตรงกับรูปใหม่' : '';
+}
+
 function syncProductImagePreview(url, customTitle = '') {
+    FormErrors.recheck(document.getElementById('product-page-form'), 'product-error-summary');   // a picture was set by script
     const wrapper = document.getElementById('p-image-preview-wrapper');
     const img = document.getElementById('p-image-preview-img');
     const titleEl = document.getElementById('p-image-preview-title');
@@ -269,8 +321,7 @@ function clearProductImage() {
 async function aiGenerate3DModelTrellis() {
     const imageUrl = document.getElementById('p-image').value.trim();
     if (!imageUrl) {
-        alert('กรุณากรอกหรืออัปโหลดรูปภาพสินค้าก่อนเริ่มสร้างโมเดล 3 มิติครับ');
-        document.getElementById('p-image').focus();
+        FormErrors.flag(document.getElementById('p-image'), 'กรุณาเลือกรูปหรือวางลิงก์รูปภาพสินค้าก่อน แล้วจึงสร้างโมเดล 3 มิติ', null, v => v.trim() ? '' : 'กรุณาเลือกรูปหรือวางลิงก์รูปภาพสินค้า');
         return;
     }
 
@@ -288,10 +339,10 @@ async function aiGenerate3DModelTrellis() {
         statusMsg.style.display = 'block';
         statusMsg.style.background = 'var(--color-info-soft)';
         statusMsg.style.color = 'var(--color-info)';
-        statusMsg.innerHTML = `⚙️ <strong>TRELLIS.2:</strong> กำลังวิเคราะห์โครงสร้างภาพ (Structured Latents) และสังเคราะห์โมเดล 3D (.glb)...`;
+        statusMsg.innerHTML = `⚙️ กำลังสร้างโมเดล 3 มิติจากรูป...`;
     }
 
-    if (window.showToast) window.showToast('TRELLIS.2 กำลังแปลงภาพ 2D เป็นโมเดล 3D...', 'info');
+    if (window.showToast) window.showToast('กำลังสร้างโมเดล 3 มิติจากรูป...', 'info');
 
     try {
         const res = await API.post('/ai/generate-3d', {
@@ -315,7 +366,7 @@ async function aiGenerate3DModelTrellis() {
             show3DPreview(modelUrl, imageUrl);
 
             if (window.showToast) {
-                window.showToast('สร้างโมเดล 3 มิติด้วย TRELLIS.2 สำเร็จแล้ว! หมุนดูรอบทิศทางได้ทันที', 'success');
+                window.showToast('สร้างโมเดล 3 มิติสำเร็จแล้ว! หมุนดูรอบทิศทางได้ทันที', 'success');
             }
         } else {
             throw new Error(res.message || 'ไม่สามารถสร้างโมเดลได้');
@@ -325,7 +376,7 @@ async function aiGenerate3DModelTrellis() {
         if (statusMsg) {
             statusMsg.style.background = 'var(--color-error-soft)';
             statusMsg.style.color = 'var(--color-error)';
-            statusMsg.innerHTML = `❌ ขออภัย ไม่สามารถสร้างโมเดลได้: ${err.message}`;
+            statusMsg.innerHTML = `❌ ขออภัย ไม่สามารถสร้างโมเดลได้: ${TJFormat.esc(err.message)}`;
         }
         if (window.showToast) window.showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
     } finally {
@@ -379,8 +430,7 @@ function hide3DPreview() {
 async function aiGenerateProductStory() {
     const prodName = document.getElementById('p-name').value.trim();
     if (!prodName) {
-        alert('กรุณากรอกชื่อสินค้าก่อนให้ AI แต่งเรื่องราวครับ');
-        document.getElementById('p-name').focus();
+        FormErrors.flag(document.getElementById('p-name'), 'กรุณากรอกชื่อสินค้าก่อน แล้วจึงให้ AI ช่วยเขียนเรื่องราว', null, v => v.trim() ? '' : 'กรุณากรอกชื่อสินค้า');
         return;
     }
 
@@ -425,8 +475,8 @@ async function triggerMagicAutofill(fromImageOnly = false) {
     const promptText = promptInput ? promptInput.value.trim() : '';
 
     if (!imageUrl && !promptText) {
-        alert('กรุณาอัปโหลดรูปภาพสินค้า หรือพิมพ์/กดไมค์พูดบอกรายละเอียดสั้นๆ เพื่อให้ AI ช่วยเติมข้อมูลครับ');
-        if (promptInput) promptInput.focus();
+        // Message under the AI row (inside the dark AI card)
+        if (promptInput) FormErrors.flag(promptInput, 'กรุณาเลือกรูปสินค้า หรือพิมพ์/กดไมค์บอกลักษณะสินค้าสั้นๆ ก่อน', promptInput.closest('.ai-magic-card'), v => v.trim() || document.getElementById('p-image').value.trim() ? '' : 'กรุณาพิมพ์หรือพูดบอกลักษณะสินค้าสั้นๆ');
         return;
     }
 
@@ -527,15 +577,16 @@ async function triggerMagicAutofill(fromImageOnly = false) {
                     <div style="display:flex; flex-direction:column; gap:4px;">
                         <div style="font-weight:700; display:flex; align-items:center; gap:6px;">
                             <span>✅ AI ช่วยกรอกข้อมูลให้ครบทุกช่องแล้ว!</span>
-                            <span style="font-weight:normal; font-size: 1rem; background:var(--color-success-soft); padding:1px 8px; border-radius:9999px;">${d.category_name || 'วิเคราะห์สำเร็จ'}</span>
+                            <span style="font-weight:normal; font-size: 1rem; background:var(--color-success-soft); padding:1px 8px; border-radius:9999px;">${TJFormat.esc(d.category_name) || 'วิเคราะห์สำเร็จ'}</span>
                         </div>
                         <div style="font-size: 1rem; color:var(--color-success);">
-                            ชื่อสินค้า: "<strong>${d.name}</strong>" | ราคาแนะนำ: <strong>${TJFormat.number(d.price)} บาท</strong> | ขนาด: <strong>${d.dimensions || 'ตามสัดส่วน'}</strong>
+                            ชื่อสินค้า: "<strong>${TJFormat.esc(d.name)}</strong>" | ราคาแนะนำ: <strong>${TJFormat.number(d.price)} บาท</strong> | ขนาด: <strong>${TJFormat.esc(d.dimensions || 'ตามสัดส่วน')}</strong>
                         </div>
                     </div>
                 `;
             }
 
+            FormErrors.recheck(document.getElementById('product-page-form'), 'product-error-summary');   // AI filled fields
             if (window.showToast) {
                 window.showToast('AI ช่วยจัดเตรียมข้อมูลสินค้าเรียบร้อยแล้ว!', 'success');
             }
@@ -549,7 +600,7 @@ async function triggerMagicAutofill(fromImageOnly = false) {
             statusMsg.style.background = 'var(--color-error-soft)';
             statusMsg.style.color = 'var(--color-error)';
             statusMsg.style.border = '1px solid var(--color-error)';
-            statusMsg.innerHTML = `❌ เกิดข้อผิดพลาด: ${err.message}`;
+            statusMsg.innerHTML = `❌ เกิดข้อผิดพลาด: ${TJFormat.esc(err.message)}`;
         }
         if (window.showToast) window.showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
     } finally {
@@ -565,7 +616,7 @@ async function triggerMagicAutofill(fromImageOnly = false) {
 function toggleVoiceInputForAI() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-        alert('เบราว์เซอร์ของคุณไม่รองรับระบบสั่งการด้วยเสียง กรุณาใช้ Google Chrome หรือ Microsoft Edge ครับ');
+        window.showToast?.('เบราว์เซอร์นี้ไม่รองรับการพูดสั่งงาน กรุณาใช้ Google Chrome หรือ Microsoft Edge หรือพิมพ์แทน', 'warning');
         return;
     }
 
@@ -611,6 +662,7 @@ function toggleVoiceInputForAI() {
 
             if (finalTranscript && promptInput) {
                 promptInput.value = (promptInput.value ? promptInput.value + ' ' : '') + finalTranscript;
+                FormErrors.recheck(promptInput.closest('.ai-magic-card'));   // spoken text fixes the "say something first" message
             }
         };
 
@@ -642,7 +694,7 @@ function toggleVoiceInputForAI() {
         speechRecognitionInstance.start();
     } catch (err) {
         console.error('Speech Init Error:', err);
-        alert('ไม่สามารถเปิดใช้งานระบบเสียงได้: ' + err.message);
+        window.showToast?.('เปิดไมโครโฟนไม่ได้: ' + err.message + ' (พิมพ์แทนได้)', 'error');
     }
 }
 

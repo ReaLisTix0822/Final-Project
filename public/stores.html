@@ -128,14 +128,6 @@
             background: var(--color-surface);
         }
 
-        .select-chevron {
-            position: absolute;
-            right: 14px;
-            top: 50%;
-            transform: translateY(-50%);
-            pointer-events: none;
-            color: var(--color-text-muted);
-        }
 
         .btn-reset-filter {
             background: var(--color-surface-alt);
@@ -241,6 +233,8 @@
 
         .sort-control-wrap {
             display: flex;
+            flex-wrap: wrap;
+            max-width: 100%;
             align-items: center;
             gap: 6px;
             font-size: 1rem;
@@ -248,6 +242,8 @@
         }
 
         .sort-control-wrap select {
+            min-width: 0;
+            max-width: 100%;
             border: 1px solid var(--color-divider);
             background: var(--color-surface);
             border-radius: var(--radius-full);
@@ -350,7 +346,7 @@
             position: absolute;
             bottom: 10px;
             left: 14px;
-            right: 85px;
+            right: 104px;
             color: var(--color-on-photo);
             z-index: 2;
         }
@@ -374,9 +370,6 @@
             color: var(--color-on-photo);
             margin: 0;
             line-height: 1.25;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
             text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
         }
 
@@ -425,11 +418,8 @@
             font-size: 0.875rem;
             font-weight: 600;
             padding: 2px 9px;
-            border-radius: var(--radius-full);
-            max-width: 170px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            border-radius: 16px;
+            max-width: 100%;
         }
 
         .team-member-tag {
@@ -447,41 +437,11 @@
         }
 
         /* Support Goal Info */
-        .store-goal-meta {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            font-size: 0.875rem;
-            margin-bottom: 5px;
-        }
-
-        .goal-title-txt {
-            color: var(--text-muted);
-            max-width: 80%;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .goal-percent-txt {
-            font-weight: 800;
-            color: var(--color-accent);
-            font-size: 0.875rem;
-        }
-
-        .store-goal-track {
-            height: 6px;
-            background: var(--color-surface-alt);
-            border-radius: var(--radius-full);
-            overflow: hidden;
-            margin-bottom: 12px;
-        }
-
-        .store-goal-fill {
-            height: 100%;
-            background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-primary) 100%);
-            border-radius: var(--radius-full);
-        }
+        .store-goal-meta { margin-bottom: 12px; font-size: 1rem; }
+        .store-goal-meta p { margin: 0; }
+        .store-goal-meta .goal-title-txt { color: var(--text-muted); }
+        .store-goal-meta .goal-progress-bar { height: 8px; margin: 4px 0; }
+        .store-goal-meta .goal-support-txt { font-weight: 700; color: var(--color-primary); }
 
         /* Featured Works Section */
         .featured-works-header {
@@ -647,8 +607,8 @@
         }
 
         .btn-cta-suggest {
-            background: var(--color-primary);
-            color: var(--color-on-primary);
+            background: var(--color-primary-soft);
+            color: var(--color-primary-hover);
             border: none;
             border-radius: var(--radius-full);
             padding: 10px 22px;
@@ -664,7 +624,7 @@
         }
 
         .btn-cta-suggest:hover {
-            background: var(--color-accent);
+            background: var(--color-surface);
             transform: translateY(-1px);
         }
 
@@ -713,7 +673,9 @@
             width: 100%;
             max-width: 520px;
             box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
-            overflow: hidden;
+            /* Taller than the screen (phone + large text): the box scrolls, so the send button stays reachable */
+            max-height: calc(100dvh - 2rem);
+            overflow: hidden auto;
             animation: modalFadeIn 0.2s ease;
         }
 
@@ -749,6 +711,8 @@
         .modal-body {
             padding: 1.5rem;
         }
+        .suggest-note { margin: 0 0 1rem; font-size: 1rem; line-height: 1.6; color: var(--color-text-muted); }
+        .suggest-note a { color: var(--color-primary); font-weight: 700; text-decoration: underline; }
     @media (max-width: 900px) {
             .stores-hero-wrapper {
                 background: linear-gradient(var(--color-photo-overlay), var(--color-photo-overlay)), url('/images/home-craft-background.jpg') center / cover no-repeat;
@@ -833,9 +797,6 @@
                         <option value="central">ภาคกลาง</option>
                         <option value="south">ภาคใต้</option>
                     </select>
-                    <div class="select-chevron">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                    </div>
                 </div>
 
                 <!-- Category Select -->
@@ -843,9 +804,6 @@
                     <select id="stores-category-select" class="custom-select-pill" aria-label="เลือกหมวดหมู่ช่าง">
                         <option value="all">ทุกหมวดหมู่ช่าง</option>
                     </select>
-                    <div class="select-chevron">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                    </div>
                 </div>
 
                 <!-- Reset Button -->
@@ -927,26 +885,28 @@
                 <h3 id="suggest-modal-title" class="modal-title">แนะนำร้านค้าหรือช่างฝีมือใหม่</h3>
                 <button type="button" class="modal-close-btn" onclick="closeSuggestModal()" aria-label="ปิดหน้าต่าง">&times;</button>
             </div>
-            <form id="suggest-store-form" onsubmit="handleSuggestStore(event)" class="modal-body">
+            <form id="suggest-store-form" onsubmit="handleSuggestStore(event)" class="modal-body" novalidate>
+                <p class="suggest-note">ข้อมูลจะส่งถึงผู้ดูแลระบบ และติดตามผลได้ที่หน้า <a href="/complaints.html">แจ้งเรื่องร้องเรียน</a> (ต้องเข้าสู่ระบบก่อนส่ง)</p>
+                <div id="suggest-error-summary" class="form-error-summary" role="alert" tabindex="-1" hidden></div>
                 <div class="form-group" style="margin-bottom:1rem;">
-                    <label style="display:block; font-size: 1rem; font-weight:700; margin-bottom:4px;">ชื่อร้านค้าหรือช่างฝีมือ *</label>
-                    <input type="text" id="suggest-name" class="form-control" required placeholder="เช่น กลุ่มจักสานบ้านดง, ป้าสำราญ งานผ้าทอ" style="width:100%; padding:8px 12px; border:1px solid var(--color-divider); border-radius:8px;">
+                    <label for="suggest-name" style="display:block; font-size: 1rem; font-weight:700; margin-bottom:4px;">ชื่อร้านค้าหรือช่างฝีมือ *</label>
+                    <input type="text" id="suggest-name" class="form-control" required maxlength="150" placeholder="เช่น กลุ่มจักสานบ้านดง, ป้าสำราญ งานผ้าทอ" style="width:100%; padding:8px 12px; border:1px solid var(--color-divider); border-radius:8px;">
                 </div>
                 <div class="form-group" style="margin-bottom:1rem;">
-                    <label style="display:block; font-size: 1rem; font-weight:700; margin-bottom:4px;">จังหวัด / ภูมิภาค *</label>
-                    <input type="text" id="suggest-province" class="form-control" required placeholder="เช่น เชียงใหม่, ขอนแก่น, สกลนคร" style="width:100%; padding:8px 12px; border:1px solid var(--color-divider); border-radius:8px;">
+                    <label for="suggest-province" style="display:block; font-size: 1rem; font-weight:700; margin-bottom:4px;">จังหวัด / ภูมิภาค *</label>
+                    <input type="text" id="suggest-province" class="form-control" required maxlength="100" placeholder="เช่น เชียงใหม่, ขอนแก่น, สกลนคร" style="width:100%; padding:8px 12px; border:1px solid var(--color-divider); border-radius:8px;">
                 </div>
                 <div class="form-group" style="margin-bottom:1rem;">
-                    <label style="display:block; font-size: 1rem; font-weight:700; margin-bottom:4px;">ประเภทงานฝีมือหรือเรื่องราว</label>
-                    <textarea id="suggest-desc" class="form-control" rows="3" placeholder="ระบุประเภทงานฝีมือ ความต้องการ หรือช่องทางติดต่อคร่าวๆ" style="width:100%; padding:8px 12px; border:1px solid var(--color-divider); border-radius:8px;"></textarea>
+                    <label for="suggest-desc" style="display:block; font-size: 1rem; font-weight:700; margin-bottom:4px;">ประเภทงานฝีมือหรือเรื่องราว</label>
+                    <textarea id="suggest-desc" class="form-control" rows="3" maxlength="2000" placeholder="ระบุประเภทงานฝีมือ ความต้องการ หรือช่องทางติดต่อคร่าวๆ" style="width:100%; padding:8px 12px; border:1px solid var(--color-divider); border-radius:8px;"></textarea>
                 </div>
                 <div class="form-group" style="margin-bottom:1.5rem;">
-                    <label style="display:block; font-size: 1rem; font-weight:700; margin-bottom:4px;">เบอร์โทรหรือ Line ID ติดต่อ</label>
-                    <input type="text" id="suggest-contact" class="form-control" placeholder="08x-xxx-xxxx" style="width:100%; padding:8px 12px; border:1px solid var(--color-divider); border-radius:8px;">
+                    <label for="suggest-contact" style="display:block; font-size: 1rem; font-weight:700; margin-bottom:4px;">เบอร์โทรหรือ Line ID ติดต่อ</label>
+                    <input type="text" id="suggest-contact" class="form-control" maxlength="100" placeholder="08x-xxx-xxxx" style="width:100%; padding:8px 12px; border:1px solid var(--color-divider); border-radius:8px;">
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:10px;">
                     <button type="button" class="btn btn-outline" onclick="closeSuggestModal()" style="padding:8px 16px; border-radius:var(--radius-full);">ยกเลิก</button>
-                    <button type="submit" class="btn btn-primary" style="background:var(--color-primary); color:var(--color-on-primary); border:none; padding:8px 20px; border-radius:var(--radius-full); font-weight:700;">ส่งข้อมูลแนะนำ</button>
+                    <button type="submit" class="btn btn-primary" style="background:var(--color-primary); color:var(--color-on-primary); border:none; padding:8px 20px; border-radius:var(--radius-full); font-weight:700;" id="suggest-submit">ส่งข้อมูลแนะนำ</button>
                 </div>
             </form>
         </div>
@@ -964,27 +924,17 @@
                     <p class="footer-brand-desc">
                         พื้นที่ตลาดชุมชนเพื่อช่างฝีมือผู้ที่มีความพิการ ส่งมอบคุณค่าและเรื่องราวจากใจผู้สร้างสรรค์สู่ใจผู้รับอย่างยั่งยืน
                     </p>
-                    <div class="footer-badges">
-                        <span class="footer-badge">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--color-success)"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                            รับรองมาตรฐานสากล
-                        </span>
-                        <span class="footer-badge">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--color-success)"><circle cx="12" cy="12" r="10"></circle><path d="M16 12l-4-4-4 4"></path><path d="M12 16V8"></path></svg>
-                            สนับสนุนชุมชนโดยตรง
-                        </span>
-                    </div>
                 </div>
 
                 <!-- Col 2: Categories -->
                 <div class="footer-col">
                     <h2 class="footer-col-title">หมวดหมู่สินค้า</h2>
                     <ul class="footer-links">
-                        <li><a href="/products.html?category=1">งานจักสานและหัตถกรรม</a></li>
-                        <li><a href="/products.html?category=2">ผ้าทอมือและงานปัก</a></li>
-                        <li><a href="/products.html?category=3">งานไม้และเซรามิกธรรมชาติ</a></li>
-                        <li><a href="/products.html?category=4">ของใช้และของแต่งบ้าน</a></li>
-                        <li><a href="/products.html?category=5">อาหารและวัตถุดิบท้องถิ่น</a></li>
+                        <li><a href="/products.html?category=1">งานจักสานและหัตถกรรมพื้นบ้าน</a></li>
+                        <li><a href="/products.html?category=2">ผ้าทอมือและเครื่องแต่งกาย</a></li>
+                        <li><a href="/products.html?category=3">งานไม้และเครื่องหนังทำมือ</a></li>
+                        <li><a href="/products.html?category=4">ศิลปะ ภาพวาด และเซรามิก</a></li>
+                        <li><a href="/products.html?category=5">อาหาร ขนมไทย และเกษตรแปรรูป</a></li>
                     </ul>
                 </div>
 
@@ -993,10 +943,8 @@
                     <h2 class="footer-col-title">สำหรับผู้ซื้อและผู้สนับสนุน</h2>
                     <ul class="footer-links">
                         <li><a href="/matching.html">โครงการจับคู่ผู้สนับสนุน</a></li>
-                        <li><a href="/products.html">คำสั่งซื้อสำหรับองค์กร</a></li>
-                        <li><a href="/privacy.html">นโยบายการจัดส่งสินค้า</a></li>
-                        <li><a href="/payment.html">ความปลอดภัยในการชำระเงิน</a></li>
-                        <li><a href="/accessibility.html">การเข้าถึงสำหรับทุกคน (Accessibility)</a></li>
+                        <li><a href="/profile.html?tab=tracking">ติดตามคำสั่งซื้อ</a></li>
+                        <li><a href="/accessibility.html">การเข้าถึงเว็บไซต์</a></li>
                     </ul>
                 </div>
 
@@ -1004,26 +952,18 @@
                 <div class="footer-col">
                     <h2 class="footer-col-title">ชุมชนตลาดใจ</h2>
                     <ul class="footer-links">
-                        <li><a href="/stores.html">เรื่องเล่าจากช่างฝีมือ</a></li>
+                        <li><a href="/stores.html">ร้านค้าและเรื่องราวช่างฝีมือ</a></li>
                         <li><a href="/login.html?tab=register&role=seller">สมัครเป็นผู้ขาย/ช่างศิลป์</a></li>
-                        <li><a href="/matching.html">องค์กรและมูลนิธิพันธมิตร</a></li>
-                        <li><a href="/campaigns.html">รายงานผลกระทบทางสังคม</a></li>
-                        <li><a href="/contact.html">ติดต่อทีมงาน</a></li>
+                        <li><a href="/campaigns.html">แคมเปญ</a></li>
+                        <li><a href="/complaints.html">ติดต่อผู้ดูแลระบบ</a></li>
                     </ul>
                 </div>
             </div>
 
             <!-- Footer Bottom Bar -->
-            <div class="footer-bottom-bar">
-                <div class="footer-copyright">
-                    © 2026 ตลาดใจ (TaladJai) Marketplace. วิถีชุมชนเพื่อการพึ่งพาตนเองอย่างยั่งยืน
-                </div>
-                <div class="footer-legal-links">
-                    <a href="/complaints.html">แจ้งเรื่องร้องเรียน</a>
-                    <a href="/terms.html">ข้อกำหนดการใช้งาน</a>
-                    <a href="/privacy">นโยบายความเป็นส่วนตัว</a>
-                    <a href="/transparency.html">ความโปร่งใสของแพลตฟอร์ม</a>
-                </div>
+            <div class="footer-bottom">
+                <div>© 2569 ตลาดใจ (TaladJai) - IT 2569/WEB06 มหาวิทยาลัยขอนแก่น</div>
+                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>
@@ -1034,6 +974,7 @@
     <script src="/js/accessibility.js"></script>
     <script src="/js/chatbot.js"></script>
     <script src="/js/main.js"></script>
+    <script src="/js/form-errors.js"></script>
     <script src="/js/stores.js"></script>
     <script src="/js/home-search.js"></script>
 </body>

@@ -398,6 +398,8 @@ CREATE TABLE IF NOT EXISTS complaints (
     subject TEXT NOT NULL,
     detail TEXT NOT NULL,
     order_id INTEGER,
+    target_type TEXT CHECK (target_type IN ('store', 'product', 'review', 'message', 'order')),   -- same as MariaDB (migration 20261019)
+    target_id INTEGER,
     status TEXT DEFAULT 'open',
     admin_reply TEXT,
     replied_at DATETIME,
@@ -509,3 +511,176 @@ CREATE TABLE IF NOT EXISTS bot_messages (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (session_id) REFERENCES bot_sessions(session_id) ON DELETE CASCADE
 );
+
+-- Added 2026-12-14: see db/schema.sql for what each table is for
+CREATE TABLE IF NOT EXISTS password_resets (
+    reset_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'issued', 'used', 'cancelled')),
+    contact_by TEXT NOT NULL DEFAULT 'call' CHECK (contact_by IN ('call', 'sms', 'email', 'auto_email')),
+    code_hash TEXT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    issued_by INTEGER NULL,
+    requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NULL,
+    used_at DATETIME NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS stock_movements (
+    movement_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL,
+    change_qty INTEGER NOT NULL,
+    stock_after INTEGER NOT NULL,
+    reason TEXT NOT NULL CHECK (reason IN ('initial', 'sale', 'cancel', 'adjust')),
+    order_id INTEGER NULL,
+    changed_by INTEGER NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL,
+    FOREIGN KEY (changed_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS admin_actions (
+    action_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    admin_id INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    target_id INTEGER NOT NULL,
+    detail TEXT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS product_questions (
+    question_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NULL,
+    answered_by INTEGER NULL,
+    answered_at DATETIME NULL,
+    is_hidden INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (answered_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS support_goal_updates (
+    update_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id INTEGER NOT NULL,
+    goal_id INTEGER NULL,
+    message TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE,
+    FOREIGN KEY (goal_id) REFERENCES support_goals(goal_id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS store_announcements (
+    announcement_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS review_votes (
+    vote_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    review_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (review_id, user_id),
+    FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS product_tags (
+    tag_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS product_tag_map (
+    product_id INTEGER NOT NULL,
+    tag_id INTEGER NOT NULL,
+    PRIMARY KEY (product_id, tag_id),
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (tag_id) REFERENCES product_tags(tag_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS accessibility_feedback (
+    feedback_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NULL,
+    category TEXT NOT NULL CHECK (category IN ('visual', 'hearing', 'motor', 'cognitive', 'other')),
+    page_url TEXT NOT NULL DEFAULT '/',
+    description TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'in_progress', 'resolved')),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS notification_preferences (
+    pref_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('orders', 'messages', 'stores', 'reviews')),
+    in_app INTEGER NOT NULL DEFAULT 1,
+    push INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (user_id, category),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    subscription_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    user_agent TEXT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS faqs (
+    faq_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_published INTEGER NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS site_announcements (
+    announcement_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    message TEXT NOT NULL,
+    link_url TEXT NULL,
+    starts_on DATE NOT NULL,
+    ends_on DATE NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_by INTEGER NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_goal_updates_store ON support_goal_updates (store_id, update_id);
+CREATE INDEX IF NOT EXISTS idx_store_announcements_store ON store_announcements (store_id, announcement_id);
+CREATE INDEX IF NOT EXISTS idx_review_votes_user ON review_votes (user_id);
+CREATE INDEX IF NOT EXISTS idx_product_tag_map_tag ON product_tag_map (tag_id);
+CREATE INDEX IF NOT EXISTS idx_accessibility_feedback_status ON accessibility_feedback (status, feedback_id);
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions (user_id);
+CREATE INDEX IF NOT EXISTS idx_faqs_published ON faqs (is_published, category, sort_order);
+CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets (user_id, status);
+CREATE INDEX IF NOT EXISTS idx_password_resets_issued_by ON password_resets (issued_by);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_product ON stock_movements (product_id, movement_id);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_order ON stock_movements (order_id);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_user ON stock_movements (changed_by);
+CREATE INDEX IF NOT EXISTS idx_admin_actions_admin ON admin_actions (admin_id);
+CREATE INDEX IF NOT EXISTS idx_admin_actions_target ON admin_actions (target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_product_questions_product ON product_questions (product_id, is_hidden);
+CREATE INDEX IF NOT EXISTS idx_product_questions_user ON product_questions (user_id);
+CREATE INDEX IF NOT EXISTS idx_product_questions_answered_by ON product_questions (answered_by);

@@ -137,6 +137,7 @@ function addFavoriteToCart(productId) {
 function addAllFavoritesToCart() {
     const available = favoriteItems.filter(p => p.stock > 0);
     if (!available.length || !window.Cart) return;
+    if (!Cart.requireLogin()) return;   // adding to the cart needs an account
     const items = Cart.getItems();
     available.forEach(p => {
         const existing = items.find(i => Number(i.id) === Number(p.id));

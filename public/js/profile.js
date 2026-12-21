@@ -120,6 +120,8 @@ function populateUserData(user) {
     if (editFullName) editFullName.value = user.full_name || '';
     if (editEmail) editEmail.value = user.email || '';
     if (editPhone) editPhone.value = user.phone || '';
+    const phoneNote = document.getElementById('profile-phone-note');
+    if (phoneNote) phoneNote.hidden = !!user.phone;      // without a phone, a forgotten password can only be answered by e-mail
     if (editAvatar) editAvatar.value = user.avatar_url || '';
     if (editAvatarPreview && user.avatar_url) editAvatarPreview.src = user.avatar_url;
     if (editBio) editBio.value = user.bio || '';
@@ -203,7 +205,7 @@ async function loadProfileOrders() {
     } catch (err) {
         console.error('Failed to load orders:', err);
         if (activeContainer) {
-            activeContainer.innerHTML = `<div style="text-align:center; padding:3rem; color:var(--danger);">เกิดข้อผิดพลาดในการโหลดคำสั่งซื้อ: ${err.message}</div>`;
+            activeContainer.innerHTML = `<div style="text-align:center; padding:3rem; color:var(--danger);">เกิดข้อผิดพลาดในการโหลดคำสั่งซื้อ: ${TJFormat.esc(err.message)}</div>`;
         }
     }
 }
@@ -216,7 +218,7 @@ function renderActiveTrackingOrders(orders) {
         container.innerHTML = `
             <div style="text-align:center; padding:3.5rem 1.5rem; background:var(--bg-card); border-radius:var(--radius-xl); border:1.5px dashed var(--border-color);">
                 
-                <h3 style="font-size:1.3rem; margin:0 0 0.5rem; color:var(--brand-dark);">ไม่มีพัสดุที่อยู่ระหว่างจัดส่งในขณะนี้</h3>
+                <h2 style="font-size:1.3rem; margin:0 0 0.5rem; color:var(--brand-dark);">ไม่มีพัสดุที่อยู่ระหว่างจัดส่งในขณะนี้</h2>
                 <p style="color:var(--text-muted); max-width:420px; margin:0 auto 1.5rem;">
                     ทุกคำสั่งซื้อของคุณช่วยสร้างรายได้ที่มั่นคงและสนับสนุนเป้าหมายของช่างฝีมือคนพิการ
                 </p>
@@ -228,10 +230,10 @@ function renderActiveTrackingOrders(orders) {
 
     container.innerHTML = orders.map(o => {
         const stepNum = getOrderStepIndex(o.status);
-        const statusDetails = getOrderStatusDetails(o.status);
+        const statusDetails = getOrderStatusDetails(o.status, o.payment_method);
 
         return `
-            <article class="support-goal-card" style="margin-bottom:2rem; border:2px solid var(--border-color); background:var(--bg-card); border-radius:var(--radius-xl); overflow:hidden;" aria-label="ติดตามพัสดุคำสั่งซื้อ ${o.id}">
+            <article class="support-goal-card" style="margin-bottom:2rem; border:2px solid var(--border-color); background:var(--bg-card); border-radius:var(--radius-xl); overflow:hidden; overflow-wrap:anywhere;" aria-label="ติดตามพัสดุคำสั่งซื้อ ${o.id}">
                 <!-- Order Header -->
                 <div style="padding:1.25rem 1.5rem; background:linear-gradient(90deg, var(--color-surface-alt), var(--color-surface-alt)); border-bottom:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <div>
@@ -248,13 +250,13 @@ function renderActiveTrackingOrders(orders) {
                     </div>
                 </div>
 
-                <div style="padding:1.5rem;">
+                <div style="padding:1.5rem clamp(0px, 3vw - 12px, 1.5rem);">
                     <!-- 4-Step Progress Stepper -->
                     <div class="order-stepper" aria-label="สถานะขั้นตอนการจัดส่ง">
                         <div class="stepper-fill-line" style="position:absolute; top:20px; left:12.5%; width:${Math.min(75, Math.max(0, (stepNum - 1) * 25))}%; height:4px; background:linear-gradient(90deg, var(--color-success), var(--primary)); z-index:1; border-radius:4px; transition:width 0.4s ease;"></div>
                         <div class="step-item ${stepNum >= 1 ? (stepNum > 1 ? 'completed' : 'active') : ''}">
                             <div class="step-icon">${stepNum > 1 ? '✓' : '1'}</div>
-                            <div class="step-title">ชำระเงินแล้ว</div>
+                            <div class="step-title">${o.payment_method === 'cod' ? 'สั่งซื้อแล้ว' : 'ชำระเงินแล้ว'}</div>
                         </div>
                         <div class="step-item ${stepNum >= 2 ? (stepNum > 2 ? 'completed' : 'active') : ''}">
                             <div class="step-icon">${stepNum > 2 ? '✓' : '2'}</div>
@@ -276,30 +278,30 @@ function renderActiveTrackingOrders(orders) {
                             
                             <div>
                                 <div style="font-weight:700; font-size: 1rem; color:var(--brand-dark);">
-                                    ผู้ให้บริการขนส่ง: <span>${o.courier_name || 'ไปรษณีย์ไทย (EMS) / Kerry'}</span>
+                                    ผู้ให้บริการขนส่ง: <span>${TJFormat.esc(o.courier_name || 'ไปรษณีย์ไทย (EMS)')}</span>
                                 </div>
                                 <div style="font-size: 1rem; color:var(--text-muted); margin-top:2px;">
-                                    ${o.tracking_number ? `เลขติดตามพัสดุ: <code style="background:var(--color-surface-alt); padding:2px 8px; border-radius:4px; font-weight:700; font-size: 1rem; color:var(--color-text);">${o.tracking_number}</code>` : 'กำลังรอร้านค้าอัปเดตหมายเลขพัสดุ'}
+                                    ${o.tracking_number ? `เลขติดตามพัสดุ: <code style="background:var(--color-surface-alt); padding:2px 8px; border-radius:4px; font-weight:700; font-size: 1rem; color:var(--color-text); overflow-wrap:anywhere;">${TJFormat.esc(o.tracking_number)}</code>` : 'กำลังรอร้านค้าอัปเดตหมายเลขพัสดุ'}
                                 </div>
                             </div>
                         </div>
                         ${o.tracking_number ? `
-                        <button onclick="copyTrackingNumber('${o.tracking_number}')" class="btn btn-sm btn-outline-dark" style="display:inline-flex; align-items:center; gap:4px;">
+                        <button data-code="${TJFormat.esc(o.tracking_number)}" onclick="copyTrackingNumber(this.dataset.code)" class="btn btn-sm btn-outline-dark" style="display:inline-flex; align-items:center; gap:4px;">
                             คัดลอกเลขพัสดุ
                         </button>
                         ` : ''}
                     </div>
 
                     <!-- Store & Destination Info -->
-                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1.25rem; margin-bottom:1.5rem; font-size: 1rem; background:var(--color-surface); padding:1rem; border-radius:var(--radius-md); border:1px solid var(--border-color);">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap:1.25rem; margin-bottom:1.5rem; font-size: 1rem; background:var(--color-surface); padding:1rem; border-radius:var(--radius-md); border:1px solid var(--border-color);">
                         <div>
                             <div style="color:var(--text-muted); font-size: 1rem; margin-bottom:2px;">ร้านค้าผู้ผลิต:</div>
-                            <div style="font-weight:700; color:var(--brand-dark);">${o.store_name}</div>
+                            <div style="font-weight:700; color:var(--brand-dark);">${TJFormat.esc(o.store_name)}</div>
                         </div>
                         <div>
                             <div style="color:var(--text-muted); font-size: 1rem; margin-bottom:2px;">จัดส่งถึง:</div>
-                            <div style="font-weight:600;">${o.shipping_name} (${o.shipping_phone})</div>
-                            <div style="color:var(--text-muted); font-size: 1rem;">${o.shipping_address}</div>
+                            <div style="font-weight:600;">${TJFormat.esc(o.shipping_name)} (${TJFormat.esc(o.shipping_phone)})</div>
+                            <div style="color:var(--text-muted); font-size: 1rem;">${TJFormat.esc(o.shipping_address)}</div>
                         </div>
                     </div>
 
@@ -310,9 +312,9 @@ function renderActiveTrackingOrders(orders) {
                             ${(o.items || []).map(it => `
                                 <div style="display:flex; justify-content:space-between; align-items:center;">
                                     <div style="display:flex; align-items:center; gap:10px;">
-                                        <img loading="lazy" decoding="async" src="${it.product_image}" alt="${it.product_name}" style="width:44px; height:44px; border-radius:6px; object-fit:cover; border:1px solid var(--border-color);">
+                                        <img loading="lazy" decoding="async" src="${TJFormat.esc(it.product_image)}" alt="" style="width:44px; height:44px; border-radius:6px; object-fit:cover; border:1px solid var(--border-color);">
                                         <div>
-                                            <div style="font-weight:600; font-size: 1rem;">${it.product_name}</div>
+                                            <div style="font-weight:600; font-size: 1rem;">${TJFormat.esc(it.product_name)}</div>
                                             <div style="font-size: 1rem; color:var(--text-muted);">${it.quantity} ชิ้น × ${TJFormat.money(it.unit_price)}</div>
                                         </div>
                                     </div>
@@ -331,6 +333,7 @@ function renderActiveTrackingOrders(orders) {
                             ยอดรวมทั้งสิ้น: ${TJFormat.money(o.grand_total)}
                         </div>
                     </div>
+                    ${orderActionButton(o)}
                 </div>
             </article>
         `;
@@ -361,7 +364,7 @@ function renderHistoryOrders(orders) {
         container.innerHTML = `
             <div style="text-align:center; padding:3.5rem 1.5rem; background:var(--bg-card); border-radius:var(--radius-xl); border:1.5px dashed var(--border-color);">
                 
-                <h3 style="font-size:1.3rem; margin:0 0 0.5rem; color:var(--brand-dark);">ไม่พบประวัติคำสั่งซื้อในหมวดนี้</h3>
+                <h2 style="font-size:1.3rem; margin:0 0 0.5rem; color:var(--brand-dark);">ไม่พบประวัติคำสั่งซื้อในหมวดนี้</h2>
                 <p style="color:var(--text-muted); margin:0 auto 1.5rem;">เมื่อคำสั่งซื้อจัดส่งเสร็จสิ้นจะถูกบันทึกรวบรวมไว้ที่นี่</p>
                 <a href="/products.html" class="btn btn-primary">เลือกซื้อสินค้า</a>
             </div>
@@ -370,10 +373,10 @@ function renderHistoryOrders(orders) {
     }
 
     container.innerHTML = filtered.map(o => {
-        const statusDetails = getOrderStatusDetails(o.status);
+        const statusDetails = getOrderStatusDetails(o.status, o.payment_method);
 
         return `
-            <article class="support-goal-card" style="margin-bottom:1.5rem; border:1.5px solid var(--border-color); background:var(--bg-card); border-radius:var(--radius-lg); padding:1.25rem 1.5rem;" aria-label="ประวัติคำสั่งซื้อ ${o.id}">
+            <article class="support-goal-card" style="margin-bottom:1.5rem; border:1.5px solid var(--border-color); background:var(--bg-card); border-radius:var(--radius-lg); padding:1.25rem 1.5rem;" aria-label="ประวัติคำสั่งซื้อ ${o.id}" id="history-order-${Number(o.id)}" tabindex="-1">
                 <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:0.85rem; margin-bottom:1rem; flex-wrap:wrap; gap:8px;">
                     <div>
                         <b style="font-size:1.1rem; color:var(--brand-dark);">#ORD-${o.id}</b>
@@ -391,11 +394,11 @@ function renderHistoryOrders(orders) {
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:10px;">
                     <div>
                         <span style="font-size: 1rem; color:var(--text-muted);">ร้านค้า:</span>
-                        <b style="font-size: 1rem; margin-left:4px;">${o.store_name}</b>
+                        <b style="font-size: 1rem; margin-left:4px;">${TJFormat.esc(o.store_name)}</b>
                     </div>
                     ${o.tracking_number ? `
                     <div style="font-size: 1rem; color:var(--text-muted);">
-                        พัสดุ: <code>${o.tracking_number}</code> (${o.courier_name || 'ขนส่ง'})
+                        พัสดุ: <code>${TJFormat.esc(o.tracking_number)}</code> (${TJFormat.esc(o.courier_name || 'ขนส่ง')})
                     </div>
                     ` : ''}
                 </div>
@@ -405,10 +408,13 @@ function renderHistoryOrders(orders) {
                     ${(o.items || []).map(it => `
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <div style="display:flex; align-items:center; gap:10px;">
-                                <img loading="lazy" decoding="async" src="${it.product_image}" alt="${it.product_name}" style="width:40px; height:40px; border-radius:4px; object-fit:cover;">
+                                <img loading="lazy" decoding="async" src="${TJFormat.esc(it.product_image)}" alt="" style="width:40px; height:40px; border-radius:4px; object-fit:cover;">
                                 <div>
-                                    <div style="font-weight:600; font-size: 1rem;">${it.product_name}</div>
+                                    <div style="font-weight:600; font-size: 1rem;">${TJFormat.esc(it.product_name)}</div>
                                     <div style="font-size: 1rem; color:var(--text-muted);">${it.quantity} ชิ้น × ${TJFormat.money(it.unit_price)}</div>
+                                    ${['delivered', 'completed'].includes(o.status) ? (Number(it.reviewed)
+                                        ? '<div style="font-size: 1rem; color:var(--text-muted);">รีวิวแล้ว</div>'
+                                        : `<a href="/product-detail.html?id=${Number(it.product_id)}#write-review" class="order-review-link" aria-label="เขียนรีวิว ${TJFormat.esc(it.product_name)}">เขียนรีวิว</a>`) : ''}
                                 </div>
                             </div>
                             <div style="font-weight:700; font-size: 1rem;">${TJFormat.money(it.subtotal)}</div>
@@ -423,7 +429,7 @@ function renderHistoryOrders(orders) {
                     </div>
                     <div style="display:flex; gap:8px;">
                         <a href="/products.html?store_id=${o.store_id}" class="btn btn-sm btn-outline-dark">ดูหน้าร้านนี้</a>
-                        <button onclick="reorderItems(${JSON.stringify((o.items || []).map(it => ({ ...it, store_id: o.store_id, store_name: o.store_name }))).replace(/"/g, '&quot;')})" class="btn btn-sm btn-primary">สั่งซื้ออีกครั้ง</button>
+                        <button onclick="reorderItems(${JSON.stringify((o.items || []).map(it => ({ ...it, store_id: o.store_id, store_name: o.store_name }))).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')})" class="btn btn-sm btn-primary">สั่งซื้ออีกครั้ง</button>
                     </div>
                 </div>
             </article>
@@ -446,12 +452,90 @@ function filterHistory(type) {
     renderHistoryOrders(historyOrders);
 }
 
+// The one thing a buyer can do with an order at its current step
+function orderActionButton(o) {
+    const id = Number(o.id);
+    if (['pending', 'paid'].includes(o.status)) {
+        return `<div class="order-buyer-action"><p>ยกเลิกได้จนกว่าร้านค้าจะเริ่มเตรียมสินค้า</p>
+            <button type="button" class="btn btn-outline-dark" onclick="cancelMyOrder(${id})" aria-label="ยกเลิกคำสั่งซื้อ ${id}">ยกเลิกคำสั่งซื้อ</button></div>`;
+    }
+    if (o.status === 'shipped') {
+        return `<div class="order-buyer-action"><p>ได้รับพัสดุแล้วใช่ไหม กดยืนยันเพื่อปิดคำสั่งซื้อและเขียนรีวิว</p>
+            <button type="button" class="btn btn-primary" onclick="confirmOrderReceived(${id})" aria-label="ได้รับสินค้าแล้ว คำสั่งซื้อ ${id}">ได้รับสินค้าแล้ว</button></div>`;
+    }
+    return '';
+}
+
+function cancelMyOrder(id) {
+    const order = userOrders.find(o => Number(o.id) === id);
+    openOrderDialog({
+        id, path: 'cancel',
+        title: `ยกเลิกคำสั่งซื้อ #ORD-${id}?`,
+        text: `ร้าน ${order.store_name} ยอดรวม ${TJFormat.money(order.grand_total)} เมื่อยกเลิกแล้วจะเปลี่ยนกลับไม่ได้`,
+        confirm: 'ยืนยันยกเลิก', back: 'ไม่ยกเลิก'
+    });
+}
+
+function confirmOrderReceived(id) {
+    const order = userOrders.find(o => Number(o.id) === id);
+    openOrderDialog({
+        id, path: 'received',
+        title: `ได้รับสินค้าจากคำสั่งซื้อ #ORD-${id} แล้ว?`,
+        text: `กรุณาตรวจสินค้าจากร้าน ${order.store_name} ให้ครบก่อนยืนยัน เมื่อยืนยันแล้วจะเปลี่ยนกลับไม่ได้`,
+        confirm: 'ยืนยันว่าได้รับแล้ว', back: 'ยังไม่ได้รับ'
+    });
+}
+
+// Asks once more, then saves. The order moves to the history tab, so the focus goes to it there.
+function openOrderDialog({ id, path, title, text, confirm, back }) {
+    document.getElementById('order-action-dialog')?.remove();
+    const dialog = document.createElement('dialog');
+    dialog.id = 'order-action-dialog';
+    dialog.className = 'report-dialog';
+    dialog.setAttribute('aria-labelledby', 'order-action-title');
+    dialog.setAttribute('aria-describedby', 'order-action-text');
+    dialog.innerHTML = `
+        <h2 id="order-action-title"></h2>
+        <p id="order-action-text" class="report-dialog-target"></p>
+        <p class="report-error" role="alert"></p>
+        <div class="report-actions">
+            <button type="button" class="btn btn-outline" data-back></button>
+            <button type="button" class="btn btn-primary" data-confirm></button>
+        </div>`;
+    dialog.querySelector('h2').textContent = title;
+    dialog.querySelector('#order-action-text').textContent = text;
+    const backButton = dialog.querySelector('[data-back]');
+    const confirmButton = dialog.querySelector('[data-confirm]');
+    backButton.textContent = back;
+    confirmButton.textContent = confirm;
+    backButton.addEventListener('click', () => dialog.close());
+    confirmButton.addEventListener('click', async () => {
+        confirmButton.disabled = true;
+        try {
+            const res = await API.post(`/orders/${id}/${path}`, {});
+            dialog.close();
+            window.showToast(res.message, 'success');
+            filterHistory('all');
+            await loadProfileOrders();
+            switchProfileTab('history');
+            document.getElementById(`history-order-${id}`)?.focus();
+        } catch (err) {
+            dialog.querySelector('.report-error').textContent = err.message || 'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง';
+            confirmButton.disabled = false;
+        }
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    backButton.focus();          // the safe answer first
+}
+
 function getOrderStepIndex(status) {
     switch (status) {
         case 'pending':
         case 'paid':
             return 1;
         case 'processing':
+        case 'preparing':
             return 2;
         case 'shipped':
             return 3;
@@ -463,13 +547,18 @@ function getOrderStepIndex(status) {
     }
 }
 
-function getOrderStatusDetails(status) {
+function getOrderStatusDetails(status, paymentMethod) {
+    // Cash on delivery: nothing has been paid yet
+    if (paymentMethod === 'cod' && status === 'paid') {
+        return { label: 'สั่งซื้อแล้ว / เก็บเงินปลายทาง', bg: 'var(--color-info-soft)', color: 'var(--color-info)', icon: '' };
+    }
     switch (status) {
         case 'pending':
             return { label: 'รอการชำระเงิน', bg: 'var(--color-warning-bg)', color: 'var(--color-accent)', icon: '' };
         case 'paid':
             return { label: 'ชำระเงินแล้ว / รอดำเนินการ', bg: 'var(--color-info-soft)', color: 'var(--color-info)', icon: '' };
         case 'processing':
+        case 'preparing':
             return { label: 'ร้านค้ากำลังเตรียมสินค้า', bg: 'var(--color-warning-bg)', color: 'var(--color-accent)', icon: '' };
         case 'shipped':
             return { label: 'กำลังจัดส่งโดยบริษัทขนส่ง', bg: 'var(--color-info-soft)', color: 'var(--color-info)', icon: '' };
@@ -530,7 +619,7 @@ function handleAvatarFileSelect(e) {
 
     const nameLabel = document.getElementById('selected-file-name');
     if (nameLabel) {
-        nameLabel.innerHTML = `✓ เลือก: <b>${file.name}</b> (${(file.size / 1024).toFixed(0)} KB)`;
+        nameLabel.innerHTML = `✓ เลือก: <b>${TJFormat.esc(file.name)}</b> (${(file.size / 1024).toFixed(0)} KB)`;
         nameLabel.style.color = 'var(--color-success)';
     }
 
@@ -617,12 +706,9 @@ async function handleChangePassword(e) {
     const btn = document.getElementById('btn-save-pwd');
     const current_password = document.getElementById('pwd-current').value;
     const new_password = document.getElementById('pwd-new').value;
-    const confirm_password = document.getElementById('pwd-confirm').value;
 
-    if (new_password !== confirm_password) {
-        if (window.showToast) window.showToast('รหัสผ่านใหม่และการยืนยันรหัสผ่านไม่ตรงกัน', 'warning');
-        return;
-    }
+    const $ = id => document.getElementById(id);
+    if (!FormErrors.checkPasswordChange('password-error-summary', $('pwd-current'), $('pwd-new'), $('pwd-confirm'))) return;
 
     btn.innerText = 'กำลังเปลี่ยนรหัสผ่าน...';
     btn.disabled = true;
@@ -635,14 +721,13 @@ async function handleChangePassword(e) {
 
         if (res.success) {
             document.getElementById('password-form').reset();
+            FormErrors.hideSummary('password-error-summary');
             if (window.showToast) {
                 window.showToast('เปลี่ยนรหัสผ่านใหม่สำเร็จเรียบร้อยแล้ว', 'success');
             }
         }
     } catch (err) {
-        if (window.showToast) {
-            window.showToast(`เปลี่ยนรหัสผ่านไม่สำเร็จ: ${err.message}`, 'error');
-        }
+        FormErrors.showPasswordServerError('password-error-summary', document.getElementById('pwd-current'), err.message);
     } finally {
         btn.innerText = 'ยืนยันเปลี่ยนรหัสผ่าน';
         btn.disabled = false;
@@ -670,6 +755,15 @@ function reorderItems(items) {
 }
 
 document.addEventListener('DOMContentLoaded', initProfilePage);
+
+// "เพิ่มเบอร์โทรศัพท์" in the no-phone note: go to the phone field and put the cursor there
+document.addEventListener('click', (event) => {
+    if (!event.target.closest('#profile-phone-add')) return;
+    event.preventDefault();
+    const phone = document.getElementById('edit-phone');
+    phone?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    phone?.focus({ preventScroll: true });
+});
 
 // Keep the tab interface usable with a keyboard (WCAG 2.1, 2.1.1).
 document.addEventListener('keydown', (event) => {

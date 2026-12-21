@@ -171,36 +171,37 @@ function renderStoreProfile(store) {
     }
 
     const storyP1 = document.getElementById('store-story-text-1');
-    if (storyP1 && store.story) {
-        storyP1.innerText = store.story;
+    if (storyP1) {
+        storyP1.innerText = store.story || 'ร้านนี้ยังไม่ได้เขียนเรื่องราวของร้าน';
     }
 
     renderStoreStoryVideo(store);
 
     const storyP2 = document.getElementById('store-story-text-2');
     if (storyP2) {
-        storyP2.innerText = `รายได้จากทุกคำสั่งซื้อและทิปที่ได้รับ ถูกนำไปต่อยอดซื้ออุปกรณ์และพัฒนาอาชีพ: "${store.support_goal_title || 'ระดมทุนสนับสนุนอุปกรณ์ช่าง'}" เพื่อสร้างความยั่งยืนให้แก่ครอบครัว`;
+        storyP2.hidden = !store.support_goal_title || !(Number(store.support_goal_target) > 0);
+        storyP2.innerText = `ตอนนี้ร้านกำลังระดมทุนเพื่อ "${store.support_goal_title}"`;
     }
 
     // Goal Card
-    const target = Number(store.support_goal_target) || 20000;
+    const target = Number(store.support_goal_target) || 0;
+    const goalCard = document.getElementById('store-goal-card');
+    if (goalCard) goalCard.hidden = !store.support_goal_title || target <= 0; // no made-up goal
     const current = Number(store.support_goal_current) || 0;
-    const percent = TJFormat.goalPercent(store.support_goal_current, store.support_goal_target);
-
     const goalTitle = document.getElementById('goal-card-title');
     if (goalTitle) goalTitle.innerText = `เป้าหมาย: ${store.support_goal_title || 'พัฒนาอาชีพช่างฝีมือ'}`;
 
-    const goalPercent = document.getElementById('goal-card-percent');
-    if (goalPercent) goalPercent.innerText = `${percent}%`;
-
-    const goalBar = document.getElementById('goal-card-bar');
-    if (goalBar) goalBar.style.width = `${percent}%`;
+    const goalMeter = document.getElementById('goal-card-meter');
+    if (goalMeter) goalMeter.innerHTML = TJFormat.goalMeter({ current, target, people: store.supporter_count, title: store.support_goal_title });
 
     const goalCurrent = document.getElementById('goal-card-current');
-    if (goalCurrent) goalCurrent.innerText = `ได้รับแล้ว ${TJFormat.money(current)}`;
+    if (goalCurrent) goalCurrent.innerText = TJFormat.supportText(current, store.supporter_count);
+
+    renderGoalUpdates(store.goal_updates);
+    renderStoreNews(store.announcements);
 
     const goalTarget = document.getElementById('goal-card-target');
-    if (goalTarget) goalTarget.innerText = `จากเป้าหมาย ${TJFormat.money(target)}`;
+    if (goalTarget) goalTarget.innerText = `เป้าหมาย ${TJFormat.money(target)}`;
 }
 
 function renderStoreProducts(products) {
@@ -213,28 +214,24 @@ function renderStoreProducts(products) {
         return;
     }
 
-    grid.innerHTML = products.map((p, idx) => {
+    grid.innerHTML = products.map(p => {
         const reviewCount = Number(p.review_count) || 0;
         const rating = reviewCount > 0 ? `คะแนน ${parseFloat(p.average_rating).toFixed(1)} (${reviewCount})` : 'ยังไม่มีรีวิว';
-        const matchPercent = 90 + (idx % 8);
 
         return `
-            <div class="taladjai-product-card" onclick="window.location.href='/product-detail.html?id=${p.id}'">
+            <div class="taladjai-product-card">
                 <div class="card-top-pin" aria-hidden="true"></div>
                 <div class="card-thumb-wrap">
-                    <img data-image-store-id="${p.store_id || ''}" src="${p.image_url}" alt="${p.name}" class="card-thumb-img" loading="lazy">
-                    <div style="position:absolute; bottom:10px; left:10px; background:var(--color-primary); color:var(--color-on-primary); font-size: 1rem; font-weight:700; padding:3px 9px; border-radius:9999px; display:inline-flex; align-items:center; gap:4px;">
-                        <span style="width:6px; height:6px; border-radius:50%; background:var(--color-primary); display:inline-block;"></span> ตรงใจ ${matchPercent}%
-                    </div>
+                    <img data-image-store-id="${p.store_id || ''}" src="${TJFormat.esc(p.image_url)}" alt="${TJFormat.esc(p.image_alt || p.name)}" class="card-thumb-img" loading="lazy">
                 </div>
-                <h3 style="font-size:1.05rem; font-weight:800; color:var(--brand-dark); line-height:1.35; margin-bottom:6px; min-height:42px;">
-                    ${p.name}
+                <h3 style="font-size:1.05rem; font-weight:800; color:var(--color-text); line-height:1.35; margin-bottom:6px; min-height:42px;">
+                    <a class="card-link" href="/product-detail.html?id=${Number(p.id)}">${TJFormat.esc(p.name)}</a>
                 </h3>
                 <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:auto; border-top:1px dashed var(--color-divider); padding-top:10px;">
-                    <div style="font-family:var(--font-heading); font-size:1.25rem; font-weight:800; color:var(--brand-dark);">
+                    <div style="font-family:var(--font-heading); font-size:1.25rem; font-weight:800; color:var(--color-accent);">
                         ${TJFormat.money(p.price)}
                     </div>
-                    <div style="font-size: 1rem; font-weight:700; color:var(--text-main);">
+                    <div class="card-rating">
                         ${rating}
                     </div>
                 </div>
@@ -244,12 +241,33 @@ function renderStoreProducts(products) {
 }
 
 // Tip Modal Functions
+let tipOpener = null;
+
 function openTipModal() {
-    document.getElementById('tip-modal').classList.add('active');
+    const modal = document.getElementById('tip-modal');
+    tipOpener = document.activeElement;
+    modal.classList.add('active');
+    modal.addEventListener('keydown', tipModalKeys);
+    modal.querySelector('.tip-choice-btn.active').focus();
 }
 
 function closeTipModal() {
-    document.getElementById('tip-modal').classList.remove('active');
+    const modal = document.getElementById('tip-modal');
+    modal.classList.remove('active');
+    modal.removeEventListener('keydown', tipModalKeys);
+    if (tipOpener) tipOpener.focus();
+    tipOpener = null;
+}
+
+// Esc closes the window, Tab stays inside it
+function tipModalKeys(event) {
+    if (event.key === 'Escape') { event.preventDefault(); closeTipModal(); return; }
+    if (event.key !== 'Tab') return;
+    const controls = [...document.querySelectorAll('#tip-modal button, #tip-modal input')];
+    const edge = event.shiftKey ? controls[0] : controls[controls.length - 1];
+    if (document.activeElement !== edge) return;
+    event.preventDefault();
+    controls[event.shiftKey ? controls.length - 1 : 0].focus();
 }
 
 function selectTipValue(val, btnEl) {
@@ -266,8 +284,7 @@ function selectTipValue(val, btnEl) {
 
 function requireLoginFor(message) {
     if (window.Auth && Auth.isLoggedIn()) return true;
-    if (window.showToast) window.showToast(message, 'warning');
-    setTimeout(() => window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.href)}`, 800);
+    Auth.goToLogin(message);
     return false;
 }
 
@@ -278,6 +295,7 @@ async function confirmSendTip() {
         const res = await API.post('/tips', { store_id: currentStore.id, amount });
         closeTipModal();
         currentStore.support_goal_current = res.data.support_goal_current;
+        currentStore.supporter_count = res.data.supporter_count;
         renderStoreProfile(currentStore);
         if (window.showToast) window.showToast(res.message, 'success');
     } catch (err) {
@@ -392,4 +410,43 @@ function bindStoreVideoCaptions() {
         toggle.setAttribute('aria-pressed', String(enabled));
         toggle.setAttribute('aria-label', enabled ? 'CC ซ่อนคำบรรยายใต้วิดีโอ' : 'CC แสดงคำบรรยายใต้วิดีโอ');
     });
+}
+
+// Progress notes under the goal (support_goal_updates), newest first. Text only: written by the seller
+function renderGoalUpdates(updates) {
+    const box = document.getElementById('goal-updates');
+    const list = document.getElementById('goal-updates-list');
+    if (!box || !list) return;
+    list.replaceChildren(...(updates || []).map(update => {
+        const item = document.createElement('li');
+        const when = document.createElement('time');
+        when.dateTime = String(update.created_at || '');
+        when.textContent = new Date(update.created_at).toLocaleDateString('th-TH', { dateStyle: 'medium' });
+        const text = document.createElement('p');
+        text.style.margin = '0';
+        text.textContent = update.message;
+        item.append(when, text);
+        return item;
+    }));
+    box.hidden = !list.children.length;
+}
+
+// News from the store (store_announcements), the latest three. Text only: written by the seller
+function renderStoreNews(items) {
+    const box = document.getElementById('store-news');
+    const list = document.getElementById('store-news-list');
+    if (!box || !list) return;
+    list.replaceChildren(...(items || []).map(item => {
+        const article = document.createElement('article');
+        const title = document.createElement('h3');
+        title.textContent = item.title;
+        const when = document.createElement('time');
+        when.dateTime = String(item.created_at || '');
+        when.textContent = new Date(item.created_at).toLocaleDateString('th-TH', { dateStyle: 'medium' });
+        const body = document.createElement('p');
+        body.textContent = item.body;
+        article.append(title, when, body);
+        return article;
+    }));
+    box.hidden = !list.children.length;
 }

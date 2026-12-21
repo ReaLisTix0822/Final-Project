@@ -80,6 +80,14 @@
             flex-wrap: wrap;
         }
 
+        /* Phones: the picture above the name, so the name has the whole width and never breaks inside a word */
+        @media (max-width: 640px) {
+            .store-hero-row { gap: 1.25rem; }
+            .store-info-col { flex-direction: column; align-items: flex-start; gap: 1rem; width: 100%; }
+            .store-info-col > div:last-child { width: 100%; min-width: 0; }
+            .store-title-text { font-size: min(1.6rem, 9vw); line-height: 1.35; }
+        }
+
         .badge-verified-green {
             background-color: var(--color-success-soft);
             border: 1px solid var(--color-divider);
@@ -244,26 +252,7 @@
             color: var(--brand-dark);
         }
 
-        .goal-percent-text {
-            font-family: var(--font-heading);
-            font-size: 1.25rem;
-            font-weight: 800;
-            color: var(--color-accent);
-        }
-
-        .goal-bar-bg {
-            background-color: var(--color-surface-alt);
-            height: 10px;
-            border-radius: var(--radius-full);
-            overflow: hidden;
-            margin-bottom: 10px;
-        }
-
-        .goal-bar-fill {
-            background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-primary) 100%);
-            height: 100%;
-            border-radius: var(--radius-full);
-        }
+        #goal-card-meter { margin-bottom: 10px; }
 
         .goal-bottom-meta {
             display: flex;
@@ -327,6 +316,22 @@
             height: 100%;
             object-fit: cover;
         }
+        /* Goal progress notes */
+        .goal-updates { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--color-divider); }
+        .goal-updates[hidden] { display: none; }
+        .goal-updates h3 { margin: 0 0 .75rem; font-size: 1.1rem; color: var(--brand-dark); }
+        .goal-updates-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+        .goal-updates-list li { padding-left: 14px; border-left: 3px solid var(--color-primary); line-height: 1.6; overflow-wrap: anywhere; }
+        .goal-updates-list time { display: block; font-size: 1rem; color: var(--text-muted); }
+        /* Store announcements */
+        .store-news { margin: 0 0 3rem; }
+        .store-news[hidden] { display: none; }
+        .store-news h2 { margin: 0 0 1rem; font-size: 1.5rem; color: var(--brand-dark); }
+        .store-news-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1rem; }
+        .store-news-list article { padding: 1.25rem; border: 1px solid var(--color-divider); border-radius: var(--radius-lg); background: var(--color-surface); min-width: 0; overflow-wrap: anywhere; }
+        .store-news-list h3 { margin: 0 0 .25rem; font-size: 1.15rem; color: var(--brand-dark); }
+        .store-news-list time { display: block; margin-bottom: .5rem; font-size: 1rem; color: var(--text-muted); }
+        .store-news-list p { margin: 0; line-height: 1.7; }
     </style>
     <link rel="stylesheet" href="/css/brand.css">
     <link rel="stylesheet" href="/css/card-theme.css">
@@ -449,14 +454,11 @@
 
             <!-- Right Support Goal Card -->
             <div>
-                <div class="store-goal-card-box">
+                <div class="store-goal-card-box" id="store-goal-card">
                     <div class="goal-top-row">
                         <span id="goal-card-title" class="goal-title-text"></span>
-                        <span id="goal-card-percent" class="goal-percent-text"></span>
                     </div>
-                    <div class="goal-bar-bg">
-                        <div id="goal-card-bar" class="goal-bar-fill" style="width: 0%;"></div>
-                    </div>
+                    <div id="goal-card-meter"></div>
                     <div class="goal-bottom-meta">
                         <span id="goal-card-current"></span>
                         <span id="goal-card-target"></span>
@@ -465,10 +467,21 @@
                     <button onclick="openTipModal()" class="btn btn-primary" style="width:100%; margin-top:1.25rem; font-weight:800;">
                         ร่วมสมทบทุนเป้าหมายนี้
                     </button>
+                    <!-- Progress notes the store posted (support_goal_updates), filled by store-detail.js -->
+                    <section id="goal-updates" class="goal-updates" aria-labelledby="goal-updates-title" hidden>
+                        <h3 id="goal-updates-title">ความคืบหน้า</h3>
+                        <ol id="goal-updates-list" class="goal-updates-list"></ol>
+                    </section>
                 </div>
                 <section id="store-story-video" class="store-story-video" aria-labelledby="store-story-video-title" hidden></section>
             </div>
         </div>
+
+        <!-- News from the store (store_announcements), filled by store-detail.js -->
+        <section id="store-news" class="store-news" aria-labelledby="store-news-title" hidden>
+            <h2 id="store-news-title">ประกาศจากร้าน</h2>
+            <div id="store-news-list" class="store-news-list"></div>
+        </section>
 
         <!-- Store Products Catalog Section -->
         <div id="store-products-section" style="border-top:1px solid var(--color-divider); padding-top:3.5rem; scroll-margin-top:90px;">
@@ -488,11 +501,11 @@
 
     <!-- Support Tip Modal -->
     <div id="tip-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="ให้ทิปสนับสนุนช่างฝีมือ">
-        <div class="modal-dialog" style="max-width:480px; text-align:center;">
+        <div class="modal-dialog" style="max-width:480px; padding:1.5rem; text-align:center;">
             
             <h3 style="margin:0 0 6px; font-size:1.4rem; color:var(--brand-dark);">ร่วมให้ทิปสนับสนุนช่างฝีมือ</h3>
             <p style="color:var(--text-muted); font-size: 1rem; margin-bottom:1.5rem;">
-                เงินสนับสนุน 100% ส่งตรงสู่ <b id="tip-modal-store-name">ร้านค้า</b> เพื่อสมทบทุนเป้าหมายพัฒนาอาชีพ
+                ระบบจะบันทึกเงินสนับสนุนเต็มจำนวนเข้ายอดเป้าหมายพัฒนาอาชีพของ <b id="tip-modal-store-name">ร้านค้า</b>
             </p>
 
             <div style="display:flex; justify-content:center; gap:8px; margin-bottom:1.5rem; flex-wrap:wrap;">
@@ -506,9 +519,9 @@
                 <input type="number" id="custom-tip-amount" placeholder="ระบุจำนวนเงิน (บาท)" value="100" style="padding:10px 16px; border:1.5px solid var(--border-color); border-radius:var(--radius-full); width:200px; text-align:center; font-size:1.1rem; font-weight:700; background:var(--color-surface);">
             </div>
 
-            <div style="display:flex; gap:10px;">
+            <div style="display:flex; flex-wrap:wrap; gap:10px;">
                 <button type="button" onclick="closeTipModal()" class="btn btn-secondary" style="flex:1;">ยกเลิก</button>
-                <button type="button" onclick="confirmSendTip()" class="btn btn-primary" style="flex:1.5; font-weight:800;">โอนสนับสนุน (QR)</button>
+                <button type="button" onclick="confirmSendTip()" class="btn btn-primary" style="flex:1.5 0 auto; font-weight:800;">โอนสนับสนุน (QR)</button>
             </div>
         </div>
     </div>
@@ -517,7 +530,7 @@
         <div class="container">
             <div class="footer-bottom">
                 <div>© 2569 ตลาดใจ (TaladJai) - IT 2569/WEB06 มหาวิทยาลัยขอนแก่น</div>
-                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · WCAG 2.1 Level AA Compliant</div>
+                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>

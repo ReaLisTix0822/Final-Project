@@ -47,6 +47,7 @@ const PAIRS = [
     ['color-text', 'color-primary-soft', TEXT, 'ข้อความหลัก บนพื้นเขียวอ่อน'],
     ['color-accent', 'color-surface', TEXT, 'ราคา / เป้าระดมทุน'],
     ['color-accent', 'color-bg', TEXT, 'ราคา บนพื้นหน้าเว็บ'],
+    ['color-accent', 'color-primary-soft', TEXT, 'ราคา ในกล่องราคาหน้าสินค้า'],
     ['color-success', 'color-surface', TEXT, 'ข้อความสำเร็จ'],
     ['color-success', 'color-success-soft', TEXT, 'ข้อความสำเร็จ บนกล่องสีเขียว'],
     ['color-error', 'color-surface', TEXT, 'ข้อความผิดพลาด'],

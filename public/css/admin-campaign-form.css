@@ -79,3 +79,8 @@
     .camp-actions .btn { flex: 1 1 140px; }
 }
 .camp-preview-banner img[hidden] { display: none; }
+.camp-list { margin-bottom: 28px; grid-template-columns: minmax(0, 1fr); }
+.camp-actions .btn[hidden] { display: none; }
+.camp-list .admin-users-table { min-width: 720px; }
+.camp-form-title { margin: 0 0 16px; font-size: 1.4rem; color: var(--text-main); }
+.camp-list-dates { white-space: nowrap; }

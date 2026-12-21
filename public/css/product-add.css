@@ -187,3 +187,10 @@
     .product-form-nav a { flex: 1 1 42%; justify-content: center; font-size: 1rem; }
 }
 @media (prefers-reduced-motion: reduce) { .ai-field-highlight, .mic-recording { animation: none !important; } }
+#p-image-alt-check:empty { display: none; }
+#btn-trellis-generate[hidden] { display: none !important; }
+/* The chat button sits in the same corner: keep the save button clear of it */
+@media (min-width: 551px) and (max-width: 1680px) { .sticky-action-bar { padding-right: 15rem; } }
+
+/* Error message inside the dark AI card: red text on the pale red box, so it reads on the dark background (6:1+) */
+.ai-magic-card .field-error:not(:empty) { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: var(--color-error-soft); color: var(--color-error); }
