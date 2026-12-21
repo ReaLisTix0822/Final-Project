@@ -529,6 +529,14 @@ const A11y = {
         if (el.getAttribute('aria-current') === 'page') parts.push('หน้าปัจจุบัน');
         if (el.disabled || el.getAttribute('aria-disabled') === 'true') parts.push('ใช้งานไม่ได้');
 
+        // Seller forms and list actions opt in to reading their existing instructions and errors.
+        if (el.closest('[data-read-hints]') && el.hasAttribute('aria-describedby')) {
+            const hints = clean(textOf(el.getAttribute('aria-describedby')));
+            if (hints && !name.includes(hints)) {
+                if (el.getAttribute('aria-invalid') === 'true') parts.unshift(hints);
+                else parts.push(hints);
+            }
+        }
         return [name, kind, ...parts].filter(Boolean).join(', ').slice(0, 300);
     },
 

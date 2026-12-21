@@ -8,6 +8,7 @@
 // ==============================================================================
 const FormErrors = {
     set(field, message) {
+        field.closest('details:not([open])')?.setAttribute('open', '');   // a folded section opens so the error is seen
         const box = this.box(field);
         if (box) box.textContent = message;
         field.setAttribute('aria-invalid', 'true');
@@ -115,6 +116,7 @@ document.addEventListener('click', e => {
     e.preventDefault();
     const field = document.getElementById(link.dataset.errorTarget);
     if (!field) return;
+    field.closest('details:not([open])')?.setAttribute('open', '');
     field.scrollIntoView({ block: 'center' });
     field.focus();
 });

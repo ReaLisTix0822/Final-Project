@@ -68,6 +68,25 @@ const TJFormat = {
         if (status === 'cancelled') return 'error';
         if (['pending', 'pending_payment', 'processing', 'preparing'].includes(status)) return 'warning';
         return 'info';
+    },
+    sellerShippingLabel(status) {
+        switch (status) {
+            case 'pending': return 'รอดำเนินการ';
+            case 'paid': return 'รอเตรียมสินค้า';
+            case 'processing': return 'กำลังดำเนินการ';
+            case 'preparing': return 'กำลังเตรียมสินค้า';
+            case 'shipped': return 'กำลังขนส่ง';
+            case 'delivered': return 'ผู้ซื้อได้รับสินค้าแล้ว';
+            case 'completed': return 'จัดส่งสำเร็จ';
+            case 'cancelled': return 'ยกเลิกแล้ว';
+            default: return 'ไม่ทราบสถานะการจัดส่ง';
+        }
+    },
+    sellerPaymentLabel(method, status) {
+        const methodLabel = { cod: 'เก็บเงินปลายทาง', promptpay: 'พร้อมเพย์', credit_card: 'บัตรเครดิต' };
+        const statusLabel = { paid: 'ชำระแล้ว', pending: 'รอชำระเงิน', cancelled: 'ยกเลิกแล้ว', refunded: 'คืนเงินแล้ว', failed: 'ชำระไม่สำเร็จ' };
+        const payment = Object.hasOwn(statusLabel, status) ? statusLabel[status] : 'ยังไม่มีข้อมูลยืนยันการชำระเงิน';
+        return Object.hasOwn(methodLabel, method) ? methodLabel[method] + ' · ' + payment : payment;
     }
 };
 window.TJFormat = TJFormat;

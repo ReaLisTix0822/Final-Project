@@ -101,6 +101,7 @@ function setAuthTab(tab) {
     const regPanel = document.getElementById('register-panel');
     if (loginPanel) loginPanel.hidden = !isLogin;
     if (regPanel) regPanel.hidden = isLogin;
+    updateSellerRegistrationHeader();
     if (loginForm) loginForm.hidden = false;
     if (regForm) regForm.hidden = false;
     tabLogin?.classList.toggle('active', isLogin);
@@ -138,8 +139,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
         e.preventDefault();
         const next = radios[(i + 1) % radios.length];
-        next.focus();
         onRoleChange(next.value);
+        next.focus();
     }));
 });
 
@@ -200,7 +201,7 @@ const FIELD_RULES = {
     'reg-id-document': {
         label: 'เอกสารยืนยันตัวตน', when: isSeller,
         check: (v, el) => !el.files.length
-            ? (document.getElementById('reg-disability-type')?.value === 'organization' ? 'กรุณาแนบหนังสือรับรองการจดทะเบียนองค์กร (PDF, JPG, PNG ไม่เกิน 5 MB)' : 'กรุณาแนบบัตรประจำตัวคนพิการ (PDF, JPG, PNG ไม่เกิน 5 MB)')
+            ? 'กรุณาแนบ' + document.getElementById('reg-id-document-label').textContent + ' (PDF, JPG, PNG หรือ WebP ไม่เกิน 5 MB)'
             : checkDocumentFiles(Array.from(el.files), 1)
     },
     'reg-extra-documents': { label: 'เอกสารเพิ่มเติม', when: isSeller, check: (v, el) => checkDocumentFiles(Array.from(el.files), 2) },
@@ -233,11 +234,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const isChoice = field.type === 'checkbox' || field.type === 'file';
         field.addEventListener('blur', () => { if (!isChoice && (field.value || field.hasAttribute('aria-invalid'))) validateField(field); });
         field.addEventListener(isChoice ? 'change' : 'input', () => { if (field.hasAttribute('aria-invalid')) validateField(field); });
-    });
-    // Choosing "ไม่ระบุ" removes the reason for the consent error
-    document.getElementById('reg-disability-type')?.addEventListener('change', () => {
-        const consent = document.getElementById('reg-disability-consent');
-        if (consent?.hasAttribute('aria-invalid')) validateField(consent);
     });
 });
 
@@ -276,15 +272,33 @@ function onRoleChange(role) {
     updateShowcaseSteps();
 }
 
+// Keep the floating assistant clear of inputs while completing the long seller form.
+function updateSellerRegistrationHeader() {
+    const header = document.querySelector('.auth-card-header');
+    const panel = document.getElementById('register-panel');
+    if (!header || !panel) return;
+    const registering = !panel.hidden && isSeller();
+    const title = header.querySelector('h1');
+    title.dataset.originalTitle ??= title.textContent;
+    title.textContent = registering ? 'สมัครเป็นผู้ขาย' : title.dataset.originalTitle;
+    header.querySelector('.auth-card-subtitle').hidden = registering;
+    const assistant = document.getElementById('chatbot-trigger-btn');
+    if (assistant && registering) header.append(assistant);
+    else if (assistant && header.contains(assistant)) document.getElementById('chatbot-widget-container').prepend(assistant);
+}
+
 function toggleSellerFields(show) {
     const fields = document.getElementById('seller-fields');
     if (!fields) return;
     const wasShown = !fields.hidden;
     fields.hidden = !show;
+    updateSellerRegistrationHeader();
+    document.querySelector('#register-submit-btn span').textContent = show ? 'ส่งคำขอเปิดร้าน' : 'สมัครสมาชิก';
     ['reg-store-name', 'reg-id-document'].forEach(id => {
         const field = document.getElementById(id);
         if (field) field.required = show;
     });
+    updateSellerRequirements();
     if (!show) fields.querySelectorAll('[aria-invalid]').forEach(field => FormErrors.clear(field));
     const live = document.getElementById('reg-live');
     if (live && show !== wasShown) {
@@ -296,12 +310,22 @@ function toggleSellerFields(show) {
 }
 
 // Verification documents: label follows the chosen group; picked files are listed with a "ลบไฟล์" button
-function updateIdDocumentLabel() {
-    const isOrg = document.getElementById('reg-disability-type')?.value === 'organization';
+// The consent box shows only once a group is chosen (it is only needed then)
+function updateSellerRequirements() {
+    const type = document.getElementById('reg-disability-type').value;
+    const consent = document.getElementById('reg-disability-consent');
+    consent.required = isSeller() && Boolean(type);
+    document.getElementById('seller-consent-row').hidden = !consent.required;
+    if (!type) {
+        consent.checked = false;
+        FormErrors.clear(consent);
+    }
     const label = document.getElementById('reg-id-document-label');
-    if (label) label.textContent = isOrg ? 'หนังสือรับรองการจดทะเบียนองค์กร' : 'บัตรประจำตัวคนพิการ';
+    label.textContent = type === 'organization' ? 'หนังสือรับรองการจดทะเบียนองค์กร' : 'บัตรประจำตัวคนพิการ';
     const orgHint = document.getElementById('reg-org-hint');
-    if (orgHint) orgHint.hidden = isOrg;
+    if (orgHint) orgHint.hidden = type === 'organization';
+    const primary = document.getElementById('reg-id-document');
+    if (primary.hasAttribute('aria-invalid')) validateField(primary);
 }
 
 function showPickedDocuments(input, emptyText) {
@@ -318,7 +342,10 @@ function showPickedDocuments(input, emptyText) {
                 <button type="button" class="reg-doc-remove" data-remove-file="${i}" aria-label="ลบไฟล์ ${esc(f.name)}">ลบไฟล์</button>
             </span>`).join('');
     }
-    validateField(input);
+    const error = validateField(input);
+    const title = input.id === 'reg-id-document' ? document.getElementById('reg-id-document-label').textContent : 'เอกสารเพิ่มเติม';
+    const selection = files.length ? 'เลือกแล้ว ' + files.length + ' ไฟล์' : 'ลบไฟล์แล้ว';
+    document.getElementById('seller-doc-status').textContent = [title, selection, error?.message].filter(Boolean).join(' ');
 }
 
 function removePickedDocument(input, index, emptyText) {
@@ -326,13 +353,18 @@ function removePickedDocument(input, index, emptyText) {
     Array.from(input.files).forEach((file, i) => { if (i !== index) keep.items.add(file); });
     input.files = keep.files;
     showPickedDocuments(input, emptyText);
-    if (!input.files.length) FormErrors.clear(input);
     // Focus goes back to the file picker so the keyboard user is not lost
     input.focus();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('reg-disability-type')?.addEventListener('change', updateIdDocumentLabel);
+    document.getElementById('reg-disability-type')?.addEventListener('change', () => {
+        updateSellerRequirements();
+        const consent = document.getElementById('reg-disability-consent');
+        const doc = document.getElementById('reg-id-document-label').textContent;
+        document.getElementById('seller-doc-status').textContent =
+            (consent.required ? 'กรุณาตรวจสอบความยินยอมและแนบ' : 'ไม่ต้องให้ความยินยอมเรื่องกลุ่มความพิการ กรุณาแนบ') + doc;
+    });
     const docs = { 'reg-id-document': 'เลือกไฟล์ (สำเนาหรือรูปถ่าย)', 'reg-extra-documents': 'เช่น สำเนาบัตรประชาชน ใบรับรองแพทย์' };
     Object.entries(docs).forEach(([id, emptyText]) => {
         const input = document.getElementById(id);
@@ -749,13 +781,13 @@ function showSellerPending(message, storeName, email) {
             <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
         </span>
         <h3>ส่งคำขอสมัครเรียบร้อย รอการอนุมัติ</h3>
-        <p>${esc(message)}</p>
-        <dl>
+        <p tabindex="0">${esc(message)}</p>
+        <dl tabindex="0" aria-label="ร้านค้า ${esc(storeName)} อีเมล ${esc(email)} สถานะ รอผู้ดูแลระบบอนุมัติ">
             <div><dt>ร้านค้า</dt><dd>${esc(storeName)}</dd></div>
             <div><dt>อีเมล</dt><dd>${esc(email)}</dd></div>
             <div><dt>สถานะ</dt><dd><span class="seller-pending-badge">รอผู้ดูแลระบบอนุมัติ</span></dd></div>
         </dl>
-        <ol>
+        <ol tabindex="0">
             <li>ผู้ดูแลระบบตรวจสอบข้อมูลร้านค้าของคุณ</li>
             <li>เมื่ออนุมัติแล้ว เข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่สมัครไว้</li>
             <li>เริ่มลงสินค้าและเปิดร้านได้ทันที</li>
@@ -816,6 +848,7 @@ async function loadDisabilityTypeOptions() {
         const current = select.value;
         select.replaceChildren(new Option('ไม่ระบุ', ''), ...res.data.map(t => new Option(t.label, t.code)));
         if (res.data.some(t => t.code === current)) select.value = current;
+        if (isSeller()) updateSellerRequirements();
     } catch (err) {
         console.warn('Unable to load disability types:', err.message);
     }

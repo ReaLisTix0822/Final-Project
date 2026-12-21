@@ -2,3 +2,34 @@
 
 .chat-avatar { overflow: hidden; }
 .chat-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+
+/* Seller conversations must leave room for the chat log when text grows. */
+.seller-messages :is(.messages-header, .messages-heading, .conversation-header, .compose-caption, .conversation-search) { flex-wrap: wrap; overflow-wrap: anywhere; }
+.seller-messages .messages-layout { height: auto; min-height: 0; }
+.seller-messages #conversation-list { max-height: 65dvh; padding-top: 8px; }
+.seller-messages .conversation-search { border-color: var(--color-border); }
+.seller-messages .conversation-search input { flex: 1 1 100%; min-height: 44px; }
+.seller-messages .conversation[aria-pressed=true] { border: 2px solid currentColor; }
+.seller-messages .conversation strong { white-space: normal; overflow-wrap: anywhere; }
+.seller-messages .conversation-header > div { flex-basis: 10rem; }
+.seller-messages #conversation-back { min-width: 44px; }
+.seller-messages .message-history { min-height: min(340px, 55dvh); }
+.seller-messages #message-list { position: absolute; inset: 0; }
+.seller-messages #message-list:focus-visible { outline: 3px solid var(--color-text) !important; outline-offset: -4px !important; }
+.seller-messages .chat-empty { position: relative; overflow-wrap: anywhere; }
+.seller-messages .message-bubble strong { display: block; }
+.seller-messages .message-bubble time { opacity: 1; }
+.seller-messages .message-compose textarea { min-height: 5rem; }
+.seller-messages #message-send span { display: inline; }
+.seller-messages #chat-status:empty { display: block; margin: 0; }
+.seller-messages #seller-send-status { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.seller-messages #seller-send-status:not(:empty) { margin-top: .75rem; }
+@media (max-width: 900px) {
+    .seller-messages .message-compose { flex-direction: column; align-items: stretch; }
+    .seller-messages #message-send { white-space: normal; justify-content: center; }
+}
+@media (max-width: 650px) {
+    .seller-messages .messages-layout { grid-template-columns: minmax(0, 1fr); }
+    .seller-messages .messages-main { margin-bottom: 10rem; }
+    .seller-messages .message-bubble { max-width: 100%; }
+}

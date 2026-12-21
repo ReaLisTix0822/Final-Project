@@ -195,9 +195,12 @@ router.get('/seller-orders', authenticate, authorize('seller', 'admin'), async (
             SELECT 
                 o.*,
                 u.full_name as buyer_name,
-                u.email as buyer_email
+                u.email as buyer_email,
+                p.status as payment_status,
+                p.method as recorded_payment_method
             FROM orders o
             JOIN users u ON o.buyer_id = u.id
+            LEFT JOIN payments p ON p.order_id = o.id
             WHERE o.store_id = ?
             ORDER BY o.created_at DESC
         `, [storeId]);
@@ -238,7 +241,7 @@ router.get('/:id', authenticate, async (req, res, next) => {
         }
 
         order.items = await db.all('SELECT * FROM order_items WHERE order_id = ?', [orderId]);
-        order.payment = await db.get('SELECT id, method, amount, status, created_at FROM payments WHERE order_id = ?', [orderId]);
+        order.payment = await getOrderPayment(orderId);
         order.shipping_tracking = await db.get('SELECT carrier, tracking_number, status, last_updated FROM shipping_tracking WHERE order_id = ?', [orderId]);
 
         order.next_statuses = nextStatuses(order.status);
@@ -291,6 +294,7 @@ router.put('/:id/status', authenticate, authorize('seller', 'admin'), async (req
             });
         }
 
+        updated.payment = await getOrderPayment(orderId);
         res.json({ success: true, message: 'อัปเดตสถานะการจัดส่งเรียบร้อยแล้ว', data: { ...updated, next_statuses: nextStatuses(updated.status) } });
     } catch (err) {
         next(err);
@@ -341,5 +345,9 @@ buyerAction({
     done: 'บันทึกว่าได้รับสินค้าแล้ว ขอบคุณที่ร่วมสนับสนุน',
     title: 'ผู้ซื้อได้รับสินค้าแล้ว'
 });
+
+function getOrderPayment(orderId) {
+    return db.get('SELECT id, method, amount, status, created_at FROM payments WHERE order_id = ?', [orderId]);
+}
 
 module.exports = router;
