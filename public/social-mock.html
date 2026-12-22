@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Accessibility settings before the first paint (same classes as A11y.applySettings in js/accessibility.js) -->
+    <script>(function () { try { var s = JSON.parse(localStorage.getItem('a11y_settings') || '{}'), c = document.documentElement.classList; var f = localStorage.getItem('a11y_font_v2') === '1' ? s.fontSize : ''; if (f === 'font-size-2xl') f = 'font-size-xl'; c.add(['font-size-lg', 'font-size-xl'].indexOf(f) >= 0 ? f : 'font-size-md'); if (s.dyslexiaFont) { c.add('dyslexia-font'); var l = document.createElement('link'); l.id = 'a11y-readable-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+Thai+Looped:wght@400;600;700&display=swap'; document.head.appendChild(l); } if (s.tooltips) c.add('a11y-tooltips'); if (s.contrast === 'high') c.add('a11y-contrast-high'); if (s.contrast === 'grayscale') c.add('a11y-grayscale'); if (s.highlightLinks) c.add('a11y-highlight-links'); if (s.textSpacing) c.add('a11y-text-spacing'); if (s.bigCursor) c.add('a11y-big-cursor'); if (s.stopMotion) c.add('a11y-stop-motion'); if (s.lineHeight === 'loose' || s.lineHeight === 'looser') c.add('a11y-line-height-' + s.lineHeight); } catch (e) {} })();</script>
+    <title>โหมดจำลองการเข้าสู่ระบบ | ตลาดใจ</title>
+    <meta name="robots" content="noindex">
+    <meta name="description" content="หน้าจำลองการเข้าสู่ระบบด้วย Google, Facebook หรือ LINE ของตลาดใจ สำหรับทดลองระบบ">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/accessibility.css">
+    <link rel="stylesheet" href="/css/brand.css">
+    <link rel="stylesheet" href="/css/card-theme.css">
+    <link rel="stylesheet" href="/css/privacy.css">
+    <script src="/js/image-fallbacks.js"></script>
+    <script src="/js/lazy-motion.js"></script>
+    <style>
+        .social-mock-card { max-width: 640px; }
+        .social-mock-card h2 { margin: 0 0 1rem; font-size: 1.25rem; }
+        .social-mock-card .modern-form-group { margin-bottom: 1.1rem; }
+        .social-mock-card .modern-form-label { display: block; font-weight: 700; margin-bottom: 6px; }
+        /* Same fields as the login page (login.html): cream fill, leading icon */
+        .social-mock-card .input-icon-wrapper { position: relative; display: flex; align-items: center; }
+        .social-mock-card .input-leading-icon { position: absolute; left: 14px; display: flex; align-items: center; color: var(--color-text-muted); pointer-events: none; }
+        .social-mock-card .modern-input { width: 100%; min-height: 48px; padding: 11px 14px 11px 42px; border: 1.5px solid var(--color-divider); border-radius: 12px; background: var(--color-bg); color: var(--color-text); font: inherit; transition: background-color .2s ease, border-color .2s ease; }
+        .social-mock-card .modern-input:focus { background: var(--color-surface); border-color: var(--primary); }
+        .social-mock-card .modern-input[aria-invalid="true"] { border-color: var(--color-error); border-width: 2px; background: var(--color-surface); }
+        .social-mock-card .field-hint { margin: 6px 0 0; color: var(--color-text-muted); font-size: 1rem; }
+        .social-mock-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+        .social-mock-actions .btn, #mock-bad .btn { min-height: 48px; }
+    </style>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">ข้ามไปยังเนื้อหาหลัก</a>
+
+    <header class="site-header site-header--search" role="banner">
+        <div class="container header-inner">
+            <a href="/index.html" class="brand-logo" aria-label="หน้าแรก ตลาดใจ">
+                <span class="taladjai-logo"><img class="taladjai-logo-mark" src="/images/taladjai-mark.svg" width="36" height="36" alt=""><span class="taladjai-logo-word">ตลาด<span>ใจ</span></span></span>
+            </a>
+            <nav class="nav-menu" role="navigation" aria-label="เมนูหลัก">
+                <a href="/index.html" class="nav-link">หน้าแรก</a>
+                <a href="/products.html" class="nav-link">สินค้าทั้งหมด</a>
+                <a href="/matching.html" class="nav-link">จับคู่ผู้สนับสนุน</a>
+                <a href="/stores.html" class="nav-link">ร้านค้า</a>
+                <a href="/campaigns.html" class="nav-link">แคมเปญ</a>
+                <a href="/seller-dashboard.html" class="nav-link nav-role-link" hidden></a>
+            </nav>
+            <form id="home-search-form" class="home-search" action="/products.html" method="get" role="search" aria-label="ค้นหาสินค้าในตลาดใจ">
+                <label for="home-search-input" class="sr-only">ค้นหาสินค้าหรือชื่อร้านค้า</label>
+                <div class="home-search-controls">
+                    <input id="home-search-input" name="search" type="search" placeholder="ค้นหาสินค้า / ร้านค้า" required aria-describedby="home-search-status">
+                    <button id="home-search-voice" class="home-search-voice" type="button" title="ค้นหาด้วยเสียง" aria-pressed="false" aria-describedby="home-search-status" hidden>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"></path></svg>
+                        <span class="sr-only">ค้นหาด้วยเสียง</span>
+                    </button>
+                    <button class="home-search-submit" type="submit" title="ค้นหา">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                        <span class="sr-only">ค้นหา</span>
+                    </button>
+                </div>
+                <p id="home-search-status" class="home-search-status" role="status" aria-live="polite" aria-atomic="true">พิมพ์คำที่ต้องการ แล้วกดค้นหาหรือ Enter</p>
+            </form>
+            <div class="nav-actions">
+                <div id="nav-user-container"></div>
+            </div>
+        </div>
+    </header>
+
+    <main id="main-content" class="container pv-page social-mock-page" role="main" tabindex="-1">
+        <header class="pv-hero">
+            <span class="pv-eyebrow">ทดลองระบบ</span>
+            <h1 id="mock-title">โหมดจำลอง: เข้าสู่ระบบ</h1>
+            <p id="mock-intro">หน้านี้เป็นของตลาดใจเอง ยังไม่ได้เชื่อมต่อกับผู้ให้บริการจริง เพราะผู้ดูแลยังไม่ได้ใส่คีย์ของบริการนั้น กรอกชื่อที่จะใช้ทดลอง แล้วกด "ดำเนินการต่อ"</p>
+        </header>
+
+        <section class="pv-section social-mock-card" aria-labelledby="mock-form-title">
+            <h2 id="mock-form-title">ข้อมูลบัญชีทดลอง</h2>
+            <form id="mock-form" method="get" novalidate>
+                <div id="mock-error-summary" class="form-error-summary" role="alert" tabindex="-1" hidden></div>
+                <input type="hidden" name="state" id="mock-state">
+                <div class="modern-form-group">
+                    <label class="modern-form-label" for="mock-name">ชื่อที่จะแสดง <span class="req-mark" aria-hidden="true">*</span></label>
+                    <div class="input-icon-wrapper">
+                        <span class="input-leading-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></span>
+                        <input type="text" id="mock-name" name="mock_name" class="modern-input" required maxlength="150" autocomplete="name" aria-describedby="mock-name-hint mock-name-error">
+                    </div>
+                    <p id="mock-name-hint" class="field-hint">เช่น สมใจ ทดลองระบบ ใช้ชื่อเดิมอีกครั้งจะได้บัญชีเดิม</p>
+                    <p id="mock-name-error" class="field-error"></p>
+                </div>
+                <div class="modern-form-group">
+                    <label class="modern-form-label" for="mock-email">อีเมล (ไม่บังคับ)</label>
+                    <div class="input-icon-wrapper">
+                        <span class="input-leading-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg></span>
+                        <input type="email" id="mock-email" name="mock_email" class="modern-input" maxlength="191" autocomplete="email" aria-describedby="mock-email-hint mock-email-error">
+                    </div>
+                    <p id="mock-email-hint" class="field-hint">ใช้ทดลองกรณีอีเมลตรงกับบัญชีที่มีอยู่แล้ว โหมดจำลองไม่บันทึกอีเมลนี้เป็นอีเมลของบัญชี</p>
+                    <p id="mock-email-error" class="field-error"></p>
+                </div>
+                <div class="social-mock-actions">
+                    <button type="submit" class="btn btn-primary">ดำเนินการต่อ</button>
+                    <button type="button" class="btn btn-outline-dark" id="mock-cancel">ยกเลิก</button>
+                </div>
+            </form>
+            <div id="mock-bad" hidden>
+                <p>ลิงก์ไม่ถูกต้องหรือหมดอายุแล้ว กรุณากลับไปกดปุ่มเข้าสู่ระบบอีกครั้ง</p>
+                <a class="btn btn-primary" href="/login.html">กลับไปหน้าเข้าสู่ระบบ</a>
+            </div>
+        </section>
+    </main>
+
+
+    <footer class="site-footer">
+        <div class="container">
+            <div class="footer-bottom">
+                <div>© 2569 ตลาดใจ (TaladJai) - IT 2569/WEB06 มหาวิทยาลัยขอนแก่น</div>
+                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link" aria-current="page">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="/js/format.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/accessibility.js"></script>
+    <script src="/js/chatbot.js"></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/home-search.js"></script>
+    <script src="/js/form-errors.js"></script>
+    <script src="/js/social-mock.js"></script>
+</body>
+</html>

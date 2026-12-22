@@ -269,7 +269,8 @@ router.get('/users/:id/activity', authenticate, authorize('admin'), async (req, 
         const num = value => Number(value) || 0;
         const one = async (sql, params = [id]) => (await db.get(sql, params)) || {};
 
-        const store = user.role === 'seller' ? await db.get(`
+        // Buyers who applied to open a store have one too (still waiting or refused)
+        const store = user.role !== 'admin' ? await db.get(`
             SELECT s.id, s.store_name, s.verification_status, s.rejection_reason, s.created_at, s.province,
                    s.support_goal_current, s.support_goal_target, COALESCE(dt.label, dt.name) as disability_name,
                    (SELECT COUNT(*) FROM products p WHERE p.store_id = s.id) as product_count,
@@ -277,7 +278,7 @@ router.get('/users/:id/activity', authenticate, authorize('admin'), async (req, 
                    (SELECT COALESCE(SUM(o.grand_total), 0) FROM orders o WHERE o.store_id = s.id AND o.status <> 'cancelled') as revenue,
                    (SELECT COUNT(*) FROM follows f WHERE f.store_id = s.id) as follower_count
             FROM stores s LEFT JOIN disability_types dt ON dt.code = s.disability_type
-            WHERE s.user_id = ?`, [id]) : null;
+            WHERE s.user_id = ?`, [id]) || null : null;
 
         const [orders, storeOrders, reviews, tips, favorites, follows, searches, chatbot, logins, addresses, reports, complaints] = await Promise.all([
             db.all(`SELECT o.id, o.status, o.grand_total, o.tip_amount, o.payment_method, o.created_at, s.store_name,
@@ -348,18 +349,23 @@ router.put('/users/:id', authenticate, authorize('admin'), async (req, res, next
         const id = Number(req.params.id);
         const { full_name, email, phone = '' } = req.body;
         if (!Number.isSafeInteger(id) || id < 1 || typeof full_name !== 'string' || !full_name.trim() || full_name.trim().length > 100 ||
-            typeof email !== 'string' || email.trim().length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+            typeof email !== 'string' || email.trim().length > 150 || (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) ||
             typeof phone !== 'string' || cleanPhone(phone) === null) {
             return res.status(400).json({ success: false, message: 'กรุณาระบุชื่อ อีเมล และเบอร์โทรให้ถูกต้อง' });
         }
         const before = await db.get('SELECT full_name, email, phone FROM users WHERE id = ?', [id]);
         if (!before) return res.status(404).json({ success: false, message: 'ไม่พบสมาชิก' });
-        if (await db.get('SELECT id FROM users WHERE email = ? AND id <> ?', [email.trim(), id])) {
+        // Members who signed up with LINE may have no e-mail: it stays empty, but an existing e-mail cannot be erased here
+        const newEmail = email.trim() || null;
+        if (!newEmail && before.email) {
+            return res.status(400).json({ success: false, message: 'กรุณาระบุชื่อ อีเมล และเบอร์โทรให้ถูกต้อง' });
+        }
+        if (newEmail && await db.get('SELECT id FROM users WHERE email = ? AND id <> ?', [newEmail, id])) {
             return res.status(409).json({ success: false, message: 'อีเมลนี้ถูกใช้งานแล้ว' });
         }
-        await db.run('UPDATE users SET full_name = ?, email = ?, phone = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [full_name.trim(), email.trim(), cleanPhone(phone), id]);
+        await db.run('UPDATE users SET full_name = ?, email = ?, phone = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [full_name.trim(), newEmail, cleanPhone(phone), id]);
         // Which fields, not the values: the log keeps no personal data
-        const changed = [['ชื่อ', before.full_name, full_name.trim()], ['อีเมล', before.email, email.trim()], ['เบอร์โทร', before.phone || '', cleanPhone(phone) || '']]
+        const changed = [['ชื่อ', before.full_name, full_name.trim()], ['อีเมล', before.email || '', newEmail || ''], ['เบอร์โทร', before.phone || '', cleanPhone(phone) || '']]
             .filter(([, old, now]) => old !== now).map(([label]) => label);
         if (changed.length) await logAdmin(req, 'user_edit', id, `แก้: ${changed.join(', ')}`);
         res.json({ success: true, message: 'บันทึกข้อมูลสมาชิกแล้ว' });
@@ -474,7 +480,8 @@ router.put('/stores/:id/verify', authenticate, authorize('admin'), async (req, r
         if (status === 'rejected' && (reason.length < 5 || reason.length > 500)) {
             return res.status(400).json({ success: false, message: 'กรุณาระบุเหตุผลที่ไม่อนุมัติ 5–500 ตัวอักษร' });
         }
-        const store = await db.get('SELECT id, user_id, store_name, verification_status FROM stores WHERE id = ?', [storeId]);
+        const store = await db.get(`SELECT s.id, s.user_id, s.store_name, s.verification_status, u.role as owner_role
+                                    FROM stores s JOIN users u ON u.id = s.user_id WHERE s.id = ?`, [storeId]);
         if (!store) {
             return res.status(404).json({ success: false, message: 'ไม่พบร้านค้า' });
         }
@@ -483,6 +490,10 @@ router.put('/stores/:id/verify', authenticate, authorize('admin'), async (req, r
         }
         await db.run('UPDATE stores SET verification_status = ?, rejection_reason = ? WHERE id = ?',
             [status, status === 'rejected' ? reason : null, storeId]);
+        // A buyer who applied from their account becomes a seller only now (POST /api/auth/become-seller)
+        if (status === 'approved' && store.owner_role === 'buyer') {
+            await db.run("UPDATE users SET role = 'seller' WHERE id = ? AND role = 'buyer'", [store.user_id]);
+        }
         await recordVerificationDecision(storeId, status, reason, req.user.id);
         await logAdmin(req, status === 'approved' ? 'store_approve' : 'store_reject', storeId, status === 'rejected' ? `${store.store_name} · เหตุผล: ${reason}` : store.store_name);
         if (status === 'rejected') {
@@ -490,7 +501,7 @@ router.put('/stores/:id/verify', authenticate, authorize('admin'), async (req, r
                 type: 'store_rejected',
                 title: store.verification_status === 'approved' ? 'ร้านค้าของคุณถูกระงับ' : 'คำขอเปิดร้านค้าไม่ผ่านการอนุมัติ',
                 message: `เหตุผล: ${reason}`,
-                link: '/login.html'
+                link: store.owner_role === 'buyer' ? '/profile.html' : '/login.html'
             });
         }
         if (status === 'approved' && store.verification_status !== 'approved') {

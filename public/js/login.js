@@ -46,8 +46,17 @@ function initLoginPage() {
     const isLoggedIn = (window.Auth && Auth.isLoggedIn && Auth.isLoggedIn()) || 
                        (typeof Auth !== 'undefined' && Auth.isLoggedIn && Auth.isLoggedIn()) || 
                        (!!localStorage.getItem('token') && !!localStorage.getItem('user'));
+    const urlParams = new URLSearchParams(window.location.search);
+    const tabParam = urlParams.get('tab');
+    const roleParam = urlParams.get('role');
+
     if (isLoggedIn) {
         const user = (typeof Auth !== 'undefined' && Auth.getUser) ? Auth.getUser() : JSON.parse(localStorage.getItem('user') || 'null');
+        // A signed-in buyer who came to open a store: the seller form, without the account fields
+        if (user && user.role === 'buyer' && tabParam === 'register' && roleParam === 'seller') {
+            startBecomeSeller(user);
+            return;
+        }
         if (user) {
             const containerCard = document.querySelector('.auth-form-card');
             if (containerCard && !document.getElementById('already-logged-in-box')) {
@@ -76,21 +85,213 @@ function initLoginPage() {
         }
     }
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const tabParam = urlParams.get('tab');
-    const roleParam = urlParams.get('role');
-
     if (tabParam === 'register') {
         setAuthTab('register');
         if (roleParam === 'seller') {
             if (document.getElementById('reg-role-seller')) onRoleChange('seller');
         }
     }
+    if (!isLoggedIn || window.location.hash.startsWith('#social=')) initSocialLogin();
+}
+
+// ---------- Sign-in with Google / Facebook / LINE (js/social-login.js, routes/socialAuth.js) ----------
+let socialTicket = null;
+
+async function initSocialLogin() {
+    if (typeof SocialLogin === 'undefined') return;
+    const code = SocialLogin.readFragment('social');
+    const startError = SocialLogin.readFragment('social-error');      // a fixed key from /start, never text
+    const list = await SocialLogin.renderButtons(document.getElementById('social-login-box'), { purpose: 'login' });
+    const reg = document.getElementById('social-register-box');
+    await SocialLogin.renderButtons(reg, { purpose: 'register' });
+    if (reg) reg.dataset.available = String(list.length > 0);
+    syncRegisterSocial();
+    // The trip to the provider drops ?redirect=…, so it waits in this tab until the person is back
+    document.querySelectorAll('.social-btn').forEach(link => link.addEventListener('click', () => {
+        const target = getSafeRedirect();
+        if (target) sessionStorage.setItem('social_redirect', target); else sessionStorage.removeItem('social_redirect');
+    }));
+    if (code) await finishSocial(code);
+    else if (startError) showLoginNotice('ไม่รองรับการเข้าสู่ระบบด้วยช่องทางนี้ กรุณาเลือกปุ่มที่มีในหน้านี้ หรือเข้าสู่ระบบด้วยอีเมล');
+}
+
+// Sign-up tab: the buttons make buyer accounts only (sellers need the store form)
+function syncRegisterSocial() {
+    const reg = document.getElementById('social-register-box');
+    if (reg) reg.hidden = reg.dataset.available !== 'true' || isSeller() || !!becomeSeller;
+}
+
+function socialRedirect(fallback) {
+    const target = sessionStorage.getItem('social_redirect');
+    sessionStorage.removeItem('social_redirect');
+    return target && target.startsWith('/') && !target.startsWith('//') ? target : fallback;
+}
+
+function showLoginNotice(message) {
+    const notice = document.getElementById('login-notice');
+    notice.textContent = message;
+    notice.setAttribute('tabindex', '-1');
+    notice.focus();
+}
+
+async function finishSocial(code) {
+    const notice = document.getElementById('login-notice');
+    notice.textContent = 'กำลังเข้าสู่ระบบ…';
+    const { ok, data } = await SocialLogin.exchange(code);
+    if (ok && data.needs_signup) {
+        notice.textContent = '';
+        showSocialSignup(data);
+        return;
+    }
+    if (ok && data.token) {
+        Auth.saveSession(data.token, data.user, data.store);
+        notice.textContent = 'เข้าสู่ระบบสำเร็จ กำลังพาไปยังหน้าถัดไป';
+        if (window.showToast) window.showToast('เข้าสู่ระบบสำเร็จ ยินดีต้อนรับสู่ระบบตลาดใจ', 'success');
+        const home = data.user.role === 'seller' ? '/seller-dashboard.html' : data.user.role === 'admin' ? '/admin-dashboard.html' : '/index.html';
+        await leaveLoginPage(socialRedirect(home), 800);
+        return;
+    }
+    setAuthTab('login');
+    if (data.email) document.getElementById('login-email').value = data.email;
+    showLoginNotice(data.message || 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+    // The e-mail has an account: someone who only remembers the button may not know its password
+    if (data.email) {
+        const forgot = document.createElement('button');
+        forgot.type = 'button';
+        forgot.className = 'forgot-password-link login-notice-action';
+        forgot.textContent = 'จำรหัสผ่านไม่ได้? ตั้งรหัสผ่านใหม่ทางอีเมล';
+        forgot.addEventListener('click', openForgotFlow);
+        document.getElementById('login-notice').append(' ', forgot);
+    }
+}
+
+function setSocialSignupShown(shown) {
+    // The step's own heading ("ยืนยันการสมัครด้วย …") is the page heading meanwhile
+    document.querySelector('.auth-card-header').hidden = shown;
+    document.querySelector('.auth-segmented-tabs').hidden = shown;
+    document.getElementById('login-panel').hidden = shown || document.getElementById('tab-login-btn').getAttribute('aria-selected') !== 'true';
+    document.getElementById('register-panel').hidden = shown || document.getElementById('tab-register-btn').getAttribute('aria-selected') !== 'true';
+    const demo = document.getElementById('quick-demo-container');
+    if (demo && shown) demo.hidden = true;
+    document.getElementById('social-signup').hidden = !shown;
+}
+
+function showSocialSignup(data) {
+    socialTicket = data.ticket;
+    document.getElementById('social-signup-title').textContent = `ยืนยันการสมัครด้วย ${data.provider_label}`;
+    document.getElementById('social-name').value = data.name || '';
+    // Only an e-mail the account will really get (the mock page never saves one)
+    document.getElementById('social-email').textContent = data.email
+        || `ไม่มีอีเมล (${data.mock ? 'โหมดจำลองไม่บันทึกอีเมล ' : ''}เข้าสู่ระบบด้วยปุ่ม ${data.provider_label} ได้เสมอ)`;
+    setSocialSignupShown(true);
+    document.getElementById('social-signup-title').focus();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('social-signup-form');
+    if (!form) return;
+    const nameField = document.getElementById('social-name');
+    const terms = document.getElementById('social-terms');
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const valid = FormErrors.validate('social-error-summary', [
+            { field: nameField, label: 'ชื่อ - นามสกุล', check: v => !v.trim() ? 'กรุณากรอกชื่อ-นามสกุล' : '' },
+            { field: terms, label: 'นโยบายความเป็นส่วนตัว', check: (v, el) => !el.checked ? 'กรุณาติ๊กว่ารับทราบนโยบายความเป็นส่วนตัวแล้ว' : '' }
+        ]);
+        if (!valid) return;
+        const button = document.getElementById('social-submit-btn');
+        setSubmitBusy(button, 'กำลังสร้างบัญชี…');
+        try {
+            const res = await API.post('/auth/social/complete', { ticket: socialTicket, full_name: nameField.value.trim(), accept_terms: true });
+            Auth.saveSession(res.token, res.user, res.store);
+            document.getElementById('social-status').textContent = 'สร้างบัญชีสำเร็จ ยินดีต้อนรับสู่ตลาดใจ กำลังพาไปยังหน้าถัดไป';
+            if (window.showToast) window.showToast('สร้างบัญชีสำเร็จ ยินดีต้อนรับสู่ตลาดใจ', 'success');
+            await leaveLoginPage(socialRedirect('/index.html'), 1200);
+        } catch (err) {
+            setSubmitBusy(button, null);
+            FormErrors.showMessage('social-error-summary', err.message || 'สร้างบัญชีไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        }
+    });
+    document.getElementById('social-signup-cancel').addEventListener('click', () => {
+        socialTicket = null;
+        setSocialSignupShown(false);
+        setAuthTab('login');
+        document.getElementById('tab-login-btn').focus();
+    });
+});
+
+// ---------- A signed-in buyer opens a store (POST /api/auth/become-seller) ----------
+// Same seller form and checks as signing up, without the account fields. The account stays a buyer until approved.
+let becomeSeller = null;
+
+async function startBecomeSeller(user) {
+    becomeSeller = { user };
+    setAuthTab('register');
+    onRoleChange('seller');
+    document.querySelector('.auth-segmented-tabs').hidden = true;
+    document.querySelector('#register-form .role-fieldset').hidden = true;
+    document.getElementById('seller-account-title').hidden = true;
+    ['reg-fullname', 'reg-email', 'reg-password'].forEach(id => {
+        const field = document.getElementById(id);
+        field.required = false;
+        field.closest('.modern-form-group').hidden = true;
+    });
+    const terms = document.getElementById('reg-accept-terms');
+    terms.required = false;
+    terms.closest('.consent-check').hidden = true;
+    document.getElementById('reg-accept-terms-error').hidden = true;
+    document.getElementById('reg-phone').closest('.modern-form-group').hidden = true;
+    // Without the account section the store sections are steps 1 and 2, and the only name field is the store's
+    document.querySelector('#seller-fields-title span').textContent = '1. ข้อมูลร้านค้า';
+    document.querySelector('#register-form .reg-docs-title').textContent = '2. เอกสารยืนยันตัวตน';
+    document.querySelector('#voice-input-note span').textContent = 'กดปุ่มไมค์ท้ายช่องชื่อร้านเพื่อพูดแทนการพิมพ์ ตลาดใจไม่เก็บเสียงของคุณ';
+    setBreadcrumb();
+    syncRegisterSocial();
+    updateSellerRegistrationHeader();
+    try {
+        const me = await API.get('/auth/me');
+        becomeSeller.user = me.user;
+        // Asked only when the account has no phone yet (admins call back about the application)
+        document.getElementById('reg-phone').closest('.modern-form-group').hidden = !!me.user.phone;
+        const application = me.user.store_application;
+        if (application && application.status === 'pending') {
+            showBecomeSellerDone('คุณส่งคำขอเปิดร้านไว้แล้ว กำลังรอผู้ดูแลตรวจสอบ ระหว่างนี้ยังซื้อสินค้าได้ตามปกติ', application.store_name, 'คำขอเปิดร้านรอตรวจสอบ');
+        } else if (application && application.status === 'rejected') {
+            document.getElementById('login-notice').textContent = `คำขอครั้งก่อนไม่ผ่านการอนุมัติ${application.rejection_reason ? `: ${application.rejection_reason}` : ''} แก้ไขข้อมูลแล้วส่งใหม่ได้`;
+        }
+    } catch (err) {
+        document.getElementById('reg-phone').closest('.modern-form-group').hidden = false;
+    }
+}
+
+function showBecomeSellerDone(message, storeName, heading = 'ส่งคำขอเปิดร้านเรียบร้อย') {
+    const form = document.getElementById('register-form');
+    const panel = document.createElement('div');
+    panel.className = 'seller-pending-panel become-seller-done';
+    panel.setAttribute('role', 'status');
+    const esc = SocialLogin.esc;
+    panel.innerHTML = `
+        <h2 tabindex="-1">${esc(heading)}</h2>
+        <p>${esc(message)}</p>
+        <dl>
+            <div><dt>ร้านค้า</dt><dd>${esc(storeName)}</dd></div>
+            <div><dt>สถานะ</dt><dd><span class="seller-pending-badge">รอผู้ดูแลระบบอนุมัติ</span></dd></div>
+        </dl>
+        <p>เมื่ออนุมัติแล้ว บัญชีนี้จะเปิดแดชบอร์ดร้านค้าได้ทันที และจะมีการแจ้งเตือนส่งถึงคุณ</p>
+        <a class="btn btn-primary" href="/profile.html">ดูสถานะในหน้าโปรไฟล์</a>
+        <a class="btn btn-outline-dark" href="/products.html">เลือกซื้อสินค้าต่อ</a>`;
+    form.hidden = true;
+    form.insertAdjacentElement('afterend', panel);
+    panel.querySelector('h2').focus();
+}
+
+function setBreadcrumb(tab) {
+    const breadcrumb = document.getElementById('breadcrumb-auth');
+    if (breadcrumb) breadcrumb.textContent = becomeSeller ? 'เปิดร้าน' : tab === 'login' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก';
 }
 
 function setAuthTab(tab) {
-    const breadcrumb = document.getElementById('breadcrumb-auth');
-    if (breadcrumb) breadcrumb.textContent = tab === 'login' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก';
+    setBreadcrumb(tab);
     const loginForm = document.getElementById('login-form');
     const regForm = document.getElementById('register-form');
     const tabLogin = document.getElementById('tab-login-btn');
@@ -182,10 +383,10 @@ const FIELD_RULES = {
     'fp-password': { label: 'รหัสผ่านใหม่', check: v => !v ? 'กรุณากรอกรหัสผ่านใหม่' : v.length < 8 ? 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร' : '' },
     'reset-code': { label: 'รหัส', check: v => v.replace(/[^A-Za-z0-9]/g, '').length !== 8 ? 'กรุณากรอกรหัส 8 ตัวที่ได้จากผู้ดูแลระบบ' : '' },
     'reset-password': { label: 'รหัสผ่านใหม่', check: v => v.length < 8 ? 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร' : '' },
-    'reg-fullname': { label: 'ชื่อ - นามสกุล', check: v => !v.trim() ? 'กรุณากรอกชื่อ-นามสกุล' : '' },
-    'reg-email': { label: 'อีเมล', check: v => !v.trim() ? 'กรุณากรอกอีเมล เช่น name@example.com' : !EMAIL_PATTERN.test(v.trim()) ? 'รูปแบบอีเมลไม่ถูกต้อง เช่น name@example.com' : '' },
+    'reg-fullname': { label: 'ชื่อ - นามสกุล', when: () => !becomeSeller, check: v => !v.trim() ? 'กรุณากรอกชื่อ-นามสกุล' : '' },
+    'reg-email': { label: 'อีเมล', when: () => !becomeSeller, check: v => !v.trim() ? 'กรุณากรอกอีเมล เช่น name@example.com' : !EMAIL_PATTERN.test(v.trim()) ? 'รูปแบบอีเมลไม่ถูกต้อง เช่น name@example.com' : '' },
     'reg-phone': { label: 'เบอร์โทรศัพท์', check: v => v.trim() && !PHONE_PATTERN.test(v.replace(/[\s-]/g, '')) ? 'เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0' : '' },
-    'reg-password': { label: 'รหัสผ่าน', check: v => !v ? 'กรุณากรอกรหัสผ่าน อย่างน้อย 8 ตัวอักษร' : v.length < 8 ? 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร' : '' },
+    'reg-password': { label: 'รหัสผ่าน', when: () => !becomeSeller, check: v => !v ? 'กรุณากรอกรหัสผ่าน อย่างน้อย 8 ตัวอักษร' : v.length < 8 ? 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร' : '' },
     'reg-store-name': { label: 'ชื่อร้านค้า', when: isSeller, check: v => !v.trim() ? 'กรุณากรอกชื่อร้านค้าหรือแบรนด์งานคราฟต์' : '' },
     'reg-disability-consent': {
         label: 'ความยินยอมข้อมูลความพิการ', when: isSeller,
@@ -205,7 +406,7 @@ const FIELD_RULES = {
             : checkDocumentFiles(Array.from(el.files), 1)
     },
     'reg-extra-documents': { label: 'เอกสารเพิ่มเติม', when: isSeller, check: (v, el) => checkDocumentFiles(Array.from(el.files), 2) },
-    'reg-accept-terms': { label: 'นโยบายความเป็นส่วนตัว', check: (v, el) => !el.checked ? 'กรุณาติ๊กว่ารับทราบนโยบายความเป็นส่วนตัวแล้ว' : '' }
+    'reg-accept-terms': { label: 'นโยบายความเป็นส่วนตัว', when: () => !becomeSeller, check: (v, el) => !el.checked ? 'กรุณาติ๊กว่ารับทราบนโยบายความเป็นส่วนตัวแล้ว' : '' }
 };
 
 // Check one field: show or clear its message. Returns { field, label, message } or null.
@@ -269,6 +470,7 @@ function onRoleChange(role) {
     document.getElementById('role-card-seller')?.classList.toggle('selected', role === 'seller');
     document.getElementById('role-card-buyer')?.classList.toggle('selected', role !== 'seller');
     toggleSellerFields(role === 'seller');
+    syncRegisterSocial();
     updateShowcaseSteps();
 }
 
@@ -280,7 +482,8 @@ function updateSellerRegistrationHeader() {
     const registering = !panel.hidden && isSeller();
     const title = header.querySelector('h1');
     title.dataset.originalTitle ??= title.textContent;
-    title.textContent = registering ? 'สมัครเป็นผู้ขาย' : title.dataset.originalTitle;
+    title.textContent = becomeSeller ? `เปิดร้านด้วยบัญชี ${becomeSeller.user.full_name || ''}`.trim()
+        : registering ? 'สมัครเป็นผู้ขาย' : title.dataset.originalTitle;
     header.querySelector('.auth-card-subtitle').hidden = registering;
     const assistant = document.getElementById('chatbot-trigger-btn');
     if (assistant && registering) header.append(assistant);
@@ -721,6 +924,7 @@ async function handleRegister(e) {
     const errors = validateForm(form);
     if (errors.length) { FormErrors.showSummary('reg-error-summary', errors); return; }
     FormErrors.hideSummary('reg-error-summary');
+    if (becomeSeller) return sendBecomeSeller(form);
 
     const role = isSeller() ? 'seller' : 'buyer';
     const email = document.getElementById('reg-email').value.trim();
@@ -766,6 +970,32 @@ async function handleRegister(e) {
     } catch (err) {
         setSubmitBusy(submitBtn, null);
         showServerError(form, 'reg-error-summary', err.message || 'การลงทะเบียนไม่สำเร็จ กรุณาตรวจสอบข้อมูล', err.isConnection);
+    }
+}
+
+async function sendBecomeSeller(form) {
+    const body = new FormData();
+    const storeName = document.getElementById('reg-store-name').value.trim();
+    const type = document.getElementById('reg-disability-type')?.value || '';
+    body.append('store_name', storeName);
+    body.append('disability_type', type);
+    body.append('disability_consent', String(Boolean(type && document.getElementById('reg-disability-consent')?.checked)));
+    body.append('support_goal_title', document.getElementById('reg-goal-title').value.trim());
+    body.append('support_goal_target', document.getElementById('reg-goal-target').value);
+    const phoneGroup = document.getElementById('reg-phone').closest('.modern-form-group');
+    if (!phoneGroup.hidden) body.append('phone', document.getElementById('reg-phone').value.replace(/[\s-]/g, ''));
+    body.append('id_document', document.getElementById('reg-id-document').files[0]);
+    Array.from(document.getElementById('reg-extra-documents')?.files || []).slice(0, 2).forEach(file => body.append('extra_documents', file));
+    const submitBtn = document.getElementById('register-submit-btn');
+    setSubmitBusy(submitBtn, 'กำลังส่งคำขอ…');
+    try {
+        const res = await API.post('/auth/become-seller', body);
+        setSubmitBusy(submitBtn, null);
+        document.getElementById('login-notice').textContent = '';
+        showBecomeSellerDone(res.message, storeName);
+    } catch (err) {
+        setSubmitBusy(submitBtn, null);
+        showServerError(form, 'reg-error-summary', err.message || 'ส่งคำขอไม่สำเร็จ กรุณาตรวจสอบข้อมูล', err.isConnection);
     }
 }
 

@@ -38,9 +38,11 @@ body.pvs-dialog-open { overflow: hidden; }
 .pvs-dialog h2 { margin: 0 0 .75rem; font-size: 1.3rem; color: var(--color-error); }
 .pvs-dialog p, .pvs-dialog li { line-height: 1.7; }
 .pvs-dialog ul { margin: 0 0 1rem; padding-left: 1.2rem; }
-.pvs-dialog form > label { display: block; margin-bottom: 4px; font-weight: 700; font-size: 1rem; }
-.pvs-dialog input[type="password"] { width: 100%; min-height: 46px; padding: .6rem .8rem; border: 1.5px solid var(--border-color); border-radius: 10px; font: inherit; }
-.pvs-dialog input[type="password"]:focus-visible { outline: 3px solid var(--primary); outline-offset: 1px; }
+.pvs-dialog form > label, :is(#pvs-delete-password-group, #pvs-delete-text-group) > label { display: block; margin-bottom: 4px; font-weight: 700; font-size: 1rem; }
+.pvs-dialog :is(input[type="password"], #pvs-delete-confirm-text) { width: 100%; min-height: 46px; padding: .6rem .8rem; border: 1.5px solid var(--border-color); border-radius: 10px; font: inherit; }
+.pvs-dialog :is(input[type="password"], #pvs-delete-confirm-text):focus-visible { outline: 3px solid var(--primary); outline-offset: 1px; }
+#pvs-delete-text-group > label { margin-bottom: 8px; }
+.pvs-confirm-word { color: var(--color-error); }
 .pvs-dialog-error { margin: .25rem 0 0; color: var(--color-error); font-weight: 700; font-size: 1rem; }
 .pvs-dialog-error:empty { display: none; }
 .pvs-dialog-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1rem; flex-wrap: wrap; }

@@ -166,7 +166,7 @@ function renderAudProfile(d) {
     const role = document.getElementById('aud-role');
     role.textContent = AUD_ROLE[u.role] || u.role;
     role.className = `admin-user-role role-${u.role}`;
-    document.getElementById('aud-email').textContent = u.email;
+    document.getElementById('aud-email').textContent = u.email || 'ไม่มีอีเมล';
     document.getElementById('aud-phone').textContent = u.phone || '—';
     document.getElementById('aud-joined').textContent = audDate(u.created_at, false);
     document.getElementById('aud-last-login').textContent = u.last_login_at ? audDate(u.last_login_at) : 'ยังไม่มีบันทึก';

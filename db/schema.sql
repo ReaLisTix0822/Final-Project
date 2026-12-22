@@ -8,8 +8,8 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- 1. Users Table
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    email VARCHAR(191) NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
+    email VARCHAR(191) NULL,
+    password_hash VARCHAR(255) NULL,
     full_name VARCHAR(150) NOT NULL,
     phone VARCHAR(30),
     role VARCHAR(20) DEFAULT 'buyer',
@@ -799,6 +799,24 @@ CREATE TABLE IF NOT EXISTS site_announcements (
     KEY idx_site_announcements_active (is_active, starts_on),
     KEY idx_site_announcements_created_by (created_by),
     CONSTRAINT fk_site_announcements_created_by FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 51. User_Social_Accounts: outside accounts (Google, Facebook, LINE) linked to a member for sign-in
+--     provider_user_id starts with mock: for accounts made in mock mode (no keys in .env)
+--     email_verified is TRUE only when Google says so, an existing account is joined only then
+CREATE TABLE IF NOT EXISTS user_social_accounts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    provider ENUM('google', 'facebook', 'line') NOT NULL,
+    provider_user_id VARCHAR(191) NOT NULL,
+    email VARCHAR(191) NULL,
+    email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    display_name VARCHAR(150) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_used_at DATETIME NULL,
+    UNIQUE KEY uk_social_provider_user (provider, provider_user_id),
+    KEY idx_social_user (user_id),
+    CONSTRAINT fk_social_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

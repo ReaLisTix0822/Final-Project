@@ -197,7 +197,7 @@ function renderA11yFeedback() {
             return `<tr><td>${acmEsc(A11Y_KINDS[f.category] || f.category)}</td>
                 <td class="a11y-fb-text">${acmEsc(f.description)}</td>
                 <td>${page.startsWith('/') && !page.startsWith('//') ? `<a href="${acmEsc(page)}" target="_blank" rel="noopener">${acmEsc(page)}</a>` : acmEsc(page)}</td>
-                <td>${f.full_name ? `<strong>${acmEsc(f.full_name)}</strong><small>${acmEsc(f.email)}</small>` : 'ผู้เยี่ยมชม (ไม่ได้เข้าสู่ระบบ)'}</td>
+                <td>${f.full_name ? `<strong>${acmEsc(f.full_name)}</strong><small>${acmEsc(f.email || 'ไม่มีอีเมล')}</small>` : 'ผู้เยี่ยมชม (ไม่ได้เข้าสู่ระบบ)'}</td>
                 <td>${acmEsc(acmDate(f.created_at))}</td>
                 <td><label class="sr-only" for="a11y-fb-status-${id}">สถานะเรื่องที่ ${id}</label>
                     <select id="a11y-fb-status-${id}" data-feedback-id="${id}">${options}</select></td></tr>`;

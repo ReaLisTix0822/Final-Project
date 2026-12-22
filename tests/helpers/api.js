@@ -31,6 +31,7 @@ async function startApi() {
 
     const app = express();
     app.use(express.json());
+    app.use('/api/auth/social', require('../../routes/socialAuth'));
     for (const name of ['orders', 'reviews', 'products', 'ai', 'campaigns', 'admin', 'stores', 'auth', 'questions', 'complaints', 'reports', 'notifications', 'content']) app.use(`/api/${name}`, require(path.join('../../routes', name)));
     app.use('/api/accessibility-feedback', require('../../routes/accessibilityFeedback'));
     app.use((err, req, res, next) => res.status(err.status || 500).json({ success: false, message: err.message }));

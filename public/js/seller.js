@@ -140,7 +140,9 @@ async function initSellerDashboard() {
         return;
     }
 
-    const user = Auth.getUser();
+    let user = Auth.getUser();
+    // A buyer whose store was just approved is still a buyer in this browser: ask the server first
+    if (user.role === 'buyer') user = (await Auth.checkCurrentUser()) || user;
     if (user.role !== 'seller' && user.role !== 'admin') {
         alert('หน้านี้สำหรับบัญชีผู้ขาย/ผู้ผลิตเท่านั้น');
         window.location.href = '/index.html';
@@ -159,6 +161,7 @@ async function initSellerDashboard() {
     if (assistant) document.querySelector('.dash-topbar-tools').prepend(assistant);
     initSellerForms();
     populateUserProfileData(user);
+    applyDashPasswordMode(user);
     switchDashView(initialView, { focusHeading: false });
     if (initialView === 'products') {
         const result = sessionStorage.getItem('seller-product-saved');
@@ -681,20 +684,46 @@ async function handleDashUpdateProfile(e) {
     }
 }
 
+// Same rules as the profile page (js/profile.js applyPasswordMode): no password yet = set a first one,
+// no e-mail = a password could never be used, so no form
+let dashHasPassword = true;
+async function applyDashPasswordMode(cached) {
+    let user = cached;
+    if (user.has_password === undefined) {
+        try { user = (await API.get('/auth/me')).user; } catch { return; }   // keep the usual form
+    }
+    dashHasPassword = user.has_password !== false;
+    const noEmail = !dashHasPassword && !user.email;
+    const $ = id => document.getElementById(id);
+    if (!$('dash-password-form')) return;
+    $('dash-password-heading').textContent = dashHasPassword ? 'ความปลอดภัยและเปลี่ยนรหัสผ่าน' : 'ตั้งรหัสผ่าน';
+    const note = $('dash-password-first-note');
+    note.hidden = dashHasPassword;
+    note.textContent = noEmail
+        ? 'บัญชีนี้ไม่มีอีเมล จึงเข้าสู่ระบบด้วยรหัสผ่านไม่ได้ เข้าสู่ระบบด้วยปุ่ม Google, Facebook หรือ LINE ที่เชื่อมไว้เท่านั้น'
+        : 'บัญชีนี้สมัครด้วย Google, Facebook หรือ LINE จึงยังไม่มีรหัสผ่าน ตั้งรหัสผ่านไว้เพื่อเข้าสู่ระบบด้วยอีเมลได้ด้วย';
+    $('dash-password-form').hidden = noEmail;
+    $('dash-pwd-current-group').hidden = !dashHasPassword;
+    $('dash-pwd-current').required = dashHasPassword;
+    $('btn-save-dash-pwd').textContent = dashHasPassword ? 'ยืนยันเปลี่ยนรหัสผ่าน' : 'ตั้งรหัสผ่าน';
+}
+
 async function handleDashChangePassword(e) {
     e.preventDefault();
     const form = e.currentTarget;
     if (!beginSellerSave(form)) return;
+    const first = !dashHasPassword;
     try {
         const res = await API.put('/auth/password', {
-            current_password: document.getElementById('dash-pwd-current').value,
+            ...(first ? {} : { current_password: document.getElementById('dash-pwd-current').value }),
             new_password: document.getElementById('dash-pwd-new').value
         });
         if (!res.success) throw new Error(res.message || 'กรุณาลองอีกครั้ง');
         if (!form.dataset.editedWhileSaving) form.reset();
-        sellerFeedback(form, 'เปลี่ยนรหัสผ่านแล้ว');
+        sellerFeedback(form, first ? 'ตั้งรหัสผ่านแล้ว เข้าสู่ระบบด้วยอีเมลและรหัสผ่านนี้ได้' : 'เปลี่ยนรหัสผ่านแล้ว');
+        if (first) applyDashPasswordMode({ ...Auth.getUser(), has_password: true });
     } catch (err) {
-        sellerFeedback(form, `เปลี่ยนรหัสผ่านไม่สำเร็จ ${err.message}`, true);
+        sellerFeedback(form, `${first ? 'ตั้งรหัสผ่าน' : 'เปลี่ยนรหัสผ่าน'}ไม่สำเร็จ ${err.message}`, true);
     } finally {
         endSellerSave(form);
     }
