@@ -9,12 +9,13 @@ const db = require('../config/database');
 const { authenticate, JWT_SECRET, sellerStatusMessage } = require('../middleware/auth');
 const { notify } = require('../services/notificationService');
 const { cleanPhone, PHONE_ERROR } = require('../services/phone');
-const { documentUpload, hasIdDocument, saveStoreDocuments } = require('../services/storeDocuments');
+const { documentUpload } = require('../services/storeDocuments');
 const { withStoreVideo } = require('../services/storeVideos');
-const { CONSENT_REQUIRED_MESSAGE, isConsentGiven, giveConsent, withdrawConsent, getConsent } = require('../services/consent');
+const { isConsentGiven, giveConsent, withdrawConsent, getConsent } = require('../services/consent');
 const passwordReset = require('../services/passwordReset');
 const { CONTACT_WAYS, requestReset, resetPassword } = passwordReset;
 const { deleteStoreDocuments } = require('../services/storeDocuments');
+const { validateStoreApplication, createStoreApplication } = require('../services/storeApplication');
 
 // Multer Storage Configuration for User Avatars
 const uploadDir = path.join(__dirname, '../public/uploads/avatars');
@@ -50,7 +51,7 @@ const upload = multer({
 // POST /api/auth/register
 router.post('/register', documentUpload, async (req, res, next) => {
     try {
-        const { email, password, full_name, phone, role, disability_type, store_name, story, craft_technique, support_goal_title, support_goal_target } = req.body;
+        const { email, password, full_name, role } = req.body;
 
         if (!email || !password || !full_name) {
             return res.status(400).json({ success: false, message: 'กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน (อีเมล, รหัสผ่าน, ชื่อ-นามสกุล)' });
@@ -72,24 +73,12 @@ router.post('/register', documentUpload, async (req, res, next) => {
         const password_hash = await bcrypt.hash(password, 10);
         const userRole = role === 'seller' ? 'seller' : 'buyer';
 
-        // Disability type is optional sensitive data (PDPA s.26): only saved with explicit consent
-        const disabilityType = userRole === 'seller' && disability_type ? String(disability_type) : null;
-        const disabilityConsent = isConsentGiven(req.body.disability_consent);
-        if (disabilityType && !disabilityConsent) {
-            return res.status(400).json({ success: false, message: CONSENT_REQUIRED_MESSAGE });
+        // Store checks (disability group + consent, ID document) are shared with /become-seller
+        const checked = userRole === 'seller' ? await validateStoreApplication(req) : null;
+        if (checked && checked.error) {
+            return res.status(400).json({ success: false, message: checked.error });
         }
-        if (disabilityType && !await db.get('SELECT id FROM disability_types WHERE code = ? AND COALESCE(is_active, 1) = 1', [disabilityType])) {
-            return res.status(400).json({ success: false, message: 'กรุณาเลือกกลุ่มความพิการที่ระบบรองรับ' });
-        }
-        if (userRole === 'seller' && !hasIdDocument(req)) {
-            return res.status(400).json({
-                success: false,
-                message: disabilityType === 'organization'
-                    ? 'กรุณาแนบหนังสือรับรองการจดทะเบียนองค์กร'
-                    : 'กรุณาแนบบัตรประจำตัวคนพิการ'
-            });
-        }
-        
+
         const userResult = await db.run(
             `INSERT INTO users (email, password_hash, full_name, phone, role, avatar_url)
              VALUES (?, ?, ?, ?, ?, ?)`,
@@ -104,40 +93,10 @@ router.post('/register', documentUpload, async (req, res, next) => {
         );
 
         const userId = userResult.insertId;
-        if (disabilityType) await giveConsent(userId);
-
-        // If registered as seller, create store profile
-        if (userRole === 'seller') {
-            const storeResult = await db.run(
-                `INSERT INTO stores (user_id, store_name, disability_type, story, craft_technique, support_goal_title, support_goal_target, support_goal_current, verification_status, phone, avatar_image)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'pending', ?, ?)`,
-                [
-                    userId,
-                    store_name || `ร้านค้าของ ${full_name}`,
-                    disabilityType,
-                    // Left blank by the seller = stays blank (pages hide a missing story or goal; nothing is made up)
-                    String(story || '').trim(),
-                    String(craft_technique || '').trim() || null,
-                    String(support_goal_title || '').trim().slice(0, 200) || null,
-                    Math.max(0, parseFloat(support_goal_target) || 0),
-                    phoneDigits,
-                    '/images/default-avatar.svg'
-                ]
-            );
-            await saveStoreDocuments(storeResult.insertId, req, disabilityType === 'organization' ? 'organization_cert' : 'disability_card');
-        }
 
         // Sellers are not signed in until an admin approves the store
         if (userRole === 'seller') {
-            const admins = await db.all("SELECT id FROM users WHERE role = 'admin'");
-            for (const admin of admins) {
-                await notify(admin.id, {
-                    type: 'store_application',
-                    title: 'มีคำขอสมัครเป็นผู้ขายใหม่',
-                    message: `${store_name || `ร้านค้าของ ${full_name}`} โดย ${full_name} รอการอนุมัติ`,
-                    link: '/admin-stores.html'
-                });
-            }
+            await createStoreApplication(userId, full_name, req, checked, { phone: phoneDigits });
             return res.status(201).json({
                 success: true,
                 pending: true,
@@ -243,7 +202,8 @@ router.post('/login', async (req, res, next) => {
             return res.status(401).json({ success: false, message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' });
         }
 
-        const isValid = await bcrypt.compare(password, user.password_hash);
+        // Members who signed up with Google / Facebook / LINE have no password until they set one
+        const isValid = !!user.password_hash && await bcrypt.compare(password, user.password_hash);
         if (!isValid) {
             await recordLogin(req, user.id, 'wrong_password');
             return res.status(401).json({ success: false, message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' });
@@ -325,12 +285,55 @@ router.post('/reset-password', async (req, res, next) => {
 });
 
 // GET /api/auth/me
-router.get('/me', authenticate, async (req, res) => {
-    res.json({
-        success: true,
-        user: req.user,
-        store: req.store || null
-    });
+router.get('/me', authenticate, async (req, res, next) => {
+    try {
+        const row = await db.get('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+        const user = { ...req.user, has_password: !!(row && row.password_hash) };
+        // A buyer who applied to open a store sees how it is going (role stays buyer until an admin approves)
+        if (user.role === 'buyer') {
+            const application = await db.get('SELECT store_name, verification_status, rejection_reason FROM stores WHERE user_id = ?', [user.id]);
+            user.store_application = application
+                ? { status: application.verification_status, rejection_reason: application.rejection_reason || null, store_name: application.store_name }
+                : null;
+        }
+        res.json({
+            success: true,
+            user,
+            store: req.store || null
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /api/auth/become-seller (multipart, same store fields as sign-up) - A signed-in buyer applies to open a store.
+// The role stays 'buyer' until an admin approves (PUT /api/admin/stores/:id/verify), so the cart and orders keep working.
+router.post('/become-seller', authenticate, documentUpload, async (req, res, next) => {
+    try {
+        if (req.user.role !== 'buyer') {
+            return res.status(403).json({ success: false, message: req.user.role === 'seller' ? 'บัญชีนี้เป็นผู้ขายอยู่แล้ว' : 'บัญชีผู้ดูแลระบบเปิดร้านไม่ได้' });
+        }
+        const store = await db.get('SELECT id, verification_status FROM stores WHERE user_id = ?', [req.user.id]);
+        if (store && store.verification_status !== 'rejected') {
+            return res.status(409).json({ success: false, message: 'คุณส่งคำขอเปิดร้านไว้แล้ว กำลังรอผู้ดูแลตรวจสอบ' });
+        }
+        let phone = req.user.phone || null;
+        if (!phone && req.body.phone !== undefined) {
+            phone = cleanPhone(req.body.phone);
+            if (phone === null) return res.status(400).json({ success: false, message: PHONE_ERROR });
+            if (phone) await db.run('UPDATE users SET phone = ? WHERE id = ?', [phone, req.user.id]);
+        }
+        const checked = await validateStoreApplication(req);
+        if (checked.error) return res.status(400).json({ success: false, message: checked.error });
+        await createStoreApplication(req.user.id, req.user.full_name, req, checked, { existingStoreId: store ? store.id : null, phone: phone || null });
+        res.status(201).json({
+            success: true,
+            pending: true,
+            message: 'ส่งคำขอเปิดร้านเรียบร้อยแล้ว ระหว่างรอผู้ดูแลตรวจสอบ คุณยังซื้อสินค้าได้ตามปกติ'
+        });
+    } catch (err) {
+        next(err);
+    }
 });
 
 // POST /api/auth/upload-avatar
@@ -429,21 +432,25 @@ router.put('/profile', authenticate, upload.single('avatar'), async (req, res, n
 router.put('/password', authenticate, async (req, res, next) => {
     try {
         const { current_password, new_password } = req.body;
-        if (!current_password || !new_password) {
-            return res.status(400).json({ success: false, message: 'กรุณากรอกรหัสผ่านปัจจุบันและรหัสผ่านใหม่' });
-        }
-
-        if (new_password.length < 6) {
-            return res.status(400).json({ success: false, message: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร' });
-        }
-
-        const user = await db.get('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+        const user = await db.get('SELECT email, password_hash FROM users WHERE id = ?', [req.user.id]);
         if (!user) {
             return res.status(404).json({ success: false, message: 'ไม่พบบัญชีผู้ใช้' });
         }
+        // Signed up with Google / Facebook / LINE: the first password is set without a current one
+        const firstPassword = !user.password_hash;
+        // Signing in with a password needs the e-mail: without one a password could never be used
+        if (firstPassword && !user.email) {
+            return res.status(400).json({ success: false, message: 'บัญชีนี้ไม่มีอีเมล จึงเข้าสู่ระบบด้วยรหัสผ่านไม่ได้ ใช้ปุ่มที่เชื่อมไว้เข้าสู่ระบบแทน' });
+        }
+        if ((!firstPassword && !current_password) || !new_password) {
+            return res.status(400).json({ success: false, message: firstPassword ? 'กรุณากรอกรหัสผ่านใหม่' : 'กรุณากรอกรหัสผ่านปัจจุบันและรหัสผ่านใหม่' });
+        }
 
-        const isMatch = await bcrypt.compare(current_password, user.password_hash);
-        if (!isMatch) {
+        if (String(new_password).length < 6) {
+            return res.status(400).json({ success: false, message: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร' });
+        }
+
+        if (!firstPassword && !await bcrypt.compare(String(current_password), user.password_hash)) {
             return res.status(400).json({ success: false, message: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' });
         }
 
@@ -452,7 +459,7 @@ router.put('/password', authenticate, async (req, res, next) => {
 
         res.json({
             success: true,
-            message: 'เปลี่ยนรหัสผ่านสำเร็จเรียบร้อยแล้ว'
+            message: firstPassword ? 'ตั้งรหัสผ่านเรียบร้อยแล้ว ต่อไปเข้าสู่ระบบด้วยอีเมลและรหัสผ่านนี้ได้ด้วย' : 'เปลี่ยนรหัสผ่านสำเร็จเรียบร้อยแล้ว'
         });
     } catch (err) {
         next(err);
@@ -467,7 +474,7 @@ router.put('/password', authenticate, async (req, res, next) => {
 router.get('/privacy', authenticate, async (req, res, next) => {
     try {
         const userId = req.user.id;
-        const [user, consent, store, preferences, addressCount, documents] = await Promise.all([
+        const [user, consent, store, preferences, addressCount, documents, socialAccounts] = await Promise.all([
             db.get('SELECT id, email, full_name, phone, role, bio, created_at, last_login_at FROM users WHERE id = ?', [userId]),
             getConsent(userId),
             db.get(`SELECT s.id, s.store_name, s.disability_type, COALESCE(dt.label, dt.name) as disability_label
@@ -476,7 +483,8 @@ router.get('/privacy', authenticate, async (req, res, next) => {
                     JOIN disability_types dt ON dt.id = mp.type_id WHERE mp.user_id = ?`, [userId]),
             db.get('SELECT COUNT(*) as total FROM addresses WHERE user_id = ?', [userId]),
             db.all(`SELECT d.id, d.doc_type, d.original_name, d.created_at FROM store_documents d
-                    JOIN stores s ON s.id = d.store_id WHERE s.user_id = ? ORDER BY d.id`, [userId])
+                    JOIN stores s ON s.id = d.store_id WHERE s.user_id = ? ORDER BY d.id`, [userId]),
+            db.all('SELECT provider, email, display_name, created_at FROM user_social_accounts WHERE user_id = ? ORDER BY id', [userId])
         ]);
         res.json({
             success: true,
@@ -486,7 +494,8 @@ router.get('/privacy', authenticate, async (req, res, next) => {
                 store_disability: store ? { code: store.disability_type, label: store.disability_label } : null,
                 matching_disability_preferences: preferences.map(p => p.label),
                 address_count: Number(addressCount?.total || 0),
-                documents
+                documents,
+                social_accounts: socialAccounts
             }
         });
     } catch (err) {
@@ -530,7 +539,12 @@ router.delete('/account', authenticate, async (req, res, next) => {
             return res.status(403).json({ success: false, message: 'บัญชีผู้ดูแลระบบลบด้วยตนเองไม่ได้ กรุณาติดต่อผู้ดูแลระบบคนอื่น' });
         }
         const account = await db.get('SELECT password_hash FROM users WHERE id = ?', [userId]);
-        if (!req.body.password || !await bcrypt.compare(String(req.body.password), account.password_hash)) {
+        if (!account.password_hash) {
+            // No password (signed up with Google / Facebook / LINE): typing the words confirms instead
+            if (String(req.body.confirm_text || '').trim() !== 'ลบบัญชี') {
+                return res.status(400).json({ success: false, message: 'กรุณาพิมพ์คำว่า ลบบัญชี เพื่อยืนยัน' });
+            }
+        } else if (!req.body.password || !await bcrypt.compare(String(req.body.password), account.password_hash)) {
             return res.status(400).json({ success: false, message: 'รหัสผ่านไม่ถูกต้อง กรุณากรอกรหัสผ่านปัจจุบันเพื่อยืนยันการลบบัญชี' });
         }
         // Orders that are still on their way need both sides to finish them
@@ -548,7 +562,7 @@ router.delete('/account', authenticate, async (req, res, next) => {
             await db.run('UPDATE products SET is_active = 0 WHERE store_id = ?', [store.id]);
         }
         for (const table of ['addresses', 'cart_items', 'favorites', 'notifications', 'login_history', 'matching_preferences', 'accessibility_settings', 'password_resets', 'product_questions',
-                           'review_votes', 'notification_preferences', 'push_subscriptions']) {
+                           'review_votes', 'notification_preferences', 'push_subscriptions', 'user_social_accounts']) {
             await db.run(`DELETE FROM ${table} WHERE user_id = ?`, [userId]);
         }
         // Reports about the website stay, without who sent them
@@ -571,6 +585,9 @@ router.delete('/account', authenticate, async (req, res, next) => {
         next(err);
     }
 });
+
+// routes/socialAuth.js ends a Google / Facebook / LINE sign-in the same way as /login
+router.sendLoginSuccess = sendLoginSuccess;
 
 module.exports = router;
 

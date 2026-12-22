@@ -107,6 +107,10 @@ class Database {
             // 'email': members without a phone number (migration 20261218_password_reset_email.sql)
             // 'auto_email': a 6-digit code mailed at once, no admin (migration 20261218_password_reset_auto_email.sql)
             await this.run("ALTER TABLE password_resets MODIFY contact_by ENUM('call', 'sms', 'email', 'auto_email') NOT NULL DEFAULT 'call'").catch(e => console.warn('[Database]', e.message));
+            // Sign-in with Google / Facebook / LINE: such members may have no password, and LINE often gives no e-mail
+            // (migration 20261222_social_login.sql)
+            await this.run('ALTER TABLE users MODIFY email VARCHAR(191) NULL').catch(e => console.warn('[Database]', e.message));
+            await this.run('ALTER TABLE users MODIFY password_hash VARCHAR(255) NULL').catch(e => console.warn('[Database]', e.message));
         }
 
         const statements = [
@@ -394,9 +398,41 @@ class Database {
         }
     }
 
+    // SQLite files made before sign-in with Google / Facebook / LINE have users.email and password_hash NOT NULL.
+    // SQLite cannot drop NOT NULL, so the table is rebuilt with the same columns (rows and ids kept).
+    // Foreign keys are off during the swap, so the other tables keep pointing at "users".
+    async upgradeSQLiteUsers() {
+        const table = await this.get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'");
+        if (!table) return;
+        const columns = await this.all('PRAGMA table_info(users)');
+        if (!columns.some(c => ['email', 'password_hash'].includes(c.name) && c.notnull)) return;
+        const createNew = table.sql
+            .replace(/^CREATE TABLE\s+("?users"?)/i, 'CREATE TABLE users_upgrade')
+            .replace(/(\bemail\s+TEXT[^,]*?)\s+NOT NULL/i, '$1')
+            .replace(/(\bpassword_hash\s+TEXT[^,]*?)\s+NOT NULL/i, '$1');
+        const names = columns.map(c => `"${c.name}"`).join(', ');
+        await this.run('PRAGMA foreign_keys = OFF');
+        try {
+            await this.run('BEGIN');
+            await this.run('DROP TABLE IF EXISTS users_upgrade');
+            await this.run(createNew);
+            await this.run(`INSERT INTO users_upgrade (${names}) SELECT ${names} FROM users`);
+            await this.run('DROP TABLE users');
+            await this.run('ALTER TABLE users_upgrade RENAME TO users');
+            await this.run('COMMIT');
+            console.log('[Database] SQLite users table upgraded: email and password_hash may now be empty');
+        } catch (err) {
+            await this.run('ROLLBACK').catch(() => {});
+            throw err;
+        } finally {
+            await this.run('PRAGMA foreign_keys = ON');
+        }
+    }
+
     async initSQLiteTables() {
         const schemaPath = path.join(__dirname, '../db/schema.sqlite.sql');
         const schemaSql = fs.readFileSync(schemaPath, 'utf8');
+        await this.upgradeSQLiteUsers();
 
         await new Promise((resolve, reject) => {
             sqliteDb.exec(schemaSql, (err) => {

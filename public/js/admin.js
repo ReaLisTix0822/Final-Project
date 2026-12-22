@@ -158,7 +158,7 @@ function renderAdminStores() {
             const state = Object.hasOwn(adminStoreStatusLabels, store.verification_status) ? store.verification_status : 'unknown';
             const busy = pendingStoreUpdates.has(id) ? 'disabled' : '';
             return `<tr><td><strong>${name}</strong><small>${escapeAdminText(store.province || 'ไม่ระบุจังหวัด')}</small></td>
-                <td><strong>${escapeAdminText(store.owner_name)}</strong><small>${escapeAdminText(store.owner_email)}</small><small>${escapeAdminText(store.phone || '—')}</small></td>
+                <td><strong>${escapeAdminText(store.owner_name)}</strong><small>${escapeAdminText(store.owner_email || 'ไม่มีอีเมล')}</small><small>${escapeAdminText(store.phone || '—')}</small></td>
                 <td>${escapeAdminText(store.disability_name || store.disability_type || '—')}</td>
                 <td class="admin-store-funding">฿${money(store.support_goal_current)}<small>${Number(store.support_goal_target) > 0 ? `จาก ฿${money(store.support_goal_target)}` : 'ยังไม่ตั้งเป้าหมาย'}</small></td>
                 <td><span class="admin-store-state state-${state}">${escapeAdminText(adminStoreStatusLabels[state] || 'ไม่ระบุสถานะ')}</span>${state === 'rejected' && store.rejection_reason ? `<small class="admin-reject-note">เหตุผล: ${escapeAdminText(store.rejection_reason)}</small>` : ''}</td>
@@ -244,7 +244,7 @@ async function loadPasswordResets() {
             const id = Number(r.reset_id);
             const name = escapeAdminText(r.full_name);
             const time = value => new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
-            return `<tr><td><strong>${name}</strong><br>${escapeAdminText(r.email)}</td><td><strong>${resetContactLabels[r.contact_by] || 'โทรศัพท์'}</strong><br>${escapeAdminText(r.contact_by === 'email' ? r.email : (r.phone || 'ไม่มีเบอร์ในระบบ'))}</td><td>${time(r.requested_at)}</td>
+            return `<tr><td><strong>${name}</strong><br>${escapeAdminText(r.email || 'ไม่มีอีเมล')}</td><td><strong>${resetContactLabels[r.contact_by] || 'โทรศัพท์'}</strong><br>${escapeAdminText(r.contact_by === 'email' ? r.email : (r.phone || 'ไม่มีเบอร์ในระบบ'))}</td><td>${time(r.requested_at)}</td>
                 <td><span class="admin-store-state state-${r.status === 'issued' ? 'approved' : 'pending'}">${r.status === 'issued' ? `ออกรหัสแล้ว ใช้ได้ถึง ${new Date(r.expires_at).toLocaleTimeString('th-TH', { timeStyle: 'short' })} น.` : 'รอยืนยันตัวตน'}</span></td>
                 <td><div class="admin-store-actions">
                     <button type="button" class="btn btn-sm admin-approve-store" id="reset-issue-${id}" onclick="askResetCode(${id})" aria-label="${r.status === 'issued' ? 'ออกรหัสใหม่' : 'ออกรหัส'}ให้ ${name}">${r.status === 'issued' ? 'ออกรหัสใหม่' : 'ออกรหัส'}</button>
@@ -362,7 +362,7 @@ function renderAdminUsers() {
             const role = Object.hasOwn(adminRoleLabels, user.role) ? user.role : 'buyer';
             const protectedUser = user.role === 'admin' || id === Number(Auth.getUser()?.id);
             const date = new Date(user.created_at);
-            return `<tr><td><a class="admin-user-link" href="/admin-user-detail.html?id=${id}"><strong>${name}</strong></a></td><td>${escapeAdminText(user.phone || '—')}</td><td>${escapeAdminText(user.email)}</td>
+            return `<tr><td><a class="admin-user-link" href="/admin-user-detail.html?id=${id}"><strong>${name}</strong></a></td><td>${escapeAdminText(user.phone || '—')}</td><td>${escapeAdminText(user.email || 'ไม่มีอีเมล')}</td>
                 <td><span class="admin-user-role role-${role}">${escapeAdminText(adminRoleLabels[user.role] || user.role)}</span></td>
                 <td>${Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('th-TH')}</td>
                 <td><div class="admin-user-actions"><a href="/admin-user-detail.html?id=${id}" class="btn btn-sm btn-primary admin-user-view" aria-label="ดูข้อมูลและประวัติการใช้งานของ ${name}">ดูข้อมูล</a>
@@ -377,7 +377,11 @@ function editAdminUser(id) {
     document.getElementById('admin-edit-user-id').value = id;
     document.getElementById('admin-edit-user-name').value = user.full_name || '';
     document.getElementById('admin-edit-user-phone').value = user.phone || '';
-    document.getElementById('admin-edit-user-email').value = user.email || '';
+    const emailInput = document.getElementById('admin-edit-user-email');
+    emailInput.value = user.email || '';
+    // Members who signed up with LINE may have no e-mail: the field may stay empty for them only
+    emailInput.required = !!user.email;
+    emailInput.placeholder = user.email ? '' : 'ไม่มีอีเมล (เว้นว่างได้)';
     document.getElementById('admin-user-form-status').textContent = '';
     document.getElementById('admin-user-dialog').showModal();
     document.getElementById('admin-edit-user-name').focus();
@@ -414,7 +418,7 @@ async function saveAdminUser(event) {
 async function deleteAdminUser(id, button) {
     const user = adminUsers.find(item => Number(item.id) === id);
     if (!user || button.disabled) return;
-    if (!window.confirm(`ลบบัญชีของ ${user.full_name} (${user.email}) ถาวรหรือไม่?\nสินค้าที่ถูกใจ แชท ตะกร้า ที่อยู่ และการแจ้งเตือนของบัญชีนี้จะถูกลบด้วย\n(บัญชีที่มีร้านค้า คำสั่งซื้อ หรือรีวิว จะไม่สามารถลบได้)`)) return;
+    if (!window.confirm(`ลบบัญชีของ ${user.full_name} (${user.email || 'ไม่มีอีเมล'}) ถาวรหรือไม่?\nสินค้าที่ถูกใจ แชท ตะกร้า ที่อยู่ และการแจ้งเตือนของบัญชีนี้จะถูกลบด้วย\n(บัญชีที่มีร้านค้า คำสั่งซื้อ หรือรีวิว จะไม่สามารถลบได้)`)) return;
     button.disabled = true;
     try {
         const res = await API.delete(`/admin/users/${id}`);

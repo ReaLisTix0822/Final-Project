@@ -491,13 +491,14 @@
 
                 <!-- Password Card -->
                 <div class="profile-account-card">
-                    <h2 class="profile-section-heading" style="font-size:1.25rem; margin-bottom:1.25rem; display:flex; align-items:center; gap:8px;">
+                    <h2 id="password-heading" class="profile-section-heading" style="font-size:1.25rem; margin-bottom:1.25rem; display:flex; align-items:center; gap:8px;">
                         เปลี่ยนรหัสผ่านเพื่อความปลอดภัย
                     </h2>
+                    <p id="password-first-note" class="social-accounts-intro" hidden>บัญชีนี้สมัครด้วย Google, Facebook หรือ LINE จึงยังไม่มีรหัสผ่าน ตั้งรหัสผ่านไว้เพื่อเข้าสู่ระบบด้วยอีเมลได้ด้วย หรือเพื่อยกเลิกการเชื่อมบัญชีภายหลัง</p>
 
                     <form id="password-form" onsubmit="handleChangePassword(event)" novalidate>
                                 <div id="password-error-summary" class="form-error-summary" role="alert" tabindex="-1" hidden></div>
-                        <div style="margin-bottom:1rem; max-width:460px;">
+                        <div id="pwd-current-group" style="margin-bottom:1rem; max-width:460px;">
                             <label for="pwd-current" style="display:block; font-weight:700; font-size: 1rem; margin-bottom:4px;">รหัสผ่านปัจจุบัน *</label>
                             <input type="password" id="pwd-current" autocomplete="current-password" required placeholder="••••••••" style="width:100%; padding:10px 12px; border:1px solid var(--border-color); border-radius:var(--radius-md);">
                         </div>
@@ -519,6 +520,22 @@
                             </button>
                         </div>
                     </form>
+                </div>
+
+                <!-- Sign-in with Google / Facebook / LINE (user_social_accounts), filled by profile.js -->
+                <div class="profile-account-card" id="social-accounts" hidden>
+                    <h2 id="social-accounts-title" class="profile-section-heading" tabindex="-1" style="font-size:1.25rem; margin-bottom:.35rem;">บัญชีที่เชื่อมไว้</h2>
+                    <p class="social-accounts-intro">เชื่อมบัญชี Google, Facebook หรือ LINE เพื่อเข้าสู่ระบบได้โดยไม่ต้องพิมพ์รหัสผ่าน</p>
+                    <p id="social-accounts-note" class="social-accounts-note" hidden></p>
+                    <p id="social-accounts-status" class="social-accounts-status" role="status" aria-live="polite"></p>
+                    <ul id="social-accounts-list" class="social-accounts-list"></ul>
+                </div>
+
+                <!-- A buyer opens a store with this account (POST /api/auth/become-seller on the login page) -->
+                <div class="profile-account-card" id="open-store-card" hidden>
+                    <h2 class="profile-section-heading" style="font-size:1.25rem; margin-bottom:.35rem;">ขายงานฝีมือกับตลาดใจ</h2>
+                    <p id="open-store-text" class="social-accounts-intro">เป็นช่างฝีมือที่มีความพิการ หรือองค์กรที่ขายผลงานของผู้ที่มีความพิการ? ส่งคำขอเปิดร้านด้วยบัญชีนี้ได้ ระหว่างรอผู้ดูแลตรวจสอบ ยังซื้อสินค้าได้ตามปกติ</p>
+                    <a id="open-store-link" class="btn btn-primary open-store-link" href="/login.html?tab=register&amp;role=seller">เปิดร้านกับตลาดใจ</a>
                 </div>
 
                 <!-- Notification settings (notification_preferences), filled by notification-prefs.js -->
@@ -585,8 +602,15 @@
                 </ul>
             </div>
             <form id="pvs-delete-form" novalidate>
-                <label for="pvs-delete-password">กรอกรหัสผ่านปัจจุบันเพื่อยืนยัน *</label>
-                <input type="password" id="pvs-delete-password" autocomplete="current-password" required aria-describedby="pvs-delete-error">
+                <div id="pvs-delete-password-group">
+                    <label for="pvs-delete-password">กรอกรหัสผ่านปัจจุบันเพื่อยืนยัน *</label>
+                    <input type="password" id="pvs-delete-password" autocomplete="current-password" required aria-describedby="pvs-delete-error">
+                </div>
+                <!-- Accounts with no password (signed up with Google / Facebook / LINE) type the words instead -->
+                <div id="pvs-delete-text-group" hidden>
+                    <label for="pvs-delete-confirm-text">พิมพ์คำว่า <strong class="pvs-confirm-word">"ลบบัญชี"</strong> เพื่อยืนยัน *</label>
+                    <input type="text" id="pvs-delete-confirm-text" autocomplete="off" aria-describedby="pvs-delete-error">
+                </div>
                 <div class="consent-check">
                     <input type="checkbox" id="pvs-delete-understand" required>
                     <label for="pvs-delete-understand">ฉันเข้าใจว่าการลบบัญชีย้อนกลับไม่ได้</label>
@@ -664,6 +688,7 @@
     <script src="/js/chatbot.js"></script>
     <script src="/js/main.js"></script>
     <script src="/js/form-errors.js"></script>
+    <script src="/js/social-login.js"></script>
     <script src="/js/profile.js"></script>
     <script src="/js/address-manager.js"></script>
     <script src="/js/privacy-settings.js"></script>

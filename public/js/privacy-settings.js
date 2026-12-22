@@ -38,9 +38,14 @@ const PrivacySettings = (() => {
         const u = data.user || {};
         const disability = data.store_disability?.label || 'ไม่มีข้อมูล';
         const interests = data.matching_disability_preferences.join(', ') || 'ไม่ได้เลือก (ทุกกลุ่ม)';
+        // Accounts made with Google / Facebook / LINE: what is kept about each linked account
+        const SOCIAL = { google: 'Google', facebook: 'Facebook', line: 'LINE' };
+        const linked = (data.social_accounts || []).map(a => [SOCIAL[a.provider] || a.provider, a.display_name || a.email, `เชื่อมเมื่อ ${fmtDate(a.created_at)}`]
+            .filter(Boolean).join(' · ')).join(', ') || 'ไม่ได้เชื่อม';
         const rows = [
             ['ชื่อ - นามสกุล', u.full_name],
-            ['อีเมล', u.email],
+            ['อีเมล', u.email || 'ไม่มีอีเมล'],
+            ['บัญชีที่เชื่อมไว้ (Google, Facebook, LINE)', linked],
             ['เบอร์โทรศัพท์', u.phone || 'ไม่ได้ระบุ'],
             ['ประเภทบัญชี', ROLE_LABELS[u.role] || u.role],
             ['สมัครสมาชิกเมื่อ', fmtDate(u.created_at)],
@@ -127,7 +132,12 @@ const PrivacySettings = (() => {
         // Everything behind the dialog is out of reach for keyboard and screen readers
         madeInert = [...document.body.children].filter(el => el !== backdrop && !el.inert);
         madeInert.forEach(el => { el.inert = true; });
-        $('pvs-delete-password').focus();
+        // No password (signed up with Google / Facebook / LINE): typing "ลบบัญชี" confirms instead (profile.js sets the flag)
+        const noPassword = document.body.dataset.hasPassword === 'false';
+        $('pvs-delete-password-group').hidden = noPassword;
+        $('pvs-delete-password').required = !noPassword;
+        $('pvs-delete-text-group').hidden = !noPassword;
+        (noPassword ? $('pvs-delete-confirm-text') : $('pvs-delete-password')).focus();
     }
 
     function closeDialog() {
@@ -155,14 +165,17 @@ const PrivacySettings = (() => {
     async function deleteAccount(e) {
         e.preventDefault();
         const password = $('pvs-delete-password').value;
+        const noPassword = document.body.dataset.hasPassword === 'false';
+        const confirmText = $('pvs-delete-confirm-text').value.trim();
         const error = $('pvs-delete-error');
-        if (!password) { error.textContent = 'กรุณากรอกรหัสผ่านปัจจุบัน'; $('pvs-delete-password').focus(); return; }
+        if (noPassword && confirmText !== 'ลบบัญชี') { error.textContent = 'กรุณาพิมพ์คำว่า ลบบัญชี เพื่อยืนยัน'; $('pvs-delete-confirm-text').focus(); return; }
+        if (!noPassword && !password) { error.textContent = 'กรุณากรอกรหัสผ่านปัจจุบัน'; $('pvs-delete-password').focus(); return; }
         if (!$('pvs-delete-understand').checked) { error.textContent = 'กรุณาติ๊กยืนยันว่าเข้าใจว่าการลบบัญชีย้อนกลับไม่ได้'; $('pvs-delete-understand').focus(); return; }
         const button = $('pvs-delete-confirm');
         button.disabled = true;
         button.textContent = 'กำลังลบบัญชี...';
         try {
-            const res = await API.request('/auth/account', { method: 'DELETE', body: JSON.stringify({ password }) });
+            const res = await API.request('/auth/account', { method: 'DELETE', body: JSON.stringify(noPassword ? { confirm_text: confirmText } : { password }) });
             error.textContent = '';
             announce(res.message);
             closeDialog();
@@ -172,7 +185,7 @@ const PrivacySettings = (() => {
             error.textContent = err.message;
             button.disabled = false;
             button.textContent = 'ลบบัญชีถาวร';
-            $('pvs-delete-password').focus();
+            (noPassword ? $('pvs-delete-confirm-text') : $('pvs-delete-password')).focus();
         }
     }
 

@@ -525,6 +525,12 @@
         .forgot-contact input { width: 20px; height: 20px; flex: 0 0 20px; accent-color: var(--color-primary); }
         .login-notice { margin: 0 0 1rem; padding: 12px 16px; border-radius: 12px; background: var(--color-primary-soft); color: var(--color-text); font-weight: 600; }
         .login-notice:empty { display: none; }
+        .login-notice .login-notice-action { display: inline-flex; padding: 0; text-align: left; }
+        .social-signup-intro, .social-signup-email { color: var(--color-text-muted); margin: 0 0 1rem; }
+        .social-signup-email strong { color: var(--color-text); }
+        .social-signup-cancel { width: 100%; min-height: 48px; margin-top: .75rem; justify-content: center; }
+        .become-seller-done { text-align: center; }
+        .become-seller-done .btn { min-height: 48px; margin: .5rem .25rem 0; }
         #forgot-dialog form[hidden] { display: none; }
         #forgot-dialog .report-actions { margin-top: 1rem; }
         #forgot-dialog .field-hint { margin: 0 0 1rem; font-size: 1rem; color: var(--color-text-muted); }
@@ -799,6 +805,12 @@
                         </button>
                         <p id="login-status" class="sr-only" role="status" aria-live="polite"></p>
                     </form>
+                    <!-- Sign-in with Google / Facebook / LINE (js/social-login.js fills the list; hidden when none is on) -->
+                    <div class="social-login" id="social-login-box" hidden>
+                        <p class="social-divider"><span>หรือ</span></p>
+                        <ul class="social-btn-list"></ul>
+                        <p class="social-btn-note" id="social-login-note" hidden>โหมดจำลอง: ยังไม่ได้เชื่อมต่อกับ Google, Facebook หรือ LINE จริง ใช้ทดลองระบบเท่านั้น</p>
+                    </div>
                     </div>
 
                     <!-- REGISTER FORM: no browser pop-ups (novalidate); login.js checks the fields and shows
@@ -836,6 +848,13 @@
                                 </label>
                             </div>
                         </fieldset>
+
+                        <!-- Buyers: the quick way first, before the long form (hidden for sellers, js/login.js syncRegisterSocial) -->
+                        <div class="social-login social-login--first" id="social-register-box" hidden>
+                            <ul class="social-btn-list"></ul>
+                            <p class="social-btn-note" id="social-register-note" hidden>โหมดจำลอง: ยังไม่ได้เชื่อมต่อกับ Google, Facebook หรือ LINE จริง ใช้ทดลองระบบเท่านั้น</p>
+                            <p class="social-divider"><span>หรือกรอกข้อมูลเพื่อสมัคร</span></p>
+                        </div>
 
                         <h2 id="seller-account-title">1. ข้อมูลบัญชี</h2>
                         <div class="modern-form-group">
@@ -981,7 +1000,36 @@
                         </button>
                         <p id="reg-status" class="sr-only" role="status" aria-live="polite"></p>
                     </form>
+                    <!-- Sign-in with Google / Facebook / LINE (js/social-login.js fills the list; hidden when none is on) -->
                     </div>
+
+                    <!-- First sign-in with Google / Facebook / LINE: confirm the name and the privacy policy (js/login.js) -->
+                    <section id="social-signup" aria-labelledby="social-signup-title" hidden>
+                        <h1 id="social-signup-title" class="auth-card-title" tabindex="-1">ยืนยันการสมัคร</h1>
+                        <p class="social-signup-intro">ตรวจชื่อที่จะแสดงในตลาดใจ แล้วกด "สร้างบัญชี" บัญชีนี้เป็นบัญชีผู้ซื้อ ถ้าอยากขายงานฝีมือ เปิดร้านได้ภายหลังจากหน้าโปรไฟล์</p>
+                        <form id="social-signup-form" novalidate>
+                            <div id="social-error-summary" class="form-error-summary" role="alert" tabindex="-1" hidden></div>
+                            <div class="modern-form-group">
+                                <label class="modern-form-label" for="social-name">ชื่อ - นามสกุล <span class="req-mark" aria-hidden="true">*</span></label>
+                                <div class="input-icon-wrapper">
+                                    <span class="input-leading-icon" aria-hidden="true">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                                    </span>
+                                    <input type="text" id="social-name" class="modern-input" required maxlength="150" autocomplete="name" aria-describedby="social-name-error">
+                                </div>
+                                <p id="social-name-error" class="field-error"></p>
+                            </div>
+                            <p class="social-signup-email">อีเมล: <strong id="social-email"></strong></p>
+                            <div class="consent-check">
+                                <input type="checkbox" id="social-terms" required aria-describedby="social-terms-error">
+                                <label for="social-terms">ฉันอ่านและรับทราบ <a href="/privacy" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว<span class="sr-only"> (เปิดในแท็บใหม่)</span></a> <span class="req-mark" aria-hidden="true">*</span></label>
+                            </div>
+                            <p id="social-terms-error" class="field-error"></p>
+                            <button type="submit" id="social-submit-btn" class="btn-auth-submit"><span>สร้างบัญชี</span></button>
+                            <button type="button" id="social-signup-cancel" class="btn btn-outline-dark social-signup-cancel">ยกเลิก กลับไปหน้าเข้าสู่ระบบ</button>
+                            <p id="social-status" class="sr-only" role="status" aria-live="polite"></p>
+                        </form>
+                    </section>
 
                     <!-- 3. Modern 1-Click Quick Demo Accounts Bar -->
                     <div class="quick-demo-container" id="quick-demo-container" hidden>
@@ -1215,6 +1263,7 @@
     <script src="/js/chatbot.js"></script>
     <script src="/js/main.js"></script>
     <script src="/js/form-errors.js"></script>
+    <script src="/js/social-login.js"></script>
     <script src="/js/login.js"></script>
     <script src="/js/home-search.js"></script>
 </body>

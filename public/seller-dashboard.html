@@ -503,12 +503,14 @@
                     <!-- Subtab 2: Security & Password -->
                     <div id="subtab-content-security" role="tabpanel" aria-labelledby="btn-subtab-security" class="dash-subtab-content">
                         <div class="dash-form-card" style="max-width: 680px;">
-                            <h3 style="font-size: 1.2rem; font-weight: 800; color: var(--brand-dark); margin: 0 0 6px 0;">ความปลอดภัยและเปลี่ยนรหัสผ่าน</h3>
+                            <h3 id="dash-password-heading" style="font-size: 1.2rem; font-weight: 800; color: var(--brand-dark); margin: 0 0 6px 0;">ความปลอดภัยและเปลี่ยนรหัสผ่าน</h3>
                             <p style="font-size: 1rem; color: var(--dash-text-muted); margin: 0 0 1.5rem 0;">เพื่อความปลอดภัยของบัญชีร้านค้า แนะนำให้ใช้รหัสผ่านที่คาดเดายากอย่างน้อย 6 ตัวอักษร</p>
 
+                            <!-- An account made with Google / Facebook / LINE has no password yet (js/seller.js applyDashPasswordMode) -->
+                            <p id="dash-password-first-note" class="seller-field-hint" hidden></p>
                             <form id="dash-password-form" onsubmit="handleDashChangePassword(event)">
                                     <p class="seller-field-hint">ช่องที่มีเครื่องหมาย * ต้องกรอก</p>
-                                <div class="dash-form-group">
+                                <div class="dash-form-group" id="dash-pwd-current-group">
                                     <label class="dash-form-label" for="dash-pwd-current">รหัสผ่านปัจจุบัน *</label>
                                     <input type="password" id="dash-pwd-current" autocomplete="current-password" class="dash-form-input" required placeholder="กรอกรหัสผ่านปัจจุบันเพื่อยืนยัน">
                                 </div>

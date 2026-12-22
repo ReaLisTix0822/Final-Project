@@ -25,6 +25,7 @@ async function initProfilePage() {
     }
     populateUserData(user);
     if (adminAccount) return;
+    loadAccountExtras();
 
     // Read tab from URL query params
     const urlParams = new URLSearchParams(window.location.search);
@@ -89,7 +90,7 @@ function populateUserData(user) {
 
     if (avatarEl) avatarEl.src = user.avatar_url || '/images/default-avatar.svg';
     if (nameEl) nameEl.innerText = user.full_name || 'ผู้ใช้งาน';
-    if (emailEl) emailEl.innerText = user.email;
+    if (emailEl) emailEl.innerText = user.email || 'ไม่มีอีเมล';
     if (bioEl) bioEl.innerText = user.bio || 'ร่วมสนับสนุนผลงานช่างฝีมือผู้ที่มีความพิการบนแพลตฟอร์มตลาดใจ';
 
     if (roleBadgeEl) {
@@ -118,7 +119,7 @@ function populateUserData(user) {
     const editBio = document.getElementById('edit-bio');
 
     if (editFullName) editFullName.value = user.full_name || '';
-    if (editEmail) editEmail.value = user.email || '';
+    if (editEmail) editEmail.value = user.email || 'ไม่มีอีเมล';
     if (editPhone) editPhone.value = user.phone || '';
     const phoneNote = document.getElementById('profile-phone-note');
     if (phoneNote) phoneNote.hidden = !!user.phone;      // without a phone, a forgotten password can only be answered by e-mail
@@ -701,38 +702,206 @@ async function handleUpdateProfile(e) {
     }
 }
 
+// Accounts made with Google / Facebook / LINE have no password: the card sets the first one (no current password)
+let accountHasPassword = true;
+
+function applyPasswordMode(hasPassword, hasEmail = true) {
+    accountHasPassword = hasPassword;
+    document.body.dataset.hasPassword = String(hasPassword);       // read by privacy-settings.js (delete account)
+    const heading = document.getElementById('password-heading');
+    if (!heading) return;
+    heading.textContent = hasPassword ? 'เปลี่ยนรหัสผ่านเพื่อความปลอดภัย' : 'ตั้งรหัสผ่าน';
+    const note = document.getElementById('password-first-note');
+    // No e-mail (signed up with LINE or a mock button): a password could never be used, so there is no form
+    const noEmail = !hasPassword && !hasEmail;
+    note.hidden = hasPassword;
+    note.textContent = noEmail
+        ? 'บัญชีนี้ไม่มีอีเมล จึงเข้าสู่ระบบด้วยรหัสผ่านไม่ได้ เข้าสู่ระบบด้วยปุ่มที่เชื่อมไว้ด้านล่างเท่านั้น'
+        : 'บัญชีนี้สมัครด้วย Google, Facebook หรือ LINE จึงยังไม่มีรหัสผ่าน ตั้งรหัสผ่านไว้เพื่อเข้าสู่ระบบด้วยอีเมลได้ด้วย หรือเพื่อยกเลิกการเชื่อมบัญชีภายหลัง';
+    document.getElementById('password-form').hidden = noEmail;
+    document.getElementById('pwd-current-group').hidden = !hasPassword;
+    document.getElementById('pwd-current').required = hasPassword;
+    document.getElementById('btn-save-pwd').innerText = hasPassword ? 'ยืนยันเปลี่ยนรหัสผ่าน' : 'ตั้งรหัสผ่าน';
+}
+
 async function handleChangePassword(e) {
     e.preventDefault();
     const btn = document.getElementById('btn-save-pwd');
     const current_password = document.getElementById('pwd-current').value;
     const new_password = document.getElementById('pwd-new').value;
+    const firstPassword = !accountHasPassword;
 
     const $ = id => document.getElementById(id);
-    if (!FormErrors.checkPasswordChange('password-error-summary', $('pwd-current'), $('pwd-new'), $('pwd-confirm'))) return;
+    if (!FormErrors.checkPasswordChange('password-error-summary', firstPassword ? null : $('pwd-current'), $('pwd-new'), $('pwd-confirm'))) return;
 
-    btn.innerText = 'กำลังเปลี่ยนรหัสผ่าน...';
+    btn.innerText = firstPassword ? 'กำลังตั้งรหัสผ่าน...' : 'กำลังเปลี่ยนรหัสผ่าน...';
     btn.disabled = true;
 
     try {
-        const res = await API.put('/auth/password', {
-            current_password,
-            new_password
-        });
+        const res = await API.put('/auth/password', firstPassword ? { new_password } : { current_password, new_password });
 
         if (res.success) {
             document.getElementById('password-form').reset();
             FormErrors.hideSummary('password-error-summary');
+            if (firstPassword) {
+                applyPasswordMode(true);
+                document.getElementById('password-heading').setAttribute('tabindex', '-1');
+                document.getElementById('password-heading').focus();
+                loadSocialAccounts();
+            }
             if (window.showToast) {
-                window.showToast('เปลี่ยนรหัสผ่านใหม่สำเร็จเรียบร้อยแล้ว', 'success');
+                window.showToast(res.message || 'เปลี่ยนรหัสผ่านใหม่สำเร็จเรียบร้อยแล้ว', 'success');
             }
         }
     } catch (err) {
         FormErrors.showPasswordServerError('password-error-summary', document.getElementById('pwd-current'), err.message);
     } finally {
-        btn.innerText = 'ยืนยันเปลี่ยนรหัสผ่าน';
+        btn.innerText = accountHasPassword ? 'ยืนยันเปลี่ยนรหัสผ่าน' : 'ตั้งรหัสผ่าน';
         btn.disabled = false;
     }
 }
+
+// ---------- Fresh account facts: password or not, store application, linked accounts ----------
+async function loadAccountExtras() {
+    const linkCode = typeof SocialLogin !== 'undefined' ? SocialLogin.readFragment('social-link') : null;
+    // The start link refused (routes/socialAuth.js /start): a fixed key, never text from the address
+    const linkError = typeof SocialLogin !== 'undefined' ? SocialLogin.readFragment('social-error') : null;
+    try {
+        const me = await API.get('/auth/me');
+        applyPasswordMode(me.user.has_password !== false, !!me.user.email);
+        populateUserData({ ...Auth.getUser(), ...me.user });
+        renderOpenStore(me.user);
+    } catch { /* the rest of the page still works */ }
+    await loadSocialAccounts();
+    if (linkCode) await finishSocialLink(linkCode);
+    else if (linkError) showSocialSection('ลิงก์เชื่อมบัญชีหมดอายุแล้ว หรือถูกเปิดในเบราว์เซอร์อื่น กรุณากดปุ่มเชื่อมบัญชีอีกครั้ง', false);
+}
+
+function renderOpenStore(user) {
+    const card = document.getElementById('open-store-card');
+    if (!card) return;
+    card.hidden = user.role !== 'buyer';
+    if (card.hidden) return;
+    const text = document.getElementById('open-store-text');
+    const link = document.getElementById('open-store-link');
+    const app = user.store_application;
+    if (app && app.status === 'pending') {
+        text.textContent = `คำขอเปิดร้านรอตรวจสอบ: ร้าน "${app.store_name}" ผู้ดูแลจะแจ้งผลผ่านการแจ้งเตือน ระหว่างนี้ยังซื้อสินค้าได้ตามปกติ`;
+        link.hidden = true;
+    } else if (app && app.status === 'rejected') {
+        text.textContent = `คำขอเปิดร้านไม่ผ่านการอนุมัติ${app.rejection_reason ? `: ${app.rejection_reason}` : ''} แก้ไขข้อมูลแล้วส่งใหม่ได้`;
+        link.textContent = 'แก้ไขและส่งคำขอเปิดร้านอีกครั้ง';
+    }
+}
+
+// `ok` false = something was refused: shown in the error colours, not the green of a success
+function setSocialStatus(message, ok = true) {
+    const status = document.getElementById('social-accounts-status');
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle('is-error', !ok);
+}
+
+const CHECK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>';
+
+async function loadSocialAccounts() {
+    const card = document.getElementById('social-accounts');
+    if (!card || typeof SocialLogin === 'undefined') return;
+    let data;
+    try {
+        data = (await API.get('/auth/social/linked')).data;
+    } catch {
+        card.hidden = true;
+        return;
+    }
+    card.hidden = data.providers.length === 0;
+    const esc = SocialLogin.esc;
+    // Mock mode signs in anyone who types the same name, so a real account cannot link it:
+    // say so once for the card instead of on every row
+    const waiting = data.providers.filter(p => !p.linked && !p.can_link).map(p => p.label);
+    const note = document.getElementById('social-accounts-note');
+    note.hidden = !waiting.length;
+    note.textContent = waiting.length
+        ? `${SocialLogin.listThai(waiting)} ยังเป็นโหมดจำลอง จึงเชื่อมกับบัญชีนี้ไม่ได้ เชื่อมได้เมื่อผู้ดูแลเปิดใช้งานจริง`
+        : '';
+    document.getElementById('social-accounts-list').innerHTML = data.providers.map(p => {
+        const name = p.label + (p.mode === 'mock' ? ' (จำลอง)' : '');
+        const icon = SocialLogin.ICONS[p.provider] || '';
+        if (!p.linked) {
+            const action = p.can_link
+                ? `<div class="social-account-actions"><button type="button" class="btn btn-outline-dark" data-social-link="${esc(p.provider)}">เชื่อมบัญชี ${esc(p.label)}</button></div>`
+                : '';
+            return `<li class="social-account-row">${icon}
+                <div class="social-account-info"><strong>${esc(name)}</strong><span>ยังไม่ได้เชื่อม</span></div>${action}</li>`;
+        }
+        const who = p.linked.display_name || p.linked.email || '';
+        const unusable = p.linked.usable === false ? ' · ตอนนี้ใช้เข้าสู่ระบบไม่ได้' : '';
+        // The only way into the account: no button that could only end in "cannot", say why instead
+        const action = p.linked.can_unlink === false
+            ? `<p class="social-account-note">${esc(p.linked.unlink_note)}</p>`
+            : `<div class="social-account-actions"><button type="button" class="btn btn-outline-dark" data-social-unlink="${esc(p.provider)}" data-label="${esc(p.label)}">ยกเลิกการเชื่อม ${esc(p.label)}</button></div>`;
+        return `<li class="social-account-row" data-row="${esc(p.provider)}">${icon}
+            <div class="social-account-info"><strong>${esc(name)}</strong><span><span class="social-account-linked">${CHECK_ICON}เชื่อมแล้ว</span>${who ? ` · ${esc(who)}` : ''}${unusable}</span></div>
+            ${action}</li>`;
+    }).join('');
+}
+
+async function finishSocialLink(code) {
+    const { ok, data } = await SocialLogin.exchange(code);
+    if (ok) await loadSocialAccounts();
+    showSocialSection(ok ? data.message : (data.message || 'เชื่อมบัญชีไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'), ok);
+}
+
+// Back on the profile after a link attempt: the message, with the section in view and focused
+function showSocialSection(message, ok) {
+    setSocialStatus(message, ok);
+    const title = document.getElementById('social-accounts-title');
+    title?.scrollIntoView({ block: 'start' });
+    title?.focus();
+}
+
+document.addEventListener('click', async e => {
+    const linkBtn = e.target.closest('[data-social-link]');
+    if (linkBtn) {
+        linkBtn.disabled = true;
+        try {
+            const res = await API.post(`/auth/social/${encodeURIComponent(linkBtn.dataset.socialLink)}/link`, {});
+            window.location.href = res.url;
+        } catch (err) {
+            linkBtn.disabled = false;
+            setSocialStatus(err.message, false);
+        }
+        return;
+    }
+    const unlinkBtn = e.target.closest('[data-social-unlink]');
+    if (unlinkBtn) {
+        // Ask once, in the row itself: remove it, or keep it
+        const actions = unlinkBtn.parentElement;
+        const provider = unlinkBtn.dataset.socialUnlink, label = SocialLogin.esc(unlinkBtn.dataset.label);
+        actions.innerHTML = `<span class="social-account-confirm">ยกเลิกการเชื่อม ${label} ใช่ไหม หลังยกเลิกจะเข้าสู่ระบบด้วย ${label} ไม่ได้</span>
+            <button type="button" class="btn social-unlink-yes" data-social-unlink-yes="${SocialLogin.esc(provider)}">ยกเลิกการเชื่อม ${label}</button>
+            <button type="button" class="btn btn-outline-dark" data-social-unlink-no>เก็บไว้</button>`;
+        actions.querySelector('[data-social-unlink-yes]').focus();
+        return;
+    }
+    if (e.target.closest('[data-social-unlink-no]')) {
+        await loadSocialAccounts();
+        document.getElementById('social-accounts-title')?.focus();
+        return;
+    }
+    const yes = e.target.closest('[data-social-unlink-yes]');
+    if (yes) {
+        yes.disabled = true;
+        try {
+            const res = await API.request(`/auth/social/linked/${encodeURIComponent(yes.dataset.socialUnlinkYes)}`, { method: 'DELETE' });
+            setSocialStatus(res.message);
+        } catch (err) {
+            setSocialStatus(err.message, false);
+        }
+        await loadSocialAccounts();
+        document.getElementById('social-accounts-title')?.focus();
+    }
+});
 
 function reorderItems(items) {
     if (!items || !Array.isArray(items) || items.length === 0) return;

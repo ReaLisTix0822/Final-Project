@@ -6,8 +6,8 @@ PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    email TEXT UNIQUE NOT NULL,
-    password_hash TEXT NOT NULL,
+    email TEXT UNIQUE,
+    password_hash TEXT,
     full_name TEXT NOT NULL,
     phone TEXT,
     role TEXT DEFAULT 'buyer',
@@ -667,6 +667,22 @@ CREATE TABLE IF NOT EXISTS site_announcements (
     FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
+-- Sign-in with Google / Facebook / LINE: one row per outside account linked to a member
+CREATE TABLE IF NOT EXISTS user_social_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    provider TEXT NOT NULL,
+    provider_user_id TEXT NOT NULL,
+    email TEXT NULL,
+    email_verified INTEGER NOT NULL DEFAULT 0,
+    display_name TEXT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_used_at DATETIME NULL,
+    UNIQUE (provider, provider_user_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_social_user ON user_social_accounts (user_id);
 CREATE INDEX IF NOT EXISTS idx_support_goal_updates_store ON support_goal_updates (store_id, update_id);
 CREATE INDEX IF NOT EXISTS idx_store_announcements_store ON store_announcements (store_id, announcement_id);
 CREATE INDEX IF NOT EXISTS idx_review_votes_user ON review_votes (user_id);

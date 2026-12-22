@@ -73,6 +73,7 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, 'public')));
 
 // API Routes
+app.use('/api/auth/social', require('./routes/socialAuth'));   // Google / Facebook / LINE (mock mode without keys)
 app.use('/api/auth', authRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/products', productRoutes);

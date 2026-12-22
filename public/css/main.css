@@ -2446,3 +2446,40 @@ h1, h2, h3 { word-break: keep-all; line-break: strict; overflow-wrap: anywhere; 
 .site-notice-link { color: var(--color-primary-hover); font-weight: 700; text-decoration: underline; white-space: nowrap; }   /* the link wraps as one piece */
 .site-notice-close { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--color-primary); border-radius: 999px; background: var(--color-surface); color: var(--color-primary); font: inherit; font-weight: 700; cursor: pointer; }
 .site-notice-close:hover { background: var(--color-primary); color: var(--color-on-primary); }
+
+/* Sign-in with Google / Facebook / LINE (js/social-login.js): outline buttons of the site, small brand mark on the left */
+.social-login { margin-top: 1.25rem; }
+.social-divider { display: flex; align-items: center; gap: 12px; margin: 0 0 1rem; color: var(--color-text-muted); font-weight: 600; }
+.social-divider::before, .social-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border-color); }
+.social-btn-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.social-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: .6rem 1rem;
+    border: 1.5px solid var(--brand-dark); border-radius: var(--radius-full, 999px); background: var(--bg-card); color: var(--brand-dark);
+    font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+.social-btn:hover { background: var(--color-surface-alt); color: var(--brand-dark); text-decoration: none; }
+.social-btn svg { flex: none; width: 22px; height: 22px; }
+/* Large text: the label may take two lines, so a rounded box instead of a pill that turns into an oval */
+html:is(.font-size-lg, .font-size-xl) .social-btn { border-radius: var(--radius-md); }
+.social-btn-note { margin: .75rem 0 0; color: var(--color-text-muted); font-size: 1rem; }
+.social-login--first { margin: 0 0 1.15rem; }
+.social-login--first .social-divider { margin: 1.25rem 0 0; }
+
+/* Profile: linked accounts and "open a store" (js/profile.js) */
+.social-accounts-intro { margin: 0 0 1rem; color: var(--color-text-muted); }
+.social-accounts-status:empty { display: none; }
+.social-accounts-status { margin: 0 0 1rem; padding: 10px 14px; border-radius: 12px; background: var(--color-primary-soft); color: var(--color-text); font-weight: 600; }
+.social-accounts-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.social-account-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--bg-card); }
+.social-account-row > svg { flex: none; width: 28px; height: 28px; }
+.social-account-info { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.social-account-info strong { display: block; }
+.social-account-info span { color: var(--color-text-muted); }
+.social-account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.social-account-actions .btn, .open-store-link { min-height: 44px; }
+.social-accounts-status.is-error { background: var(--color-error-soft); color: var(--color-error); }
+.social-accounts-note { margin: 0 0 1rem; padding: 10px 14px; border-radius: 12px; background: var(--color-warning-bg); color: var(--color-text); }
+.social-account-info .social-account-linked { display: inline-flex; align-items: center; gap: 4px; color: var(--color-success); font-weight: 700; }
+.social-account-linked svg { flex: none; }
+.social-account-note { flex: 1 1 100%; margin: 0; color: var(--color-text); font-size: .95rem; }
+.social-account-confirm { flex: 1 1 100%; font-weight: 600; }
+.social-unlink-yes { color: var(--color-error); background: var(--color-error-soft); border: 1.5px solid var(--color-error); }
+.social-unlink-yes:hover { background: var(--color-error-soft); color: var(--color-error); filter: brightness(.97); }
