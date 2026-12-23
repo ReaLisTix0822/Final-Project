@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/css/product-add.css">
     <link rel="stylesheet" href="/css/dashboard-theme.css">
     <link rel="stylesheet" href="/css/accessibility.css">
+    <link rel="stylesheet" href="/css/model3d.css">
     <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 
     <link rel="stylesheet" href="/css/brand.css">
@@ -206,13 +207,23 @@
                     <div class="form-section-card" id="product-model" tabindex="-1" aria-labelledby="model-title" role="group">
                         <div class="form-section-title">
                             <h2 id="model-title">โมเดล 3 มิติ</h2>
-                            <button type="button" id="btn-trellis-generate" hidden onclick="aiGenerate3DModelTrellis()" class="btn-ai-pill" aria-describedby="model-hint">สร้างโมเดล 3 มิติจากรูป</button>
+                        </div>
+                        <!-- Ask the admins for a 3D model made from the product photos (Tripo AI) -->
+                        <div class="model3d-request" id="model3d-request">
+                            <p class="field-hint" id="model3d-intro">ขอให้ผู้ดูแลสร้างโมเดล 3 มิติจากรูปสินค้าด้วย Tripo AI ผู้ซื้อจะหมุนดูชิ้นงานได้รอบด้าน</p>
+                            <button type="button" id="btn-model3d-request" class="btn btn-primary model3d-request-btn" aria-describedby="model3d-hint">ขอโมเดล 3 มิติ</button>
+                            <p class="model3d-hint" id="model3d-hint" hidden></p>
+                            <div id="model3d-status" tabindex="-1"></div>
+                            <div class="model3d-actions">
+                                <button type="button" id="btn-model3d-cancel" class="btn btn-outline" hidden>ยกเลิกคำขอ</button>
+                                <button type="button" id="btn-model3d-remove" class="btn btn-outline" hidden>นำโมเดล 3 มิติออก</button>
+                            </div>
+                            <div id="model3d-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
                         </div>
                         <div class="form-group">
-                            <p class="field-hint" id="model-hint">ไม่บังคับ วางลิงก์ไฟล์ .glb หรือ .gltf ที่มีอยู่แล้ว ถ้าเว้นว่าง สินค้าจะแสดงเฉพาะรูปภาพ</p>
+                            <p class="field-hint" id="model-hint">ไม่บังคับ ถ้ามีไฟล์ .glb หรือ .gltf อยู่แล้ว วางลิงก์ที่นี่ได้ ถ้าเว้นว่าง สินค้าจะแสดงเฉพาะรูปภาพ</p>
                             <label class="form-label" for="p-3d">ลิงก์โมเดล 3 มิติ (ไม่บังคับ)</label>
                             <input type="text" id="p-3d" class="form-input" inputmode="url" aria-describedby="model-hint" placeholder="https://.../model.glb" onchange="update3DPreviewFromInput()">
-                            <div id="trellis-status-msg" class="editor-status" role="status" aria-atomic="true"></div>
                             <div id="model-preview-status" class="editor-status" role="status" aria-atomic="true"></div>
                         </div>
 
@@ -259,6 +270,23 @@
         </div>
     </footer>
 
+    <!-- Picture picker for a 3D model request (native dialog: focus stays inside, Esc closes) -->
+    <dialog id="m3d-dialog" class="m3d-dialog" aria-labelledby="m3d-dialog-title" aria-describedby="m3d-dialog-desc">
+        <form id="m3d-form" method="dialog" novalidate>
+            <h2 id="m3d-dialog-title">ขอโมเดล 3 มิติ</h2>
+            <p id="m3d-dialog-desc">รูปหลักใช้เป็นด้านหน้า ถ้ามีรูปมุมอื่นของชิ้นงานเดียวกัน เลือกเพิ่มได้อีกไม่เกิน 3 รูป โมเดลจะตรงกับของจริงมากขึ้น</p>
+            <ul class="m3d-pick-list" id="m3d-pick-list"></ul>
+            <label class="m3d-note-label" for="m3d-note">ข้อความถึงผู้ดูแล (ไม่บังคับ)</label>
+            <textarea id="m3d-note" maxlength="300" aria-describedby="m3d-note-count"></textarea>
+            <span class="m3d-count" id="m3d-note-count">0/300 ตัวอักษร</span>
+            <p class="m3d-dialog-error" id="m3d-error" role="alert"></p>
+            <div class="m3d-dialog-actions">
+                <button type="button" class="btn btn-outline" id="m3d-close-btn">ยกเลิก</button>
+                <button type="submit" class="btn btn-primary" id="m3d-send-btn">ส่งคำขอ</button>
+            </div>
+        </form>
+    </dialog>
+
     <script src="/js/format.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/auth.js"></script>
@@ -266,6 +294,7 @@
     <script src="/js/chatbot.js"></script>
     <script src="/js/main.js"></script>
     <script src="/js/form-errors.js"></script>
+    <script src="/js/model3d-status.js"></script>
     <script src="/js/product-add.js"></script>
     <script src="/js/home-search.js"></script>
 </body>

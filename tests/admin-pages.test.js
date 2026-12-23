@@ -291,3 +291,16 @@ test('old stats API reports missing data instead of false zero totals', async ()
     assert.equal(nodes['admin-total-revenue'].textContent, '');       // never overwritten: the page keeps its "—"
     assert.match(nodes['admin-overview-status'].textContent, /รีสตาร์ตเซิร์ฟเวอร์/);
 });
+
+test('every admin page links to the 3D request page, which has one h1 and unique ids', () => {
+    const dir = path.join(__dirname, '../public');
+    const withMenu = fs.readdirSync(dir).filter(f => /^admin-.*\.html$/.test(f)).filter(f => fs.readFileSync(path.join(dir, f), 'utf8').includes('admin-menu-link'));
+    assert.ok(withMenu.length >= 10);
+    for (const file of withMenu) assert.ok(fs.readFileSync(path.join(dir, file), 'utf8').includes('href="/admin-3d-models.html"'), file);
+    const html = fs.readFileSync(path.join(dir, 'admin-3d-models.html'), 'utf8');
+    assert.equal((html.match(/<h1\b/g) || []).length, 1);
+    const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+    assert.equal(ids.length, new Set(ids).size);
+    assert.ok(html.includes('href="/admin-3d-models.html" class="admin-menu-link active" aria-current="page"'));
+    assert.ok(html.includes('/js/model3d-status.js') && html.includes('/js/admin-3d-models.js') && html.includes('/css/model3d.css'));
+});

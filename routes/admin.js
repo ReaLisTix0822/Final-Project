@@ -61,6 +61,7 @@ router.get('/stats', authenticate, authorize('admin'), async (req, res, next) =>
         // Sellers still waiting for approval are applicants, not members yet
         const usersCount = await db.get("SELECT COUNT(*) as total FROM users WHERE deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM stores s WHERE s.user_id = users.id AND s.verification_status = 'pending')");
         const orderStatuses = await db.all('SELECT status, COUNT(*) AS count FROM orders GROUP BY status');
+        const model3dPending = await db.get("SELECT COUNT(*) as total FROM model_3d_requests WHERE status = 'pending'");
         const approvedStores = await db.all("SELECT id, store_name, disability_type FROM stores WHERE verification_status = 'approved' ORDER BY id LIMIT 6");
 
         const recentOrders = await db.all(`
@@ -100,6 +101,7 @@ router.get('/stats', authenticate, authorize('admin'), async (req, res, next) =>
                 pending_stores: storesCount.pending || 0,
                 total_products: productsCount.total,
                 products_with_3d: productsCount.with_3d || 0,
+                model_3d_pending: Number(model3dPending.total) || 0,
                 total_users: usersCount.total,
                 recent_orders: recentOrders,
                 order_statuses: orderStatuses,

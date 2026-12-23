@@ -209,6 +209,7 @@ CREATE TABLE IF NOT EXISTS product_3d_models (
     product_id INTEGER NOT NULL,
     model_url TEXT,
     meshy_task_id TEXT,
+    tripo_task_id TEXT,
     status TEXT DEFAULT 'pending',
     source_image_count INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -683,6 +684,31 @@ CREATE TABLE IF NOT EXISTS user_social_accounts (
 );
 
 CREATE INDEX IF NOT EXISTS idx_social_user ON user_social_accounts (user_id);
+
+-- 3D model requests: a seller asks for a 3D model of a product, an admin generates it with Tripo AI and publishes it
+CREATE TABLE IF NOT EXISTS model_3d_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL,
+    requested_by INTEGER NOT NULL,
+    image_urls TEXT NOT NULL,
+    view_labels TEXT NOT NULL,
+    seller_note TEXT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    tripo_task_id TEXT NULL,
+    progress INTEGER NULL,
+    model_url TEXT NULL,
+    reject_reason TEXT NULL,
+    handled_by INTEGER NULL,
+    generation_started_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (requested_by) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (handled_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_model3d_product_status ON model_3d_requests (product_id, status);
+CREATE INDEX IF NOT EXISTS idx_model3d_status ON model_3d_requests (status);
 CREATE INDEX IF NOT EXISTS idx_support_goal_updates_store ON support_goal_updates (store_id, update_id);
 CREATE INDEX IF NOT EXISTS idx_store_announcements_store ON store_announcements (store_id, announcement_id);
 CREATE INDEX IF NOT EXISTS idx_review_votes_user ON review_votes (user_id);

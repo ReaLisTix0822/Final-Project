@@ -100,6 +100,7 @@ app.use('/api/complaints', complaintRoutes);
 app.use('/api/accessibility-settings', accessibilitySettingsRoutes);
 app.use('/api/accessibility-feedback', require('./routes/accessibilityFeedback'));
 app.use('/api/content', require('./routes/content'));
+app.use('/api/model3d', require('./routes/model3d'));   // 3D model requests: sellers ask, admins generate with Tripo AI
 
 
 // Health check endpoint
@@ -151,6 +152,12 @@ async function startServer() {
     try {
         console.log('🚀 Initializing Database and Marketplace Data...');
         await db.init();
+
+        // Follow 3D models that Tripo AI is generating: saves each finished model, survives restarts
+        if (process.env.NODE_ENV !== 'test') {
+            const model3d = require('./services/model3dRequests');
+            setInterval(() => model3d.tick().catch(err => console.warn('[3D]', err.message)), 5000).unref();
+        }
         
         app.listen(PORT, () => {
             console.log(`=======================================================`);

@@ -910,6 +910,8 @@ function renderAdminOverviewDetails(data, users) {
     const percent = data.total_products ? Math.round(number(data.products_with_3d) / number(data.total_products) * 100) : 0;
     text('admin-products-percent', `${percent}%`);
     document.getElementById('admin-products-progress').value = percent;
+    const waiting = document.getElementById('admin-model3d-pending');
+    if (waiting) waiting.textContent = number(data.model_3d_pending) ? `รอสร้าง ${number(data.model_3d_pending)} คำขอ` : 'ไม่มีคำขอโมเดล 3D ที่รอสร้าง';
 
     TJDash.donut(document.getElementById('order-status-donut'), document.getElementById('order-status-legend'),
         TJDash.statusGroups(data.order_statuses || []), { unit: 'ออเดอร์', always: ['จัดส่งสำเร็จ', 'รอชำระ', 'ยกเลิก'] });
