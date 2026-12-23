@@ -116,10 +116,7 @@ async function initProductAddPage() {
         }
     }
 
-    // The button appears only when the server can really make a model
-    API.get('/ai/status').then(res => {
-        document.getElementById('btn-trellis-generate').hidden = !res.model_3d_configured;
-    }).catch(() => {});
+    initModel3dRequest();
 
     // Check if in edit mode from URL parameter (?id=123)
     const urlParams = new URLSearchParams(window.location.search);
@@ -135,9 +132,11 @@ async function initProductAddPage() {
         document.getElementById('btn-submit-text').innerText = 'บันทึกการแก้ไขสินค้า';
         document.getElementById('edit-product-id').value = productId;
         await loadExistingProduct(productId);
+        loadModel3dRequest();
         return;
     }
     form.inert = false;
+    renderModel3dRequest();
 }
 
 async function loadExistingProduct(productId) {
@@ -341,51 +340,194 @@ function clearProductImage() {
 }
 
 // ==============================================================================
-// TRELLIS.2 3D GENERATOR & LIVE PREVIEW
+// 3D MODEL REQUEST (the seller asks, an admin generates it with Tripo AI) & LIVE PREVIEW
 // ==============================================================================
+const M3D_OPEN = ['pending', 'generating', 'ready', 'failed'];
+const M3D_VIEWS = { left: 'ด้านซ้าย', back: 'ด้านหลัง', right: 'ด้านขวา' };
+const model3dState = { loaded: false, request: null, images: [], hasModel: false, watcher: null, announced: '' };
 
-async function aiGenerate3DModelTrellis() {
-    const imageUrl = document.getElementById('p-image').value.trim();
-    if (!imageUrl) {
-        focusProductField('p-image');
+function initModel3dRequest() {
+    document.getElementById('btn-model3d-request').addEventListener('click', openModel3dDialog);
+    document.getElementById('btn-model3d-cancel').addEventListener('click', cancelModel3dRequest);
+    document.getElementById('btn-model3d-remove').addEventListener('click', removeModel3d);
+    document.getElementById('m3d-close-btn').addEventListener('click', () => document.getElementById('m3d-dialog').close());
+    document.getElementById('m3d-form').addEventListener('submit', sendModel3dRequest);
+    const note = document.getElementById('m3d-note');
+    note.addEventListener('input', () => { document.getElementById('m3d-note-count').textContent = `${note.value.length}/300 ตัวอักษร`; });
+}
+
+async function loadModel3dRequest() {
+    if (!currentEditId) return renderModel3dRequest();
+    try {
+        const res = await API.get(`/model3d/products/${encodeURIComponent(currentEditId)}`);
+        if (!res.success) throw new Error(res.message);
+        Object.assign(model3dState, { loaded: true, request: res.data.request, images: res.data.images || [], hasModel: !!res.data.has_model });
+    } catch (err) {
+        model3dState.loaded = false;
+    }
+    renderModel3dRequest();
+}
+
+function setModel3dRequest(request) {
+    model3dState.request = request;
+    // Published while this page was open: the form must carry the new model, or saving would bring back the old link
+    if (request && request.status === 'published' && request.model_url) {
+        document.getElementById('p-3d').value = request.model_url;
+        update3DPreviewFromInput();
+    }
+    renderModel3dRequest();
+    if (request && request.status === 'published') loadModel3dRequest();
+}
+
+function renderModel3dRequest() {
+    const btn = document.getElementById('btn-model3d-request');
+    const hint = document.getElementById('model3d-hint');
+    const request = model3dState.request;
+    const open = !!request && M3D_OPEN.includes(request.status);
+    let reason = '';
+    if (!currentEditId) reason = 'บันทึกสินค้าก่อน จึงจะขอโมเดล 3 มิติได้';
+    else if (!model3dState.loaded) reason = 'โหลดข้อมูลคำขอโมเดล 3 มิติไม่สำเร็จ ลองโหลดหน้านี้ใหม่';
+    else if (!model3dState.images.length) reason = 'อัปโหลดรูปสินค้าแบบ JPG, PNG หรือ WebP แล้วบันทึกสินค้าก่อน จึงจะขอโมเดล 3 มิติได้';
+    btn.hidden = open;
+    if (reason) btn.setAttribute('aria-disabled', 'true'); else btn.removeAttribute('aria-disabled');
+    hint.textContent = reason;
+    hint.hidden = !reason || open;
+    btn.textContent = model3dState.hasModel ? 'ขอโมเดล 3 มิติใหม่' : 'ขอโมเดล 3 มิติ';
+    window.Model3dStatus.renderStatus(document.getElementById('model3d-status'), request);
+    document.getElementById('btn-model3d-cancel').hidden = !(request && (request.status === 'pending' || request.status === 'failed'));
+    document.getElementById('btn-model3d-remove').hidden = !model3dState.hasModel;
+
+    // Screen readers hear the status only when it changes, never the ticking time
+    const said = request ? `สถานะคำขอโมเดล 3 มิติ: ${window.Model3dStatus.statusText(request)}` : '';
+    if (said !== model3dState.announced) {
+        if (model3dState.announced || request) document.getElementById('model3d-live').textContent = said;
+        model3dState.announced = said;
+    }
+    if (request && request.status === 'generating' && !model3dState.watcher) {
+        model3dState.watcher = window.Model3dStatus.watch(document.getElementById('model3d-status'), async () => {
+            const res = await API.get(`/model3d/products/${encodeURIComponent(currentEditId)}`);
+            if (!res.success) throw new Error(res.message);
+            return res.data.request;
+        }, next => {
+            if (!next || next.status !== 'generating') model3dState.watcher = null;
+            setModel3dRequest(next);
+        });
+    }
+}
+
+function openModel3dDialog() {
+    const btn = document.getElementById('btn-model3d-request');
+    if (btn.getAttribute('aria-disabled') === 'true') {
+        document.getElementById('model3d-hint').hidden = false;
         return;
     }
-
-    const prodName = document.getElementById('p-name').value.trim() || 'ชิ้นงานหัตถศิลป์';
-    const catSelect = document.getElementById('p-category');
-    const catName = catSelect.options[catSelect.selectedIndex]?.text || '';
-    const btn = document.getElementById('btn-trellis-generate');
-    if (btn.getAttribute('aria-disabled') === 'true') return;
-    btn.setAttribute('aria-disabled', 'true');
-    setEditorStatus('trellis-status-msg', 'กำลังสร้างโมเดล 3 มิติจากรูปภาพ…');
-    const model = document.getElementById('p-3d');
-    const originalModel = model.value;
-    try {
-        const res = await API.post('/ai/generate-3d', {
-            imageUrl,
-            prompt: prodName,
-            artisanName: currentSellerStore ? currentSellerStore.store_name : '',
-            craftCategory: catName
-        });
-
-        if (!res.success || !res.data?.modelUrl) throw new Error(res.message || 'กรุณาลองอีกครั้ง');
-        if (model.value !== originalModel || document.getElementById('p-image').value.trim() !== imageUrl) {
-            setEditorStatus('trellis-status-msg', 'รูปภาพหรือลิงก์เปลี่ยนไประหว่างสร้างโมเดล จึงเก็บข้อมูลล่าสุดไว้');
-            return;
+    const list = document.getElementById('m3d-pick-list');
+    list.replaceChildren();
+    model3dState.images.forEach((image, index) => {
+        const item = document.createElement('li');
+        item.className = 'm3d-pick';
+        const img = document.createElement('img');
+        img.src = image.url;
+        img.alt = image.alt || 'รูปสินค้า';
+        const fields = document.createElement('div');
+        fields.className = 'm3d-pick-fields';
+        if (index === 0) {
+            const badge = document.createElement('span');
+            badge.className = 'm3d-front-badge';
+            badge.textContent = 'รูปหลัก ใช้เป็นด้านหน้า';
+            fields.append(badge);
+        } else {
+            const pickId = `m3d-use-${index}`;
+            const viewId = `m3d-view-${index}`;
+            const use = document.createElement('label');
+            use.htmlFor = pickId;
+            const box = document.createElement('input');
+            box.type = 'checkbox';
+            box.id = pickId;
+            box.dataset.url = image.url;
+            use.append(box, document.createTextNode(`ใช้รูปที่ ${index + 1}`));
+            const viewLabel = document.createElement('label');
+            viewLabel.htmlFor = viewId;
+            viewLabel.textContent = 'มุม';
+            const select = document.createElement('select');
+            select.id = viewId;
+            select.disabled = true;
+            for (const [value, text] of Object.entries(M3D_VIEWS)) select.append(new Option(text, value));
+            select.selectedIndex = Math.min(index - 1, 2);
+            box.addEventListener('change', () => { select.disabled = !box.checked; });
+            fields.append(use, viewLabel, select);
         }
-        model.value = res.data.modelUrl;
-        setEditorStatus('trellis-status-msg', 'สร้างโมเดลและเติมลิงก์ให้แล้ว', 'success');
-        show3DPreview(model.value, imageUrl);
+        item.append(img, fields);
+        list.append(item);
+    });
+    document.getElementById('m3d-note').value = '';
+    document.getElementById('m3d-note-count').textContent = '0/300 ตัวอักษร';
+    document.getElementById('m3d-error').textContent = '';
+    document.getElementById('m3d-dialog').showModal();
+}
+
+async function sendModel3dRequest(event) {
+    event.preventDefault();
+    const error = document.getElementById('m3d-error');
+    const send = document.getElementById('m3d-send-btn');
+    if (send.getAttribute('aria-disabled') === 'true') return;
+    const images = [{ url: model3dState.images[0].url, view: 'front' }];
+    for (const box of document.querySelectorAll('#m3d-pick-list input[type="checkbox"]:checked')) {
+        images.push({ url: box.dataset.url, view: document.getElementById(box.id.replace('use', 'view')).value });
+    }
+    if (images.length > 4) { error.textContent = 'เลือกรูปมุมอื่นได้ไม่เกิน 3 รูป'; return; }
+    const views = images.map(i => i.view);
+    if (new Set(views).size !== views.length) { error.textContent = 'แต่ละมุมใช้ได้รูปเดียว กรุณาเปลี่ยนมุมของรูปที่ซ้ำกัน'; return; }
+    error.textContent = '';
+    send.setAttribute('aria-disabled', 'true');
+    try {
+        const res = await API.post(`/model3d/products/${encodeURIComponent(currentEditId)}/requests`, { images, note: document.getElementById('m3d-note').value });
+        if (!res.success) throw new Error(res.message || 'ส่งคำขอไม่สำเร็จ');
+        document.getElementById('m3d-dialog').close();
+        setModel3dRequest(res.data.request);
+        // the request button is hidden now, so focus goes to the new status instead of being lost
+        const status = document.getElementById('model3d-status');
+        status.scrollIntoView({ block: 'nearest' });
+        status.focus();
     } catch (err) {
-        setEditorStatus('trellis-status-msg', 'สร้างโมเดลไม่สำเร็จ ' + err.message, 'error');
+        error.textContent = err.message || 'ส่งคำขอไม่สำเร็จ กรุณาลองอีกครั้ง';
     } finally {
-        btn.removeAttribute('aria-disabled');
+        send.removeAttribute('aria-disabled');
+    }
+}
+
+async function cancelModel3dRequest() {
+    const request = model3dState.request;
+    if (!request || !confirm('ยกเลิกคำขอโมเดล 3 มิตินี้ใช่ไหม แล้วส่งคำขอใหม่ได้')) return;
+    try {
+        const res = await API.put(`/model3d/requests/${request.id}/cancel`, {});
+        if (!res.success) throw new Error(res.message);
+        setModel3dRequest(res.data.request);
+        document.getElementById('btn-model3d-request').focus();
+    } catch (err) {
+        document.getElementById('model3d-live').textContent = err.message || 'ยกเลิกคำขอไม่สำเร็จ';
+        loadModel3dRequest();
+    }
+}
+
+async function removeModel3d() {
+    if (!confirm('นำโมเดล 3 มิติออกจากสินค้านี้ใช่ไหม ผู้ซื้อจะเห็นเฉพาะรูปภาพ')) return;
+    try {
+        const res = await API.delete(`/model3d/products/${encodeURIComponent(currentEditId)}/model`);
+        if (!res.success) throw new Error(res.message);
+        model3dState.hasModel = false;
+        document.getElementById('p-3d').value = '';
+        show3DPreview('');
+        renderModel3dRequest();
+        document.getElementById('model3d-live').textContent = 'นำโมเดล 3 มิติออกจากสินค้าแล้ว';
+        document.getElementById('btn-model3d-request').focus();
+    } catch (err) {
+        document.getElementById('model3d-live').textContent = err.message || 'นำโมเดลออกไม่สำเร็จ';
     }
 }
 
 function update3DPreviewFromInput() {
     const url = document.getElementById('p-3d').value.trim();
-    setEditorStatus('trellis-status-msg', '');
     show3DPreview(url, document.getElementById('p-image').value.trim());
 }
 
