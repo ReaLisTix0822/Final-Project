@@ -112,6 +112,8 @@ function m3aCard(r) {
     const status = m3aEl('div', 'm3a-status');
     window.Model3dStatus.renderStatus(status, r);
     body.append(status);
+    // The full cause of a failure (the seller only sees a plain message)
+    if (r.admin_note) body.append(m3aEl('p', 'm3a-note-text', `หมายเหตุสำหรับผู้ดูแล: ${r.admin_note}`));
 
     if (r.status === 'ready' && r.model_url) {
         const viewer = document.createElement('model-viewer');
@@ -150,7 +152,8 @@ function m3aCard(r) {
     if (r.status === 'generating') {
         m3a.watchers.set(r.id, window.Model3dStatus.watch(status, () => fetchM3aOne(r.id), next => {
             if (next && next.status === 'generating') window.Model3dStatus.renderStatus(status, next);
-            else loadM3aRequests().then(() => announceM3a(`${name}: ${window.Model3dStatus.statusText(next)}`));
+            // A regenerate that fell back to 'ready' says why (otherwise a screen reader hears only "รอตรวจ")
+            else loadM3aRequests().then(() => announceM3a(`${name}: ${window.Model3dStatus.statusText(next)}${next && next.admin_note ? ` (${next.admin_note})` : ''}`));
         }));
     }
     return item;

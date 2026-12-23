@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const db = require('../config/database');
+const model3dRequests = require('../services/model3dRequests');
 const { PUBLIC_DISABILITY_SQL } = require('../services/consent');
 const { SUPPORTER_COUNT_SQL, reviewState } = require('../services/orderRecordService');
 const { IMAGE_ALT_SQL } = require('../services/productImages');
@@ -513,7 +514,9 @@ router.delete('/:id', authenticate, authorize('seller', 'admin'), async (req, re
             });
         }
 
+        const modelFiles = await model3dRequests.modelFilesFor(productId);
         await db.run('DELETE FROM products WHERE id = ?', [productId]);
+        await model3dRequests.discardModels(productId, modelFiles);
         if (req.user.role === 'admin') await logAdmin(req, 'product_delete', productId, product.name);
         res.json({ success: true, message: 'ลบสินค้าเรียบร้อยแล้ว' });
     } catch (err) {

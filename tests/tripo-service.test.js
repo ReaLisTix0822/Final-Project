@@ -148,3 +148,21 @@ test('every Tripo request carries a time limit (a stalled upload cannot hang for
     assert.equal(f.calls.length, 3);
     for (const call of f.calls) assert.ok(call.init.signal instanceof AbortSignal, call.url);
 });
+
+test('a download with no content-length stops as soon as it passes maxBytes', async () => {
+    let pulled = 0;
+    const body = new ReadableStream({ pull(c) { pulled++; if (pulled > 100) c.close(); else c.enqueue(new Uint8Array(1024)); } });
+    const { c } = client([new Response(body, { status: 200 })]);
+    const dest = path.join(tmp, 'zz-big.glb');
+    await assert.rejects(c.downloadModel('https://cdn.example/zz', dest, 4096), e => e.kind === 'invalid');
+    assert.ok(pulled < 20, `read ${pulled} chunks`);
+    assert.ok(!fs.existsSync(dest) && !fs.existsSync(dest + '.part'));
+});
+
+test('every error the client makes is marked tripo: true (a 502 page, a missing task id), and a disk error is not', async () => {
+    const page = new Response('<html>Bad gateway</html>', { status: 502, headers: { 'Content-Type': 'text/html' } });
+    const { c } = client([page, json(200, { code: 0, data: {} })]);
+    await assert.rejects(c.createTask([{ view: 'front', token: 'a' }]), e => e.tripo === true && e.httpStatus === 502);
+    await assert.rejects(c.createTask([{ view: 'front', token: 'a' }]), e => e.tripo === true);
+    await assert.rejects(c.uploadImage(path.join(tmp, 'zz-missing.png')), e => e.code === 'ENOENT' && !e.tripo);
+});

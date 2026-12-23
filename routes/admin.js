@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
+const model3d = require('../services/model3dRequests');
 const { authenticate, authorize } = require('../middleware/auth');
 const { notify } = require('../services/notificationService');
 const { logAdmin, ACTIONS, TARGETS } = require('../services/adminLog');
@@ -615,7 +616,9 @@ router.delete('/products/:id', authenticate, authorize('admin'), async (req, res
         if (Number(reviewed.total) > 0) {
             return res.status(409).json({ success: false, message: `ลบถาวรไม่ได้ เพราะมีรีวิว ${reviewed.total} รายการอ้างอิงสินค้านี้ ใช้ "นำสินค้าออก" แทน` });
         }
+        const modelFiles = await model3d.modelFilesFor(id);
         await db.run('DELETE FROM products WHERE id = ?', [id]);
+        await model3d.discardModels(id, modelFiles);
         await notify(product.owner_id, {
             type: 'product_removed',
             title: `สินค้า "${product.name}" ถูกลบโดยผู้ดูแลระบบ`,

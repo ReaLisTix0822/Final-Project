@@ -13,8 +13,9 @@ const VIEWS = ['front', 'left', 'back', 'right'];
 const MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 const DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
 
+// tripo: true marks text written for people (Thai, no key, no server path); fs and other errors never carry it
 function tripoError(message, extra = {}) {
-    return Object.assign(new Error(message), extra);
+    return Object.assign(new Error(message), extra, { tripo: true });
 }
 
 // A Tripo error answer -> one Thai message. Tripo's own text is never copied (it may echo the key).
@@ -114,13 +115,26 @@ function createTripoClient({ apiKey = '', fetchImpl = globalThis.fetch, baseUrl 
             if (!res.ok) throw tripoError('ลิงก์ไฟล์โมเดลใช้ไม่ได้ จะลองใหม่อีกครั้ง', { kind: 'network' });
             const declared = Number(res.headers.get('content-length'));
             if (declared > maxBytes) throw tripoError('ไฟล์โมเดลใหญ่เกินกำหนด', { kind: 'invalid' });
-            let buf;
+            // Read piece by piece and stop as soon as the size passes maxBytes (a missing content-length proves nothing)
+            const chunks = [];
+            let total = 0;
+            const reader = res.body ? res.body.getReader() : null;
             try {
-                buf = Buffer.from(await res.arrayBuffer());
-            } catch {
+                while (reader) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    total += value.byteLength;
+                    if (total > maxBytes) {
+                        reader.cancel().catch(() => {});
+                        throw tripoError('ไฟล์โมเดลใหญ่เกินกำหนด', { kind: 'invalid' });
+                    }
+                    chunks.push(Buffer.from(value));
+                }
+            } catch (err) {
+                if (err.kind === 'invalid') throw err;
                 throw tripoError('ดาวน์โหลดโมเดลจาก Tripo ไม่สำเร็จ จะลองใหม่อีกครั้ง', { kind: 'network' });
             }
-            if (buf.length > maxBytes) throw tripoError('ไฟล์โมเดลใหญ่เกินกำหนด', { kind: 'invalid' });
+            const buf = Buffer.concat(chunks, total);
             if (buf.subarray(0, 4).toString('ascii') !== 'glTF') throw tripoError('ไฟล์ที่ได้จาก Tripo ไม่ใช่โมเดล GLB', { kind: 'invalid' });
             fs.mkdirSync(path.dirname(destPath), { recursive: true });
             const partial = destPath + '.part';

@@ -71,7 +71,7 @@ function present(row, { admin = false } = {}) {
         created_at: row.created_at,
         updated_at: row.updated_at
     };
-    if (admin) Object.assign(out, { product_name: row.product_name, store_name: row.store_name, requester_name: row.requester_name });
+    if (admin) Object.assign(out, { admin_note: row.admin_note || null, product_name: row.product_name, store_name: row.store_name, requester_name: row.requester_name });
     return out;
 }
 
@@ -127,11 +127,24 @@ async function latestFor(productId) {
     return db.get('SELECT * FROM model_3d_requests WHERE product_id = ? ORDER BY id DESC LIMIT 1', [productId]);
 }
 
+// Products whose createRequest() is running in this process: a second press at the same moment waits for nothing and gets 409
+const creating = new Set();
+
 async function createRequest(req, productId, body = {}) {
     const product = await ownedProduct(req, productId);
     const note = body.note === undefined || body.note === null ? '' : String(body.note).trim();
     if (note.length > NOTE_MAX) throw httpError(400, `ข้อความถึงผู้ดูแลยาวได้ไม่เกิน ${NOTE_MAX} ตัวอักษร`);
     const { urls, views } = await checkImages(product, body.images);
+    if (creating.has(product.id)) throw httpError(409, 'สินค้านี้มีคำขอโมเดล 3 มิติที่ยังไม่เสร็จอยู่แล้ว');
+    creating.add(product.id);
+    try {
+        return await insertRequest(req, product, urls, views, note);
+    } finally {
+        creating.delete(product.id);
+    }
+}
+
+async function insertRequest(req, product, urls, views, note) {
     const open = await db.get(`SELECT id FROM model_3d_requests WHERE product_id = ? AND status IN (${OPEN.map(() => '?').join(', ')})`, [product.id, ...OPEN]);
     if (open) throw httpError(409, 'สินค้านี้มีคำขอโมเดล 3 มิติที่ยังไม่เสร็จอยู่แล้ว');
     const created = await db.run(
@@ -179,10 +192,27 @@ async function discardModel(productId, url, { fromRequest = false } = {}) {
     const used = await db.get(
         `SELECT 1 AS used FROM products WHERE model_3d_url = ? AND id <> ?
          UNION ALL SELECT 1 FROM product_3d_models WHERE model_url = ? AND product_id <> ?
-         UNION ALL SELECT 1 FROM model_3d_requests WHERE model_url = ? AND product_id <> ? LIMIT 1`,
+         UNION ALL SELECT 1 FROM model_3d_requests WHERE model_url = ? AND (product_id <> ? OR status IN ('generating', 'ready')) LIMIT 1`,
         [url, productId, url, productId, url, productId]
     );
     if (!used) deleteModelFile(url);
+}
+
+// Model files this product's requests produced (read before the product row is deleted)
+async function modelFilesFor(productId) {
+    const rows = await db.all('SELECT DISTINCT model_url FROM model_3d_requests WHERE product_id = ? AND model_url IS NOT NULL', [productId]);
+    return rows.map(r => r.model_url);
+}
+
+// After a product is deleted: removes those files unless another product still uses them. Never fails the delete.
+async function discardModels(productId, urls) {
+    for (const url of urls || []) {
+        try {
+            await discardModel(productId, url, { fromRequest: true });
+        } catch (err) {
+            console.warn('[3D] model file not removed:', err.message);
+        }
+    }
 }
 
 async function removeModel(req, productId) {
@@ -238,9 +268,29 @@ async function finishGenerating(id, fields) {
     return done.affectedRows > 0;
 }
 
-async function markFailed(row, reason) {
-    if (await finishGenerating(row.id, { status: 'failed', reject_reason: String(reason).slice(0, 300) })) {
-        await tellSeller(row, 'สร้างโมเดล 3 มิติไม่สำเร็จ', `สินค้า "${row.product_name || ''}": ${reason}`);
+// What the seller reads when a generation fails: the cause (credits, keys, Tripo errors) is for admins only
+const SELLER_FAIL = 'สร้างโมเดล 3 มิติไม่สำเร็จ ผู้ดูแลได้รับแจ้งแล้ว ยกเลิกคำขอแล้วส่งใหม่ได้';
+const SERVER_FAIL = 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์ระหว่างส่งงาน';
+const NETWORK_ON_CREATE = 'ติดต่อ Tripo ไม่ได้ระหว่างส่งงาน งานอาจเริ่มและหักเครดิตไปแล้ว ตรวจยอดเครดิตก่อนลองใหม่';
+
+// Only the Tripo client's own errors (marked tripo: true) have text meant for people; fs and DB errors may hold a path
+function reasonFrom(err, fallback) {
+    if (err && err.tripo === true && err.message) return err.message;
+    console.warn('[3D]', err && err.message);
+    return fallback;
+}
+
+// adminReason: the full cause (admin_note). sellerReason: what the seller reads (reject_reason and the notice)
+async function markFailed(row, adminReason, { sellerReason = SELLER_FAIL } = {}) {
+    if (row.model_url) {
+        // A regenerate from 'ready' failed: back to review with the model already paid for (the seller sees no change)
+        await finishGenerating(row.id, { status: 'ready', progress: null, tripo_task_id: null,
+            admin_note: `สร้างใหม่ไม่สำเร็จ: ${adminReason} ยังใช้โมเดลเดิมได้`.slice(0, 300) });
+        return;
+    }
+    const fields = { status: 'failed', reject_reason: String(sellerReason).slice(0, 300), admin_note: String(adminReason).slice(0, 300) };
+    if (await finishGenerating(row.id, fields)) {
+        await tellSeller(row, 'สร้างโมเดล 3 มิติไม่สำเร็จ', `สินค้า "${row.product_name || ''}": ${sellerReason}`);
     }
 }
 
@@ -254,26 +304,29 @@ async function generate(id, adminId) {
     if (!client.isConfigured()) throw httpError(503, 'ยังไม่ได้ตั้งค่า TRIPO_API_KEY จึงสร้างโมเดลไม่ได้');
     const before = await adminRow(id);
     const claimed = await db.run(
-        `UPDATE model_3d_requests SET status = 'generating', progress = NULL, tripo_task_id = NULL, reject_reason = NULL, model_url = NULL,
+        `UPDATE model_3d_requests SET status = 'generating', progress = NULL, tripo_task_id = NULL, reject_reason = NULL, admin_note = NULL,
             generation_started_at = ?, handled_by = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id = ? AND status IN ('pending', 'ready', 'failed')`,
         [toSqlDate(settings.now()), adminId, before.id]
     );
     if (!claimed.affectedRows) throw httpError(409, 'คำขอนี้กำลังสร้างอยู่ หรือจบไปแล้ว');
-    await discardModel(before.product_id, before.model_url, { fromRequest: true });   // an unpublished model from an earlier try
+    // model_url keeps an earlier unpublished model: tick() replaces it on success, markFailed() falls back to it
 
     const urls = parseList(before.image_urls);
     const views = parseList(before.view_labels);
     const files = urls.map(localImagePath);
     if (!urls.length || files.some(file => !file || !fs.existsSync(file))) {
-        await markFailed(before, 'ไม่พบไฟล์รูปที่เลือก กรุณายกเลิกคำขอนี้แล้วส่งคำขอใหม่');
+        const missing = 'ไม่พบไฟล์รูปที่เลือก กรุณายกเลิกคำขอนี้แล้วส่งคำขอใหม่';
+        await markFailed(before, missing, { sellerReason: missing });
         throw httpError(409, 'ไม่พบไฟล์รูปที่เลือก คำขอนี้จึงสร้างไม่ได้');
     }
     let taskId;
+    let stage = 'upload';
     starting.add(before.id);
     try {
         const tokens = [];
         for (let i = 0; i < files.length; i++) tokens.push({ view: views[i] || 'front', token: await client.uploadImage(files[i]) });
+        stage = 'create';
         taskId = String(await client.createTask(tokens));
         if (!(await finishGenerating(before.id, { tripo_task_id: taskId }))) {
             console.warn(`[3D] request ${before.id}: Tripo task ${taskId} started, but the request changed meanwhile`);
@@ -281,8 +334,9 @@ async function generate(id, adminId) {
         }
     } catch (err) {
         if (err.status === 409) throw err;
-        await markFailed(before, err.message || 'Tripo ตอบกลับผิดพลาด');
-        throw httpError(502, err.message || 'Tripo ตอบกลับผิดพลาด');
+        const reason = stage === 'create' && err.kind === 'network' ? NETWORK_ON_CREATE : reasonFrom(err, SERVER_FAIL);
+        await markFailed(before, reason);
+        throw httpError(502, reason);
     } finally {
         starting.delete(before.id);
     }
@@ -379,16 +433,17 @@ async function followOne(row) {
     } catch (err) {
         fs.rmSync(dest, { force: true });
         if (err.kind === 'network' && age <= GIVE_UP_MS) return;   // the next tick asks Tripo again and gets a fresh link
-        await markFailed(row, err.message || 'ไฟล์โมเดลใช้ไม่ได้');
+        await markFailed(row, reasonFrom(err, 'บันทึกไฟล์โมเดลไม่สำเร็จ'));
         return;
     }
-    const saved = await finishGenerating(row.id, { status: 'ready', progress: 100, model_url: `/uploads/models/${fileName}` });
+    const saved = await finishGenerating(row.id, { status: 'ready', progress: 100, model_url: `/uploads/models/${fileName}`, admin_note: null });
     if (!saved) fs.rmSync(dest, { force: true });   // rejected or deleted while downloading
+    else if (row.model_url && row.model_url !== `/uploads/models/${fileName}`) await discardModel(row.product_id, row.model_url, { fromRequest: true });   // the model this regenerate replaces
 }
 
 module.exports = {
     configure, settings, OPEN, VIEWS, NOTE_MAX, TIMEOUT_MS, NO_TASK_MS, MAX_MODEL_BYTES, GIVE_UP_MS,
     httpError, present, toSqlDate, fromSqlDate, parseList, localImagePath, deleteModelFile,
-    selectableImages, ownedProduct, latestFor, createRequest, cancelRequest, removeModel,
+    selectableImages, ownedProduct, latestFor, createRequest, cancelRequest, removeModel, modelFilesFor, discardModels,
     listForAdmin, balance, generate, publish, reject, tick
 };
