@@ -698,6 +698,7 @@ CREATE TABLE IF NOT EXISTS model_3d_requests (
     progress INTEGER NULL,
     model_url TEXT NULL,
     reject_reason TEXT NULL,
+    admin_note TEXT NULL,
     handled_by INTEGER NULL,
     generation_started_at DATETIME NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,

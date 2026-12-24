@@ -9,7 +9,7 @@ test.after(async () => { await api.close(); });
 
 test('schema: model_3d_requests has every column and cascades with its product', async () => {
     const cols = (await api.db.all('PRAGMA table_info(model_3d_requests)')).map(c => c.name);
-    for (const c of ['product_id', 'requested_by', 'image_urls', 'view_labels', 'seller_note', 'status', 'tripo_task_id', 'progress', 'model_url', 'reject_reason', 'handled_by', 'generation_started_at', 'created_at', 'updated_at']) {
+    for (const c of ['product_id', 'requested_by', 'image_urls', 'view_labels', 'seller_note', 'status', 'tripo_task_id', 'progress', 'model_url', 'reject_reason', 'admin_note', 'handled_by', 'generation_started_at', 'created_at', 'updated_at']) {
         assert.ok(cols.includes(c), c);
     }
     await api.db.run("INSERT INTO model_3d_requests (product_id, requested_by, image_urls, view_labels) VALUES (2, 2, '[]', '[]')");
@@ -86,6 +86,18 @@ test('seller asks for a model with one picture: pending, admins notified, no tas
     assert.equal(note.link, '/admin-3d-models.html');
 });
 
+test('admin_note reaches the admin list only, never the seller', async () => {
+    await reset();
+    await api.db.run("INSERT INTO model_3d_requests (product_id, requested_by, image_urls, view_labels, status, reject_reason, admin_note) VALUES (1, 2, ?, '[\"front\"]', 'failed', 'สำหรับผู้ขาย', 'zz-admin-only')", [JSON.stringify([A])]);
+    const seller = await api.call('GET', '/model3d/products/1', undefined, 2);
+    assert.equal(seller.code, 200);
+    assert.ok(!('admin_note' in seller.data.request));
+    assert.ok(!JSON.stringify(seller.data).includes('zz-admin-only'));
+    const admin = await api.call('GET', '/model3d/admin/requests', undefined, 1);
+    assert.equal(admin.code, 200);
+    assert.equal(admin.data.find(r => r.product_id === 1).admin_note, 'zz-admin-only');
+});
+
 test('only the owner of an approved store may ask', async () => {
     await reset();
     assert.equal((await api.call('POST', '/model3d/products/1/requests', { images: front }, 3)).code, 403);
@@ -135,6 +147,13 @@ test('one open request per product; a finished one allows a new request', async 
     assert.equal((await api.call('POST', '/model3d/products/1/requests', { images: front }, 2)).code, 201);
     const latest = await api.call('GET', '/model3d/products/1', undefined, 2);
     assert.equal(latest.data.request.status, 'pending');
+});
+
+test('M8: two requests sent at the same moment make one request, the other gets 409', async () => {
+    await reset();
+    const [a, b] = await Promise.all([1, 2].map(() => api.call('POST', '/model3d/products/1/requests', { images: front }, 2)));
+    assert.deepEqual([a.code, b.code].sort(), [201, 409]);
+    assert.equal(await api.count('model_3d_requests'), 1);
 });
 
 test('cancel works only while pending, and only for the owner', async () => {
@@ -223,7 +242,7 @@ test('a picture deleted after the request fails without calling Tripo', async ()
 
 test('Tripo refusing the task (no credits) marks it failed with the Thai reason, and the seller is told', async () => {
     await reset();
-    const fake = fakeTripo({ async createTask() { throw Object.assign(new Error('เครดิต Tripo ไม่พอ กรุณาเติมเครดิตก่อน แล้วค่อยสร้างใหม่'), { code: 2010 }); } });
+    const fake = fakeTripo({ async createTask() { throw Object.assign(new Error('เครดิต Tripo ไม่พอ กรุณาเติมเครดิตก่อน แล้วค่อยสร้างใหม่'), { code: 2010, tripo: true }); } });
     model3d.configure({ client: fake });
     const r = await ask();
     const res = await generate(r.id);
@@ -231,6 +250,71 @@ test('Tripo refusing the task (no credits) marks it failed with the Thai reason,
     assert.match(res.message, /เครดิต Tripo ไม่พอ/);
     assert.equal((await row(r.id)).status, 'failed');
     assert.ok(await api.db.get("SELECT id FROM notifications WHERE user_id = 2 AND type = 'model3d_update'"));
+});
+
+const SELLER_FAIL = 'สร้างโมเดล 3 มิติไม่สำเร็จ ผู้ดูแลได้รับแจ้งแล้ว ยกเลิกคำขอแล้วส่งใหม่ได้';
+
+test('M1: Tripo refusing (no credits) shows the seller a plain message, the admin the real cause', async () => {
+    await reset();
+    model3d.configure({ client: fakeTripo({ async createTask() { throw Object.assign(new Error('เครดิต Tripo ไม่พอ กรุณาเติมเครดิตก่อน แล้วค่อยสร้างใหม่'), { code: 2010, httpStatus: 403, tripo: true }); } }) });
+    const r = await ask();
+    assert.equal((await generate(r.id)).code, 502);
+    const saved = await row(r.id);
+    assert.equal(saved.reject_reason, SELLER_FAIL);
+    assert.match(saved.admin_note, /เครดิต Tripo ไม่พอ/);
+    const note = await api.db.get("SELECT message FROM notifications WHERE user_id = 2 AND type = 'model3d_update' ORDER BY id DESC LIMIT 1");
+    assert.ok(note && !note.message.includes('เครดิต'), note && note.message);
+    const seller = await api.call('GET', '/model3d/products/1', undefined, 2);
+    assert.equal(seller.data.request.reject_reason, SELLER_FAIL);
+    model3d.configure({ client: fakeTripo() });
+});
+
+test('M2: a network error while starting the task warns the admin that credits may be spent', async () => {
+    await reset();
+    model3d.configure({ client: fakeTripo({ async createTask() { throw Object.assign(new Error('ติดต่อ Tripo ไม่ได้ กรุณาลองใหม่อีกครั้ง'), { kind: 'network', tripo: true }); } }) });
+    const r = await ask();
+    const res = await generate(r.id);
+    assert.equal(res.code, 502);
+    const M2 = 'ติดต่อ Tripo ไม่ได้ระหว่างส่งงาน งานอาจเริ่มและหักเครดิตไปแล้ว ตรวจยอดเครดิตก่อนลองใหม่';
+    assert.equal((await row(r.id)).admin_note, M2);
+    assert.equal(res.message, M2);
+    model3d.configure({ client: fakeTripo() });
+});
+
+test('M3: a server error (no kind/code) never puts its text or a path in reject_reason or admin_note', async () => {
+    await reset();
+    model3d.configure({ client: fakeTripo({ async uploadImage() { throw Object.assign(new Error(`ENOENT: no such file or directory, open '${publicDir}/uploads/products/zz-a.jpg'`), { code: 'ENOENT', errno: -2 }); } }) });
+    const r = await ask();
+    const res = await generate(r.id);
+    assert.equal(res.code, 502);
+    const saved = await row(r.id);
+    assert.equal(saved.admin_note, 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์ระหว่างส่งงาน');
+    for (const text of [saved.reject_reason, saved.admin_note, res.message]) {
+        assert.ok(!text.includes(publicDir) && !text.includes('ENOENT'), text);
+    }
+    model3d.configure({ client: fakeTripo() });
+});
+
+test('I1: a disk error while saving the model never puts a server path in admin_note', async () => {
+    await reset(); clearModels();
+    const fake = fakeTripo({ async downloadModel(url, dest) { throw Object.assign(new Error(`EACCES: permission denied, open '${dest}.part'`), { code: 'EACCES' }); } });
+    const r = await generating(fake);
+    fake.task = { status: 'success', progress: 100, modelUrl: 'https://cdn.example/m.glb', error: null };
+    await model3d.tick();
+    const saved = await row(r.id);
+    assert.equal(saved.status, 'failed');
+    assert.ok(!saved.admin_note.includes(modelsDir) && !saved.admin_note.includes('EACCES'), saved.admin_note);
+    model3d.configure({ client: fakeTripo() });
+});
+
+test('I2: a Tripo error with only an HTTP status (502 page) is reported as Tripo\'s, not as our server\'s', async () => {
+    await reset();
+    model3d.configure({ client: fakeTripo({ async createTask() { throw Object.assign(new Error('Tripo ตอบกลับผิดพลาด (รหัส 502)'), { httpStatus: 502, tripo: true }); } }) });
+    const r = await ask();
+    const res = await generate(r.id);
+    assert.equal(res.code, 502);
+    assert.equal((await row(r.id)).admin_note, 'Tripo ตอบกลับผิดพลาด (รหัส 502)');
+    model3d.configure({ client: fakeTripo() });
 });
 
 test('tick follows a task to ready and stores a real glb under modelsDir', async () => {
@@ -263,13 +347,13 @@ test('tick: success without model_url, or a non-glTF file → failed and no file
     assert.equal((await row(r.id)).status, 'failed');
 
     await reset();
-    fake = fakeTripo({ async downloadModel() { throw Object.assign(new Error('ไฟล์ที่ได้จาก Tripo ไม่ใช่โมเดล GLB'), { kind: 'invalid' }); } });
+    fake = fakeTripo({ async downloadModel() { throw Object.assign(new Error('ไฟล์ที่ได้จาก Tripo ไม่ใช่โมเดล GLB'), { kind: 'invalid', tripo: true }); } });
     r = await generating(fake);
     fake.task = { status: 'success', progress: 100, modelUrl: 'https://cdn.example/x', error: null };
     await model3d.tick();
     const saved = await row(r.id);
     assert.equal(saved.status, 'failed');
-    assert.match(saved.reject_reason, /GLB/);
+    assert.match(saved.admin_note, /GLB/);
     assert.deepEqual(modelFiles(), []);
 });
 
@@ -289,7 +373,7 @@ test('tick: a network error while downloading retries on the next tick', async (
     const fake = fakeTripo({
         async downloadModel(url, dest) {
             attempts++;
-            if (attempts === 1) throw Object.assign(new Error('net'), { kind: 'network' });
+            if (attempts === 1) throw Object.assign(new Error('net'), { kind: 'network', tripo: true });
             const b = Buffer.alloc(32); b.write('glTF'); fs.writeFileSync(dest, b);
         }
     });
@@ -310,7 +394,7 @@ test('tick: 15 minutes → failed, and generating without a task id for 2 minute
     await model3d.tick();
     let saved = await row(r.id);
     assert.equal(saved.status, 'failed');
-    assert.match(saved.reject_reason, /นานเกินกำหนด/);
+    assert.match(saved.admin_note, /นานเกินกำหนด/);
 
     await reset();
     const asked = fake.calls.get;
@@ -382,20 +466,114 @@ test('publish puts the model on the product page data; reject needs a reason; se
     assert.equal((await api.call('PUT', `/model3d/admin/requests/${second.id}/reject`, { reason: 'อีกครั้ง' }, 1)).code, 409);
 });
 
-test('generating again from ready deletes the unpublished file first', async () => {
-    await reset(); clearModels();
-    const fake = fakeTripo();
+// A request at 'ready' with its first model F1 on disk
+async function readyWith(fake) {
     const r = await generating(fake);
     fake.task = { status: 'success', progress: 100, modelUrl: 'https://cdn.example/m.glb', error: null };
     await model3d.tick();
     const first = (await row(r.id)).model_url;
-    assert.equal(modelFiles().length, 1);
-    assert.equal((await generate(r.id)).code, 202);
-    assert.equal(modelFiles().length, 0);
-    const saved = await row(r.id);
-    assert.equal(saved.model_url, null);
-    assert.notEqual(saved.tripo_task_id, null);
     assert.ok(first);
+    clock += 60 * 1000;   // the next file gets another name
+    return { r, first, file: path.join(modelsDir, path.basename(first)) };
+}
+const sellerNotices = async () => Number((await api.db.get("SELECT COUNT(*) AS n FROM notifications WHERE user_id = 2 AND type = 'model3d_update'")).n);
+
+test('M6: generate again from ready keeps the old file until the new one arrives, then deletes it', async () => {
+    await reset(); clearModels();
+    const fake = fakeTripo();
+    const { r, first, file } = await readyWith(fake);
+    fake.task = { status: 'running', progress: 10, modelUrl: null, error: null };
+    assert.equal((await generate(r.id)).code, 202);
+    let saved = await row(r.id);
+    assert.equal(saved.status, 'generating');
+    assert.equal(saved.model_url, first);
+    assert.ok(fs.existsSync(file));
+    fake.task = { status: 'success', progress: 100, modelUrl: 'https://cdn.example/m2.glb', error: null };
+    await model3d.tick();
+    saved = await row(r.id);
+    assert.equal(saved.status, 'ready');
+    assert.notEqual(saved.model_url, first);
+    assert.equal(saved.admin_note, null);
+    assert.ok(!fs.existsSync(file));
+    assert.ok(fs.existsSync(path.join(modelsDir, path.basename(saved.model_url))));
+});
+
+test('M6: a failed regenerate goes back to ready with the old model and an admin note, seller not told', async () => {
+    await reset(); clearModels();
+    const fake = fakeTripo();
+    const { r, first, file } = await readyWith(fake);
+    const before = await sellerNotices();
+    assert.equal((await generate(r.id)).code, 202);
+    fake.task = { status: 'failed', progress: null, modelUrl: null, error: 'zz-boom' };
+    await model3d.tick();
+    const saved = await row(r.id);
+    assert.equal(saved.status, 'ready');
+    assert.equal(saved.model_url, first);
+    assert.equal(saved.admin_note, 'สร้างใหม่ไม่สำเร็จ: zz-boom ยังใช้โมเดลเดิมได้');
+    assert.ok(fs.existsSync(file));
+    assert.equal(await sellerNotices(), before);
+    assert.equal((await api.call('PUT', `/model3d/admin/requests/${r.id}/publish`, {}, 1)).code, 200);
+});
+
+test('M6: a regenerate refused by Tripo at once also goes back to ready with the old model', async () => {
+    await reset(); clearModels();
+    const fake = fakeTripo();
+    const { r, first } = await readyWith(fake);
+    fake.createTask = async () => { throw Object.assign(new Error('เครดิต Tripo ไม่พอ กรุณาเติมเครดิตก่อน แล้วค่อยสร้างใหม่'), { code: 2010, tripo: true }); };
+    assert.equal((await generate(r.id)).code, 502);
+    const saved = await row(r.id);
+    assert.equal(saved.status, 'ready');
+    assert.equal(saved.model_url, first);
+    assert.match(saved.admin_note, /^สร้างใหม่ไม่สำเร็จ: เครดิต Tripo ไม่พอ/);
+});
+
+test('M6: regenerate interrupted by a restart (no task id, 2 minutes) returns to ready with the old model', async () => {
+    await reset(); clearModels();
+    const fake = fakeTripo();
+    const { r, first } = await readyWith(fake);
+    await api.db.run("UPDATE model_3d_requests SET status = 'generating', tripo_task_id = NULL, generation_started_at = ? WHERE id = ?", [model3d.toSqlDate(clock - 3 * 60 * 1000), r.id]);
+    await model3d.tick();
+    const saved = await row(r.id);
+    assert.equal(saved.status, 'ready');
+    assert.equal(saved.model_url, first);
+});
+
+test('M6: the seller removing the product model while a regenerate runs never deletes the file the request still holds', async () => {
+    await reset(); clearModels();
+    const fake = fakeTripo();
+    const { r, first, file } = await readyWith(fake);
+    fake.task = { status: 'running', progress: 10, modelUrl: null, error: null };
+    assert.equal((await generate(r.id)).code, 202);
+    await api.db.run('UPDATE products SET model_3d_url = ? WHERE id = 1', [first]);   // the seller pasted the link of the model under review
+    assert.equal((await api.call('DELETE', '/model3d/products/1/model', undefined, 2)).code, 200);
+    assert.ok(fs.existsSync(file));
+});
+
+test('M7: deleting a product (seller or admin) deletes its model files, but not one another product uses', async () => {
+    await reset(); clearModels();
+    const glbFile = name => { const b = Buffer.alloc(32); b.write('glTF'); fs.writeFileSync(path.join(modelsDir, name), b); return `/uploads/models/${name}`; };
+    const M1 = glbFile('model-zz-m1.glb');
+    const M2 = glbFile('model-zz-m2.glb');
+    const add = async name => (await api.db.run("INSERT INTO products (store_id, category_id, name, description, price, image_url, model_3d_url) VALUES (1, 1, ?, 'zz', 10, ?, NULL)", [name, A])).insertId;
+    const X = await add('zz-x');
+    const Y = await add('zz-y');
+    for (const [id, url] of [[X, M1], [Y, M2]]) {
+        await api.db.run('UPDATE products SET model_3d_url = ? WHERE id = ?', [url, id]);
+        await api.db.run("INSERT INTO model_3d_requests (product_id, requested_by, image_urls, view_labels, status, model_url) VALUES (?, 2, ?, '[\"front\"]', 'published', ?)", [id, JSON.stringify([A]), url]);
+    }
+    await api.db.run('UPDATE products SET model_3d_url = ? WHERE id = 3', [M2]);   // another store points at Y's file
+    try {
+        const a = await api.call('DELETE', `/products/${X}`, undefined, 2);
+        assert.equal(a.code, 200, a.message);
+        assert.ok(!fs.existsSync(path.join(modelsDir, 'model-zz-m1.glb')));
+        const b = await api.call('DELETE', `/admin/products/${Y}`, { reason: 'zz-test' }, 1);
+        assert.equal(b.code, 200, b.message);
+        assert.ok(fs.existsSync(path.join(modelsDir, 'model-zz-m2.glb')));
+    } finally {
+        await api.db.run('UPDATE products SET model_3d_url = NULL WHERE id = 3');
+        await api.db.run("DELETE FROM model_3d_requests WHERE product_id IN (?, ?)", [X, Y]);
+        await api.db.run("DELETE FROM products WHERE id IN (?, ?)", [X, Y]);
+    }
 });
 
 test('admin endpoints refuse sellers and buyers; list has names; balance shows credits or null', async () => {

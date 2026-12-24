@@ -102,6 +102,8 @@ class Database {
         await this.ensureColumn('users', 'disability_consent', 'BOOLEAN NOT NULL DEFAULT FALSE');
         await this.ensureColumn('users', 'consent_at', 'DATETIME NULL');
         await this.ensureColumn('users', 'deleted_at', 'DATETIME NULL');
+        // Tripo 3D requests: the full failure cause for admins only (migration 20261223_model_3d_admin_note.sql)
+        await this.ensureColumn('model_3d_requests', 'admin_note', dbDriver === 'mysql' ? 'VARCHAR(300) NULL AFTER reject_reason' : 'TEXT');
         if (dbDriver === 'mysql') {
             await this.run('ALTER TABLE stores MODIFY disability_type VARCHAR(100) NULL').catch(e => console.warn('[Database]', e.message));
             // 'email': members without a phone number (migration 20261218_password_reset_email.sql)
