@@ -1,4 +1,4 @@
-// sell.html: real counts from the database, and a dashboard link for a seller who is already signed in
+// sell.html: real counts from the database, and sign-up buttons that follow the signed-in account
 (function () {
     async function loadSellStats() {
         const stores = document.getElementById('sell-verified-stores');
@@ -18,16 +18,41 @@
         }
     }
 
-    // A signed-in seller already has a shop (sellers can only sign in after approval)
-    function showSellerShortcut() {
-        const user = window.Auth?.getUser?.();
-        if (user?.role !== 'seller') return;
+    // Sign-up buttons and the line under them, for the account that is signed in (`user` null = a visitor)
+    function showSignupState(user, application) {
+        const signup = '/login.html?tab=register&role=seller';   // opens the short form when a buyer is signed in (login.js startBecomeSeller)
+        let [text, href, note] = ['สมัครเปิดร้าน', signup, ''];
+        if (user?.role === 'seller') {
+            // A signed-in seller already has a shop (sellers can only sign in after approval)
+            [text, href] = ['ไปที่แดชบอร์ดร้านค้า', '/seller-dashboard.html'];
+        } else if (user?.role === 'buyer') {
+            text = 'เปิดร้านด้วยบัญชีนี้';
+            if (application?.status === 'pending') {
+                [text, href] = ['ดูสถานะคำขอในหน้าโปรไฟล์', '/profile.html'];
+                note = `คำขอเปิดร้าน "${application.store_name}" กำลังรอผู้ดูแลตรวจสอบ ระหว่างนี้ยังซื้อสินค้าได้ตามปกติ`;
+            } else if (application?.status === 'rejected') {
+                text = 'แก้ไขและส่งคำขออีกครั้ง';
+                note = `คำขอเปิดร้านไม่ผ่านการอนุมัติ${application.rejection_reason ? `: ${application.rejection_reason}` : ''}`;
+            }
+        }
         document.querySelectorAll('[data-sell-signup]').forEach(link => {
-            link.href = '/seller-dashboard.html';
-            link.textContent = 'ไปที่แดชบอร์ดร้านค้า';
+            link.href = href;
+            link.textContent = text;
         });
+        const status = document.getElementById('sell-application-status');
+        if (status) status.textContent = note;
     }
 
-    showSellerShortcut();
+    async function loadSignupState() {
+        const savedUser = () => (window.Auth?.isLoggedIn() ? Auth.getUser() : null);
+        const user = savedUser();
+        // The saved user can hold an old store_application: only a fresh answer may show a status
+        showSignupState(user, null);
+        if (user?.role !== 'buyer') return;
+        const fresh = await Auth.checkCurrentUser();   // null = not loaded, or signed out because the session expired
+        showSignupState(fresh || savedUser(), fresh?.store_application);
+    }
+
+    loadSignupState();
     loadSellStats();
 })();

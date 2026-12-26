@@ -78,6 +78,8 @@
                             <a href="/login.html?tab=register&amp;role=seller" class="btn btn-lg btn-primary" data-sell-signup>สมัครเปิดร้าน</a>
                             <a href="/stores.html" class="btn btn-lg btn-tts">ดูร้านค้าในตลาดใจ</a>
                         </div>
+                        <!-- Filled by js/sell.js; always in the page so screen readers announce the text when it arrives -->
+                        <div id="sell-application-status" class="sell-application-status" role="status"></div>
                     </div>
                 </div>
 
@@ -103,8 +105,9 @@
                 </div>
                 <ol class="sell-steps">
                     <li class="sell-step">
-                        <h3>สมัครบัญชีผู้ขาย</h3>
-                        <p>ในหน้าสมัครสมาชิก เลือก "ช่างฝีมือ" แล้วกรอกข้อมูลบัญชีและชื่อร้าน จะใส่เป้าหมายที่อยากพัฒนาไว้ด้วยก็ได้</p>
+                        <h3>สมัครหรือเข้าสู่ระบบ</h3>
+                        <p><strong>ยังไม่มีบัญชี:</strong> ในหน้าสมัครสมาชิก เลือก "ช่างฝีมือ / องค์กร" แล้วกรอกชื่อ-นามสกุล อีเมล รหัสผ่าน และชื่อร้าน จะใส่เป้าหมายที่อยากพัฒนาไว้ด้วยก็ได้</p>
+                        <p><strong>มีบัญชีผู้ซื้ออยู่แล้ว</strong> (รวมบัญชีที่ใช้ Google, Facebook หรือ LINE): เข้าสู่ระบบ แล้วกลับมากด "เปิดร้านด้วยบัญชีนี้" ในหน้านี้ ไม่ต้องสมัครใหม่</p>
                     </li>
                     <li class="sell-step">
                         <h3>แนบเอกสารยืนยันตัวตน</h3>
@@ -112,11 +115,12 @@
                     </li>
                     <li class="sell-step">
                         <h3>รอผู้ดูแลระบบอนุมัติ</h3>
-                        <p>ผู้ดูแลตรวจข้อมูลร้านก่อน ระหว่างรอยังเข้าสู่ระบบในฐานะผู้ขายไม่ได้ ถ้าไม่ผ่าน คุณจะเห็นเหตุผลตอนเข้าสู่ระบบ</p>
+                        <p><strong>บัญชีที่สมัครใหม่:</strong> ยังเข้าสู่ระบบไม่ได้จนกว่าจะอนุมัติ ถ้าไม่ผ่าน คุณจะเห็นเหตุผลตอนเข้าสู่ระบบ</p>
+                        <p><strong>บัญชีผู้ซื้อเดิม:</strong> ยังซื้อสินค้าได้ตามปกติ เราจะแจ้งผลผ่านการแจ้งเตือน และดูสถานะได้ในหน้าโปรไฟล์</p>
                     </li>
                     <li class="sell-step">
                         <h3>เข้าสู่ระบบแล้วลงสินค้า</h3>
-                        <p>เมื่ออนุมัติแล้ว เข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่สมัครไว้ เล่าเรื่องราวของร้าน และลงสินค้าชิ้นแรกได้จากแดชบอร์ดร้านค้า</p>
+                        <p>เมื่ออนุมัติแล้ว เข้าสู่ระบบด้วยบัญชีที่ใช้สมัคร เล่าเรื่องราวของร้าน และลงสินค้าชิ้นแรกได้จากแดชบอร์ดร้านค้า</p>
                     </li>
                 </ol>
             </div>
@@ -175,6 +179,10 @@
                     <h2 id="sell-faq-title" class="section-title">คำถามที่พบบ่อย</h2>
                 </div>
                 <div class="sell-faq">
+                    <details>
+                        <summary>สมัครด้วย Google, Facebook หรือ LINE ได้ไหม<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+                        <div><p>ได้ แต่ฟอร์มสมัครแบบช่างฝีมือใช้อีเมลกับรหัสผ่านเท่านั้น ถ้าอยากใช้บัญชี Google, Facebook หรือ LINE ให้เข้าสู่ระบบด้วยบัญชีนั้นก่อน แล้วเปิดร้านจากบัญชีเดียวกัน ระหว่างรอผู้ดูแลตรวจสอบยังซื้อสินค้าได้ตามปกติ</p></div>
+                    </details>
                     <details>
                         <summary>ต้องบอกว่ามีความพิการแบบใดไหม<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
                         <div><p>ไม่บังคับ ถ้าเลือกระบุ ต้องกดยินยอมให้เก็บข้อมูลก่อน ข้อมูลนี้ใช้แสดงเรื่องราวของร้านและในระบบจับคู่ผู้สนับสนุน ถ้าไม่ระบุก็เปิดร้านและขายได้ตามปกติ แต่ร้านจะไม่แสดงในการค้นหาตามกลุ่มความพิการและระบบจับคู่ เปลี่ยนหรือถอนความยินยอมภายหลังได้ในแดชบอร์ดร้านค้า</p></div>
