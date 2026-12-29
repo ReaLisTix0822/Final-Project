@@ -121,7 +121,7 @@ router.post('/recommend', async (req, res, next) => {
         });
         scoredProducts.sort((a, b) => b.matchScore - a.matchScore || Number(a.id) - Number(b.id));
 
-        const userId = optionalUserId(req);
+        const userId = await optionalUserId(req);
         if (userId && await db.get('SELECT id FROM users WHERE id = ? AND deleted_at IS NULL', [userId])) {
             const categoryIds = [...new Set(products
                 .filter(product => product_types.some(type => typePatterns[type].test(product.name || '')))

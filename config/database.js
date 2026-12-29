@@ -102,6 +102,8 @@ class Database {
         await this.ensureColumn('users', 'disability_consent', 'BOOLEAN NOT NULL DEFAULT FALSE');
         await this.ensureColumn('users', 'consent_at', 'DATETIME NULL');
         await this.ensureColumn('users', 'deleted_at', 'DATETIME NULL');
+        // Goes up when the password is changed: older sign-in tokens stop working (migration 20261229_session_version.sql)
+        await this.ensureColumn('users', 'session_version', dbDriver === 'mysql' ? 'INT NOT NULL DEFAULT 0 AFTER deleted_at' : 'INTEGER NOT NULL DEFAULT 0');
         // Tripo 3D requests: the full failure cause for admins only (migration 20261223_model_3d_admin_note.sql)
         await this.ensureColumn('model_3d_requests', 'admin_note', dbDriver === 'mysql' ? 'VARCHAR(300) NULL AFTER reject_reason' : 'TEXT');
         if (dbDriver === 'mysql') {

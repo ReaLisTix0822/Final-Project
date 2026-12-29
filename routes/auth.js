@@ -1,12 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const db = require('../config/database');
-const { authenticate, JWT_SECRET, sellerStatusMessage } = require('../middleware/auth');
+const { authenticate, signToken, sellerStatusMessage } = require('../middleware/auth');
 const { notify } = require('../services/notificationService');
 const { cleanPhone, PHONE_ERROR } = require('../services/phone');
 const { documentUpload } = require('../services/storeDocuments');
@@ -104,7 +103,7 @@ router.post('/register', documentUpload, async (req, res, next) => {
             });
         }
 
-        const token = jwt.sign({ id: userId, email, role: userRole }, JWT_SECRET, { expiresIn: '7d' });
+        const token = signToken({ id: userId, email, role: userRole, session_version: 0 });
         await recordLogin(req, userId, 'success');
         const user = await db.get('SELECT id, email, full_name, phone, role, avatar_url FROM users WHERE id = ?', [userId]);
         const store = null;
@@ -145,7 +144,7 @@ async function sendLoginSuccess(req, res, user) {
         }
     }
 
-    const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
+    const token = signToken(user);
     await recordLogin(req, user.id, 'success');
 
     res.json({
@@ -455,11 +454,16 @@ router.put('/password', authenticate, async (req, res, next) => {
         }
 
         const newHash = await bcrypt.hash(new_password, 10);
-        await db.run('UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [newHash, req.user.id]);
-
+        // A change ends every sign-in made before it, on all devices. This one gets a new token and stays.
+        // A first password (Google / Facebook / LINE account) replaces nothing, so nobody is signed out.
+        await db.run(`UPDATE users SET password_hash = ?, ${firstPassword ? '' : 'session_version = session_version + 1, '}updated_at = CURRENT_TIMESTAMP WHERE id = ?`, [newHash, req.user.id]);
+        if (firstPassword) {
+            return res.json({ success: true, message: 'ตั้งรหัสผ่านเรียบร้อยแล้ว ต่อไปเข้าสู่ระบบด้วยอีเมลและรหัสผ่านนี้ได้ด้วย' });
+        }
         res.json({
             success: true,
-            message: firstPassword ? 'ตั้งรหัสผ่านเรียบร้อยแล้ว ต่อไปเข้าสู่ระบบด้วยอีเมลและรหัสผ่านนี้ได้ด้วย' : 'เปลี่ยนรหัสผ่านสำเร็จเรียบร้อยแล้ว'
+            message: 'เปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นที่เข้าสู่ระบบไว้จะต้องเข้าสู่ระบบใหม่',
+            token: signToken(await db.get('SELECT id, email, role, session_version FROM users WHERE id = ?', [req.user.id]))
         });
     } catch (err) {
         next(err);

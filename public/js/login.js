@@ -260,6 +260,12 @@ async function startBecomeSeller(user) {
             document.getElementById('login-notice').textContent = `คำขอครั้งก่อนไม่ผ่านการอนุมัติ${application.rejection_reason ? `: ${application.rejection_reason}` : ''} แก้ไขข้อมูลแล้วส่งใหม่ได้`;
         }
     } catch (err) {
+        // The session is no longer accepted: ask to sign in now, not after the form and the ID document are filled in
+        if (err.status === 401) {
+            Auth.clearSession();
+            Auth.goToLogin(err.message);   // comes back to this form after signing in
+            return;
+        }
         document.getElementById('reg-phone').closest('.modern-form-group').hidden = false;
     }
 }

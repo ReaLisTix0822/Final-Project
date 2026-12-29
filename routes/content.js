@@ -15,7 +15,7 @@ const readText = (value, label, min, max) => {
 };
 
 async function isAdmin(req) {
-    const id = optionalUserId(req);
+    const id = await optionalUserId(req);
     if (!id) return false;
     const user = await db.get('SELECT role FROM users WHERE id = ? AND deleted_at IS NULL', [id]);
     return user?.role === 'admin';

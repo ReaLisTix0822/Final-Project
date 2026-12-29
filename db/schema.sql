@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
     disability_consent BOOLEAN NOT NULL DEFAULT FALSE,
     consent_at DATETIME NULL,
     deleted_at DATETIME NULL,
+    session_version INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uk_users_email (email),

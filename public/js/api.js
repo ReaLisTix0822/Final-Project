@@ -61,8 +61,10 @@ const API = {
             const data = await response.json().catch(() => null);   // e.g. an HTML error page from a proxy
 
             if (!response.ok || data === null) {
-                if (data?.message) throw new Error(data.message);
-                throw this.connectionError(`ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งในอีกสักครู่ (รหัส ${response.status})`);
+                const error = data?.message
+                    ? new Error(data.message)
+                    : this.connectionError(`ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งในอีกสักครู่ (รหัส ${response.status})`);
+                throw Object.assign(error, { status: response.status });
             }
 
             return data;

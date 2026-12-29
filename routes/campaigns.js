@@ -94,7 +94,7 @@ router.get('/:id', async (req, res, next) => {
         const campaignId = parseInt(req.params.id, 10);
         const campaign = await db.get('SELECT * FROM campaigns WHERE id = ?', [campaignId]);
         // A closed campaign is only visible to admins
-        const viewerId = campaign && !Number(campaign.is_active) && optionalUserId(req);
+        const viewerId = campaign && !Number(campaign.is_active) && await optionalUserId(req);
         const viewer = viewerId && await db.get('SELECT role FROM users WHERE id = ?', [viewerId]);
         if (!campaign || (!Number(campaign.is_active) && viewer?.role !== 'admin')) {
             return res.status(404).json({ success: false, message: 'ไม่พบแคมเปญนี้' });

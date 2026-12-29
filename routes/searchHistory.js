@@ -24,7 +24,7 @@ router.post('/', async (req, res) => {
     try {
         await db.run(
             'INSERT INTO search_history (user_id, session_id, query, source, input_type, filters, results_count) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [optionalUserId(req), sessionId, query, source, inputType, filters, count]
+            [await optionalUserId(req), sessionId, query, source, inputType, filters, count]
         );
         res.status(201).json({ success: true });
     } catch (err) {
