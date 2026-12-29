@@ -71,7 +71,8 @@ const Auth = {
     },
 
     async checkCurrentUser() {
-        if (!API.getToken()) return null;
+        const token = API.getToken();
+        if (!token) return null;
         try {
             const res = await API.get('/auth/me');
             if (res.success && res.user) {
@@ -80,17 +81,29 @@ const Auth = {
             }
         } catch (e) {
             console.warn('[Auth] Session validation note:', e.message);
-            // Only clear credentials if server explicitly reports 401 / expired / invalid token
-            if (e.message && (e.message.includes('401') || e.message.includes('เซสชันหมดอายุ') || e.message.includes('โทเคนไม่ถูกต้อง') || e.message.includes('ไม่พบบัญชี'))) {
-                API.setToken(null);
-                localStorage.removeItem('user');
-                localStorage.removeItem('store');
-                localStorage.removeItem('taladjai_favorites');
-                this.renderNavbarUserMenu();
-                this.updateAuthUI();
+            // 401 = the server refuses this token (expired, password reset elsewhere, closed account).
+            // Anything else (no internet, server error) says nothing about the token: stay signed in.
+            // A token replaced while we waited (password just changed in another tab) is not the refused one.
+            if (e.status === 401 && API.getToken() === token) {
+                this.clearSession();
+                if (this.NEEDS_ACCOUNT.test(window.location.pathname)) this.goToLogin(e.message);
+                else window.showToast?.(e.message, 'warning');
             }
         }
         return null;
+    },
+
+    // Pages that are useless without an account: a refused session goes to the sign-in page and comes back after
+    NEEDS_ACCOUNT: /^\/(admin-|seller-|product-add|profile|favorites|messages|shipping|payment)/,
+
+    // Forget a session the server no longer accepts. The cart stays: it may hold things not yet saved to the account
+    clearSession() {
+        API.setToken(null);
+        localStorage.removeItem('user');
+        localStorage.removeItem('store');
+        localStorage.removeItem('taladjai_favorites');
+        this.renderNavbarUserMenu();
+        this.updateAuthUI();
     },
 
     renderSidebarProfile() {

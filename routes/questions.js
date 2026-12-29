@@ -23,7 +23,7 @@ const onSale = product => Number(product.is_active) && product.verification_stat
 router.get('/', async (req, res, next) => {
     try {
         const product = await getProduct(readId(req.query.product_id));
-        const viewerId = optionalUserId(req);
+        const viewerId = await optionalUserId(req);
         const viewer = viewerId && await db.get('SELECT id, role FROM users WHERE id = ? AND deleted_at IS NULL', [viewerId]);
         const admin = viewer?.role === 'admin';
         const owner = Boolean(viewer && product && Number(product.owner_id) === Number(viewer.id));

@@ -37,7 +37,7 @@ function detectNavigationCommand(text) {
 router.post('/message', async (req, res, next) => {
     const startedAt = Date.now();
     // The user comes from the login token, never from the request body
-    const user_id = optionalUserId(req);
+    const user_id = await optionalUserId(req);
     const logBase = { sessionId: req.body.session_id, userId: user_id, userMessage: req.body.message, pagePath: req.body.page_path,
         assistMode: req.body.assist_mode, inputType: req.body.input_type };
     try {
@@ -170,7 +170,7 @@ router.post('/log', async (req, res) => {
     }
     await logChat({
         sessionId: session_id,
-        userId: optionalUserId(req),
+        userId: await optionalUserId(req),
         userMessage: message.trim(),
         botReply: typeof reply === 'string' ? reply : null,
         source: 'quick_action',

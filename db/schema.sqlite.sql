@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
     disability_consent INTEGER NOT NULL DEFAULT 0,
     consent_at DATETIME,
     deleted_at DATETIME,
+    session_version INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

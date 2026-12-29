@@ -52,27 +52,46 @@ const sellerStatusMessage = store => {
     return status === 'rejected' && store.rejection_reason ? `${base} (เหตุผล: ${store.rejection_reason})` : base;
 };
 
+// A sign-in token. It carries the account's session_version: changing the password raises that number, which ends
+// every token made before. `user` must be a users row read before the password check.
+const signToken = user => {
+    if (user.session_version === undefined) throw new Error('signToken needs users.session_version');
+    return jwt.sign({ id: user.id, email: user.email, role: user.role, sv: Number(user.session_version) }, JWT_SECRET, { expiresIn: '7d' });
+};
+
+// The account a token belongs to, or why it is refused: { user } or { refused: message }. A database error is thrown.
+const readSession = async token => {
+    let decoded;
+    try {
+        decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    } catch (err) {
+        return { refused: 'เซสชันหมดอายุแล้ว กรุณาเข้าสู่ระบบอีกครั้ง' };
+    }
+    const row = await db.get('SELECT id, email, full_name, role, phone, avatar_url, deleted_at, session_version FROM users WHERE id = ?', [decoded.id]);
+    // Closed (soft-deleted) accounts: old tokens stop working at once
+    if (!row || row.deleted_at) return { refused: 'ไม่พบบัญชีผู้ใช้งานในระบบ' };
+    const { deleted_at, session_version, ...user } = row;
+    // Tokens from before this number existed have none: they count as 0
+    if (Number(decoded.sv || 0) !== Number(session_version)) return { refused: 'รหัสผ่านถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบอีกครั้ง' };
+    // "Forgot password" was used: everyone who signed in before that must sign in again
+    const resetAt = await lastResetAt(user.id);
+    if (resetAt && decoded.iat < resetAt) return { refused: 'รหัสผ่านถูกตั้งใหม่แล้ว กรุณาเข้าสู่ระบบอีกครั้ง' };
+    return { user };
+};
+
+const bearerToken = req => {
+    const header = req.headers.authorization || '';
+    return header.startsWith('Bearer ') ? header.split(' ')[1] : null;
+};
+
 const authenticate = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        const token = bearerToken(req);
+        if (token === null) {
             return res.status(401).json({ success: false, message: 'กรุณาเข้าสู่ระบบก่อนทำรายการ' });
         }
-
-        const token = authHeader.split(' ')[1];
-        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-
-        const user = await db.get('SELECT id, email, full_name, role, phone, avatar_url, deleted_at FROM users WHERE id = ?', [decoded.id]);
-        // Closed (soft-deleted) accounts: old tokens stop working at once
-        if (!user || user.deleted_at) {
-            return res.status(401).json({ success: false, message: 'ไม่พบบัญชีผู้ใช้งานในระบบ' });
-        }
-        delete user.deleted_at;
-        // "Forgot password" was used: everyone who signed in before that must sign in again
-        const resetAt = await lastResetAt(user.id);
-        if (resetAt && decoded.iat < resetAt) {
-            return res.status(401).json({ success: false, message: 'รหัสผ่านถูกตั้งใหม่แล้ว กรุณาเข้าสู่ระบบอีกครั้ง' });
-        }
+        const { user, refused } = await readSession(token);
+        if (refused) return res.status(401).json({ success: false, message: refused });
 
         req.user = user;
 
@@ -89,7 +108,7 @@ const authenticate = async (req, res, next) => {
 
         next();
     } catch (err) {
-        return res.status(401).json({ success: false, message: 'เซสชันหมดอายุหรือโทเคนไม่ถูกต้อง', error: err.message });
+        next(err);      // e.g. the database is down: that says nothing about the token, so it is not a 401
     }
 };
 
@@ -105,15 +124,17 @@ const authorize = (...roles) => {
     };
 };
 
-// For routes that also serve guests: the user id from a valid token, otherwise null
-const optionalUserId = req => {
-    const header = req.headers.authorization || '';
-    if (!header.startsWith('Bearer ')) return null;
+// For routes that also serve guests: the signed-in user's id, otherwise null. A token that authenticate would refuse
+// (password changed, account closed) is a guest here too. Always await it.
+const optionalUserId = async req => {
+    const token = bearerToken(req);
+    if (token === null) return null;
     try {
-        return jwt.verify(header.split(' ')[1], JWT_SECRET, { algorithms: ['HS256'] }).id || null;
-    } catch (e) {
+        return (await readSession(token)).user?.id ?? null;
+    } catch (err) {
+        console.warn('[Auth] Token not checked, answering as for a guest:', err.message);
         return null;
     }
 };
 
-module.exports = { authenticate, authorize, optionalUserId, JWT_SECRET, SELLER_STATUS_MESSAGES, sellerStatusMessage };
+module.exports = { authenticate, authorize, optionalUserId, signToken, JWT_SECRET, SELLER_STATUS_MESSAGES, sellerStatusMessage };

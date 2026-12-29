@@ -44,7 +44,7 @@ router.post('/', async (req, res, next) => {
         if (tooMany(req.ip)) {
             return res.status(429).json({ success: false, message: 'ส่งรายงานหลายครั้งเกินไป กรุณารอ 10 นาทีแล้วลองใหม่' });
         }
-        const userId = optionalUserId(req) || null;
+        const userId = await optionalUserId(req) || null;
         const result = await db.run(
             'INSERT INTO accessibility_feedback (user_id, category, page_url, description) VALUES (?, ?, ?, ?)',
             [userId, category, readPageUrl(req.body.page_url), description]);

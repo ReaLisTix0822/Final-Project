@@ -741,6 +741,7 @@ async function handleChangePassword(e) {
         const res = await API.put('/auth/password', firstPassword ? { new_password } : { current_password, new_password });
 
         if (res.success) {
+            if (res.token) API.setToken(res.token);     // the change ended every older sign-in, this one included
             document.getElementById('password-form').reset();
             FormErrors.hideSummary('password-error-summary');
             if (firstPassword) {

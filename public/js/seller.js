@@ -719,8 +719,9 @@ async function handleDashChangePassword(e) {
             new_password: document.getElementById('dash-pwd-new').value
         });
         if (!res.success) throw new Error(res.message || 'กรุณาลองอีกครั้ง');
+        if (res.token) API.setToken(res.token);     // the change ended every older sign-in, this one included
         if (!form.dataset.editedWhileSaving) form.reset();
-        sellerFeedback(form, first ? 'ตั้งรหัสผ่านแล้ว เข้าสู่ระบบด้วยอีเมลและรหัสผ่านนี้ได้' : 'เปลี่ยนรหัสผ่านแล้ว');
+        sellerFeedback(form, first ? 'ตั้งรหัสผ่านแล้ว เข้าสู่ระบบด้วยอีเมลและรหัสผ่านนี้ได้' : 'เปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นที่เข้าสู่ระบบไว้จะต้องเข้าสู่ระบบใหม่');
         if (first) applyDashPasswordMode({ ...Auth.getUser(), has_password: true });
     } catch (err) {
         sellerFeedback(form, `${first ? 'ตั้งรหัสผ่าน' : 'เปลี่ยนรหัสผ่าน'}ไม่สำเร็จ ${err.message}`, true);

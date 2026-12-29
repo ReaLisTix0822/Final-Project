@@ -280,7 +280,7 @@ router.get('/:id', async (req, res, next) => {
         if (!product) {
             return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลสินค้านี้ในระบบ' });
         }
-        const viewerId = optionalUserId(req);
+        const viewerId = await optionalUserId(req);
         // Products removed by an admin are only visible to admins and the store owner
         if (Number(product.removed_by_admin)) {
             const viewer = viewerId && await db.get(
