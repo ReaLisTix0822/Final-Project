@@ -4,17 +4,8 @@
 // ==============================================================================
 
 async function initAdminDashboard() {
-    if (!Auth.isLoggedIn()) {
-        window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-        return;
-    }
-
-    const user = Auth.getUser();
-    if (user.role !== 'admin') {
-        alert('หน้านี้สำหรับบัญชีผู้ดูแลระบบ (Admin) เท่านั้น');
-        window.location.href = '/index.html';
-        return;
-    }
+    const user = await Auth.requireRole(['admin'], 'หน้านี้สำหรับบัญชีผู้ดูแลระบบ (Admin) เท่านั้น');
+    if (!user) return;
 
     const name = document.getElementById('admin-topbar-name');
     const initials = document.getElementById('admin-topbar-initials');

@@ -18,14 +18,14 @@ function browser(base, token, role = 'buyer', answer, pathname = '/') {
     const saved = new Map([['token', token], ['user', JSON.stringify({ id: 0, role })], ['store', '{}'], ['taladjai_favorites', '[1]'], ['marketplace_cart', '[2]']]);
     const localStorage = { getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, String(v)), removeItem: k => saved.delete(k) };
     const document = { readyState: 'loading', addEventListener() {}, dispatchEvent() {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
-    const toasts = [];
+    const toasts = [], alerts = [];
     const window = { location: { pathname, search: '', hash: '' }, showToast: message => toasts.push(message) };
     const quiet = { log() {}, warn() {}, error() {} };
     vm.runInNewContext(source, {
-        window, document, localStorage, sessionStorage: localStorage, console: quiet, URLSearchParams, FormData, setTimeout, setInterval() {},
+        window, document, localStorage, sessionStorage: localStorage, console: quiet, URLSearchParams, FormData, setTimeout, setInterval() {}, alert: message => alerts.push(message),
         CustomEvent: class {}, fetch: answer || ((url, options) => fetch(base.replace(/\/api$/, '') + url, options))
     });
-    return { saved, toasts, window, Auth: window.Auth, API: window.API };
+    return { saved, toasts, alerts, document, window, Auth: window.Auth, API: window.API };
 }
 
 test('a refused sign-in token signs the browser out, whatever the reason', async t => {
@@ -156,4 +156,33 @@ test('a late refusal of the old token does not end the session that replaced it'
     const page = browser('', 'old', 'buyer', async () => { page.API.setToken('new'); return { ok: false, status: 401, json: async () => ({ message: CHANGED }) }; });
     await page.Auth.checkCurrentUser();
     assert.deepEqual([page.saved.get('token'), page.Auth.isLoggedIn(), page.toasts], ['new', true, []]);
+});
+
+test('a page for one role asks the server before it turns anyone away', async t => {
+    const api = await startApi();
+    t.after(() => api.close());
+    const ONLY = 'หน้านี้สำหรับบัญชีผู้ขายเท่านั้น';
+    await api.db.run('UPDATE users SET session_version = 1 WHERE id = 5');
+    const visit = async (...args) => { const page = browser(api.base, ...args, undefined, '/seller-dashboard.html'); page.user = await page.Auth.requireRole(['seller', 'admin'], ONLY); return page; };
+
+    const refused = await visit(signedIn(5), 'buyer');
+    assert.deepEqual([refused.user, refused.alerts, refused.window.location.href, refused.saved.get('login_notice')], [null, [], '/login.html?redirect=%2Fseller-dashboard.html', CHANGED]);
+    const buyer = await visit(signedIn(4), 'buyer');
+    assert.deepEqual([buyer.user, buyer.alerts, buyer.window.location.href, buyer.Auth.isLoggedIn()], [null, [ONLY], '/index.html', true]);
+    const approved = await visit(signedIn(2), 'buyer');   // still saved as a buyer, the server says seller
+    assert.deepEqual([approved.user?.role, approved.alerts, approved.window.location.href], ['seller', [], undefined]);
+    const seller = await visit(signedIn(2), 'seller');
+    assert.deepEqual([seller.user?.role, seller.alerts, seller.window.location.href], ['seller', [], undefined]);
+    const guest = await visit('', 'buyer');
+    assert.deepEqual([guest.user, guest.alerts, guest.window.location.href, guest.saved.has('login_notice')], [null, [], '/login.html?redirect=%2Fseller-dashboard.html', false]);
+});
+
+test('on the sign-in page the reason is written on the page, not in a message that goes away', async t => {
+    const api = await startApi();
+    t.after(() => api.close());
+    await api.db.run('UPDATE users SET session_version = 1 WHERE id = 4');
+    const page = browser(api.base, signedIn(4), 'buyer', undefined, '/login.html'), notice = { textContent: '' };
+    page.document.getElementById = id => id === 'login-notice' ? notice : null;
+    await page.Auth.checkCurrentUser();
+    assert.deepEqual([notice.textContent, page.toasts, page.window.location.href], [CHANGED, [], undefined]);
 });

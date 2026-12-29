@@ -43,46 +43,15 @@ async function showStoreCount() {
 
 function initLoginPage() {
     showStoreCount();
-    const isLoggedIn = (window.Auth && Auth.isLoggedIn && Auth.isLoggedIn()) || 
-                       (typeof Auth !== 'undefined' && Auth.isLoggedIn && Auth.isLoggedIn()) || 
-                       (!!localStorage.getItem('token') && !!localStorage.getItem('user'));
+    const isLoggedIn = Auth.isLoggedIn();
     const urlParams = new URLSearchParams(window.location.search);
     const tabParam = urlParams.get('tab');
     const roleParam = urlParams.get('role');
 
-    if (isLoggedIn) {
-        const user = (typeof Auth !== 'undefined' && Auth.getUser) ? Auth.getUser() : JSON.parse(localStorage.getItem('user') || 'null');
-        // A signed-in buyer who came to open a store: the seller form, without the account fields
-        if (user && user.role === 'buyer' && tabParam === 'register' && roleParam === 'seller') {
-            startBecomeSeller(user);
-            return;
-        }
-        if (user) {
-            const containerCard = document.querySelector('.auth-form-card');
-            if (containerCard && !document.getElementById('already-logged-in-box')) {
-                const roleLabel = user.role === 'seller' ? 'ช่างฝีมือ/ผู้ขาย' : user.role === 'admin' ? 'ผู้ดูแลระบบ' : 'ผู้สนับสนุน/ผู้ซื้อ';
-                const destUrl = user.role === 'seller' ? '/seller-dashboard.html' : user.role === 'admin' ? '/admin-dashboard.html' : '/index.html';
-                const alertDiv = document.createElement('div');
-                alertDiv.id = 'already-logged-in-box';
-                alertDiv.style.cssText = 'background:var(--color-success-soft); border:1.5px solid var(--color-divider); border-radius:16px; padding:1.25rem; margin-bottom:1.5rem; text-align:center;';
-                alertDiv.innerHTML = `
-                    <div style="font-size:1.05rem; font-weight:700; color:var(--color-success); margin-bottom:4px;">
-                        คุณเข้าสู่ระบบแล้ว ในชื่อ <b>${String(user.full_name || user.email).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}</b> (${roleLabel})
-                    </div>
-                    <p style="font-size: 1rem; color:var(--color-success); margin-bottom:12px;">
-                        คุณไม่จำเป็นต้องเข้าสู่ระบบซ้ำ สามารถไปยังแดชบอร์ด หรือออกจากระบบเพื่อเปลี่ยนบัญชีได้
-                    </p>
-                    <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
-                        <a href="${destUrl}" class="btn btn-primary" style="padding:0.45rem 1.25rem; font-size: 1rem; font-weight:700; border-radius:var(--radius-full);">ไปยังแดชบอร์ด / ร้านค้า</a>
-                        <button type="button" onclick="Auth.logout()" class="btn btn-outline-dark" style="padding:0.45rem 1.1rem; font-size: 1rem; border-radius:var(--radius-full);">ออกจากระบบ</button>
-                    </div>
-                `;
-                // Signed in already: only this box is shown, the login / register forms are hidden
-                Array.from(containerCard.children).forEach(child => { child.hidden = true; });
-                containerCard.prepend(alertDiv);
-                alertDiv.setAttribute('role', 'status');
-            }
-        }
+    // A signed-in buyer who came to open a store: the seller form, without the account fields
+    if (isLoggedIn && Auth.getUser().role === 'buyer' && tabParam === 'register' && roleParam === 'seller') {
+        startBecomeSeller(Auth.getUser());
+        return;
     }
 
     if (tabParam === 'register') {
@@ -91,7 +60,50 @@ function initLoginPage() {
             if (document.getElementById('reg-role-seller')) onRoleChange('seller');
         }
     }
+    if (isLoggedIn) showSignedInBox();
     if (!isLoggedIn || window.location.hash.startsWith('#social=')) initSocialLogin();
+}
+
+// Signed in already: only a box that says so is shown. The saved session may be refused (password changed on
+// another device), so the server is asked first; when it is refused the forms come back, as for a visitor.
+async function showSignedInBox() {
+    const card = document.querySelector('.auth-form-card');
+    // The notice stays: it is where Auth.checkCurrentUser writes why the session was refused
+    const hidden = Array.from(card.children).filter(child => !child.hidden && child.id !== 'login-notice');
+    hidden.forEach(child => { child.hidden = true; });
+    const box = document.createElement('div');
+    box.id = 'already-logged-in-box';
+    box.setAttribute('role', 'status');
+    box.style.cssText = 'background:var(--color-success-soft); border:1.5px solid var(--color-divider); border-radius:16px; padding:1.25rem; margin-bottom:1.5rem; text-align:center;';
+    box.innerHTML = '<p style="font-size:1rem; color:var(--color-success); margin:0;">กำลังตรวจสอบการเข้าสู่ระบบ…</p>';
+    card.prepend(box);
+
+    const check = Auth.checkCurrentUser();
+    await Promise.race([check, new Promise(resolve => setTimeout(resolve, 4000))]);   // a slow network does not hold the page
+    if (Auth.isLoggedIn()) {
+        const user = Auth.getUser();
+        const roleLabel = user.role === 'seller' ? 'ช่างฝีมือ/ผู้ขาย' : user.role === 'admin' ? 'ผู้ดูแลระบบ' : 'ผู้สนับสนุน/ผู้ซื้อ';
+        const destUrl = user.role === 'seller' ? '/seller-dashboard.html' : user.role === 'admin' ? '/admin-dashboard.html' : '/index.html';
+        box.innerHTML = `
+            <h1 style="font-size:1.05rem; line-height:inherit; font-weight:700; color:var(--color-success); margin:0 0 4px;">
+                คุณเข้าสู่ระบบแล้ว ในชื่อ <b>${String(user.full_name || user.email).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}</b> (${roleLabel})
+            </h1>
+            <p style="font-size: 1rem; color:var(--color-success); margin-bottom:12px;">
+                คุณไม่จำเป็นต้องเข้าสู่ระบบซ้ำ สามารถไปยังแดชบอร์ด หรือออกจากระบบเพื่อเปลี่ยนบัญชีได้
+            </p>
+            <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+                <a href="${destUrl}" class="btn btn-primary" style="padding:0.45rem 1.25rem; font-size: 1rem; font-weight:700; border-radius:var(--radius-full);">ไปยังแดชบอร์ด / ร้านค้า</a>
+                <button type="button" onclick="Auth.logout()" class="btn btn-outline-dark" style="padding:0.45rem 1.1rem; font-size: 1rem; border-radius:var(--radius-full);">ออกจากระบบ</button>
+            </div>
+        `;
+        await check;
+        if (Auth.isLoggedIn()) return;
+    }
+    box.remove();
+    hidden.forEach(child => { child.hidden = false; });
+    if (socialTicket) setSocialSignupShown(true);   // back from Google / Facebook / LINE meanwhile: keep that step
+    showDemoAccounts();
+    if (!window.location.hash.startsWith('#social=')) initSocialLogin();
 }
 
 // ---------- Sign-in with Google / Facebook / LINE (js/social-login.js, routes/socialAuth.js) ----------

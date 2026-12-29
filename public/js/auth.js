@@ -86,7 +86,9 @@ const Auth = {
             // A token replaced while we waited (password just changed in another tab) is not the refused one.
             if (e.status === 401 && API.getToken() === token) {
                 this.clearSession();
-                if (this.NEEDS_ACCOUNT.test(window.location.pathname)) this.goToLogin(e.message);
+                const notice = document.getElementById('login-notice');   // the sign-in page itself
+                if (notice) notice.textContent = e.message;
+                else if (this.NEEDS_ACCOUNT.test(window.location.pathname)) this.goToLogin(e.message);
                 else window.showToast?.(e.message, 'warning');
             }
         }
@@ -95,6 +97,22 @@ const Auth = {
 
     // Pages that are useless without an account: a refused session goes to the sign-in page and comes back after
     NEEDS_ACCOUNT: /^\/(admin-|seller-|product-add|profile|favorites|messages|shipping|payment)/,
+
+    // For pages of certain roles: the user, or null when the person is being sent elsewhere.
+    // The saved role can be old (store just approved, session refused), so the server is asked before turning anyone away
+    async requireRole(roles, message) {
+        if (!this.isLoggedIn()) { this.goToLogin(); return null; }
+        if (!roles.includes(this.getUser().role)) {
+            await this.checkCurrentUser();
+            if (!this.isLoggedIn()) return null;   // refused: already on the way to the sign-in page
+            if (!roles.includes(this.getUser().role)) {
+                alert(message);
+                window.location.href = '/index.html';
+                return null;
+            }
+        }
+        return this.getUser();
+    },
 
     // Forget a session the server no longer accepts. The cart stays: it may hold things not yet saved to the account
     clearSession() {
