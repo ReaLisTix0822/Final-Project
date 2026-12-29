@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const root = path.join(__dirname, '../public');
+const authSource = fs.readFileSync(path.join(root, 'js/auth.js'), 'utf8');
 // Same order as the script tags in admin-dashboard.html (form-errors.js: admin-campaigns / admin-ai-settings)
 const source = ['format.js', 'dashboard-overview.js', 'form-errors.js', 'admin.js'].map(file => fs.readFileSync(path.join(root, 'js', file), 'utf8')).join('\n');
 const pages = {
@@ -63,14 +64,16 @@ function setup(file, role = 'admin') {
             addEventListener() {},
             createElement: () => makeNode()
         },
-        window: { addEventListener() {}, location: { pathname: '/' + file, search: '', origin: 'http://localhost' }, showToast() {} },
-        Auth: { isLoggedIn: () => role !== null, getUser: () => ({ role, full_name: 'Admin' }) },
+        window: { addEventListener() {}, location: { pathname: '/' + file, search: '', hash: '', origin: 'http://localhost' }, showToast() {} },
         API: { get: async url => { calls.push(url); return { success: true, data: url === '/admin/stats' ? { sales_revenue: 0, shipped_orders: 0, sales_daily: [] } : [] }; },
             post: async (url, body) => { calls.push({ url, body }); return { success: true }; } },
-        alert() {}, console, URL, Intl, encodeURIComponent,
+        alert() {}, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, console, URL, Intl, encodeURIComponent,
         Option: class Option { constructor(text = '', value = '') { this.text = text; this.value = value; } }
     };
     vm.createContext(context);
+    // The real page guard (js/auth.js) with a fixed session
+    context.Auth = Object.assign(vm.runInContext(`(() => { ${authSource}; return Auth; })()`, context),
+        { isLoggedIn: () => role !== null, getUser: () => ({ role, full_name: 'Admin' }), checkCurrentUser: async () => null });
     vm.runInContext(source, context);
     return { html, nodes, calls, context };
 }

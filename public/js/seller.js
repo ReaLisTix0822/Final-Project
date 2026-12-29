@@ -135,19 +135,8 @@ function setSellerTopAvatar(url, name) {
 }
 
 async function initSellerDashboard() {
-    if (!Auth.isLoggedIn()) {
-        window.location.href = '/login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
-        return;
-    }
-
-    let user = Auth.getUser();
-    // A buyer whose store was just approved is still a buyer in this browser: ask the server first
-    if (user.role === 'buyer') user = (await Auth.checkCurrentUser()) || user;
-    if (user.role !== 'seller' && user.role !== 'admin') {
-        alert('หน้านี้สำหรับบัญชีผู้ขาย/ผู้ผลิตเท่านั้น');
-        window.location.href = '/index.html';
-        return;
-    }
+    const user = await Auth.requireRole(['seller', 'admin'], 'หน้านี้สำหรับบัญชีผู้ขาย/ผู้ผลิตเท่านั้น');
+    if (!user) return;
 
     const initialParams = new URLSearchParams(window.location.search);
     const initialView = window.location.pathname === '/seller-orders.html'

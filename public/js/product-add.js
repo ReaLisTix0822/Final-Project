@@ -71,17 +71,8 @@ function focusProductField(id) {
 }
 
 async function initProductAddPage() {
-    if (!Auth.isLoggedIn()) {
-        window.location.href = '/login.html?redirect=' + encodeURIComponent(window.location.href);
-        return;
-    }
-
-    const user = Auth.getUser();
-    if (user.role !== 'seller' && user.role !== 'admin') {
-        alert('หน้านี้สำหรับบัญชีผู้ขายหรือแอดมินเท่านั้น');
-        window.location.href = '/index.html';
-        return;
-    }
+    const user = await Auth.requireRole(['seller', 'admin'], 'หน้านี้สำหรับบัญชีผู้ขายหรือแอดมินเท่านั้น');
+    if (!user) return;
 
     const assistant = document.getElementById('chatbot-trigger-btn');
     if (assistant) document.querySelector('.page-header-card').append(assistant);
