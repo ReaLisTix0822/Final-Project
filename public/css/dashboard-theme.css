@@ -184,8 +184,18 @@
     .dash-sidebar-collapsed :is(.admin-sidebar-action .btn, .sidebar-add-btn) { padding: 0; min-height: 48px; }
     .dash-sidebar-collapsed .dashboard-sidebar-profile { grid-template-columns: 44px; grid-template-areas: "avatar"; justify-content: center; margin-inline: 14px; padding: 6px 0; border: 0; background: transparent; box-shadow: none; }
 }
+.admin-menu-toggle { display: none; }
 @media (max-width: 760px) {
     .dash-collapse-btn { display: none; }
+    /* Admin menu on a phone: folded behind "เมนูผู้ดูแล" (same look as .seller-menu-toggle), so each page starts with its own content */
+    .admin-menu-toggle {
+        display: block; flex-shrink: 0; min-height: 44px; padding: .35rem .75rem;
+        border: 1px solid var(--color-border); border-radius: 12px;
+        font: inherit; font-weight: 600; color: var(--color-text); background: var(--color-surface); cursor: pointer;
+    }
+    .admin-menu-toggle[aria-expanded="true"] { color: var(--color-on-primary); background: var(--color-primary); }
+    .admin-sidebar:has(.admin-menu-toggle[aria-expanded="false"]) { padding-bottom: 0 !important; }
+    .admin-sidebar:has(.admin-menu-toggle[aria-expanded="false"]) > :not(.dash-sidebar-top) { display: none; }
     .admin-sidebar .dashboard-sidebar-profile, .dash-sidebar .dashboard-sidebar-profile { margin-top: 4px; }
 }
 /* Menu names fill the row (admin-dashboard.css limits plain spans to 24px for the old emoji icons) */
@@ -231,7 +241,12 @@ html.a11y-contrast-high .admin-sidebar .admin-menu-link.active, html.a11y-contra
 @media (max-width: 1360px) { .dash-account-text { display: none; } }
 @media (max-width: 1200px) { .dash-topbar-heading { flex: 1 1 0; } }
 @media (max-width: 900px) { .dash-topbar-v2 { padding: 12px 16px; } }
-@media (max-width: 760px) { .dash-topbar-v2 { position: relative; } }
+@media (max-width: 760px) {
+    .dash-topbar-v2 { position: relative; }
+    /* The title and breadcrumb get their own line, so the buttons beside them do not squeeze the words */
+    .admin-topbar .dash-topbar-heading { flex: 1 1 100%; }
+    .admin-topbar .dash-topbar-title { display: none; }   /* the page heading right below says the same */
+}
 @media (max-width: 480px) { .dash-topbar-h1, .dash-topbar-v2 .dash-topbar-title { font-size: 1.25rem; } }
 /* One row on wide screens: a long breadcrumb is shortened with "…" instead of pushing the buttons down
    (the full name is the page heading right below) */

@@ -1365,7 +1365,7 @@ body:not(.is-logged-in) .site-header--search #nav-user-container > div { flex-wr
 /* Toast Notifications */
 #toast-container {
     position: fixed;
-    bottom: 24px;
+    bottom: var(--fab-clearance);   /* above the chat button */
     right: 24px;
     display: flex;
     flex-direction: column;
@@ -1386,6 +1386,14 @@ body:not(.is-logged-in) .site-header--search #nav-user-container > div { flex-wr
     max-width: 420px;
     font-size: 1rem;
     border-left: 5px solid var(--primary);
+}
+
+/* The status colors are dark, so the icon sits on a light disc instead of on the dark green */
+.toast-icon { display: inline-grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--color-surface); }
+/* Phones: inside both edges */
+@media (max-width: 767.98px) {
+    #toast-container { left: 12px; right: 12px; }
+    .toast { min-width: 0; max-width: none; }
 }
 
 .toast.toast-success { border-left-color: var(--color-success); }
@@ -1435,8 +1443,17 @@ body:not(.is-logged-in) .site-header--search #nav-user-container > div { flex-wr
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: .5rem 2rem;
     font-size: 1rem;
 }
+.footer-bottom-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1.5rem; }
+/* Phones: the copyright line and the links under each other, from the left */
+@media (max-width: 600px) {
+    .footer-bottom { flex-direction: column; align-items: flex-start; }
+    .footer-bottom-links { justify-content: flex-start; }
+}
+/* Keyboard shortcuts in running text: not on devices that only have a touch screen */
+@media (hover: none) and (pointer: coarse) { .key-hint { display: none; } }
 
 /* Responsive */
 @media (max-width: 1280px) {
@@ -1834,7 +1851,7 @@ body:not(.is-logged-in) .site-header--search #nav-user-container > div { flex-wr
 .site-breadcrumb { margin: 0 0 1.5rem; padding-top: .75rem; font-size: 1rem; color: var(--text-muted); }
 .site-breadcrumb ol { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .6rem; list-style: none; padding: 0; margin: 0; }
 .site-breadcrumb li { display: inline-flex; align-items: baseline; gap: .6rem; min-width: 0; overflow-wrap: anywhere; }
-.site-breadcrumb li + li::before { content: '/'; color: var(--text-light); }
+.site-breadcrumb li:not(:last-child)::after { content: '/'; color: var(--text-light); }   /* after the name, so it never starts a line */
 .site-breadcrumb a { color: var(--text-muted); text-decoration: none; }
 .site-breadcrumb a:hover { color: var(--brand-dark); text-decoration: underline; }
 .site-breadcrumb a:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 3px; }
@@ -2020,7 +2037,7 @@ body { background-color: var(--bg-main); }
 .catalog-hero-wrapper :is(.catalog-hero-title, .catalog-hero-desc),
 .stores-hero-wrapper :is(.stores-hero-title, .stores-hero-desc),
 body.matching-page:not(.matching-results-active) :is(.matching-hero-title, .matching-hero-desc, .matching-tag-line, .site-breadcrumb, .site-breadcrumb a, .site-breadcrumb [aria-current]) { color: var(--color-on-photo); }
-body.matching-page:not(.matching-results-active) .site-breadcrumb li + li::before { color: var(--color-on-photo-muted); }
+body.matching-page:not(.matching-results-active) .site-breadcrumb li:not(:last-child)::after { color: var(--color-on-photo-muted); }
 .catalog-hero-wrapper .catalog-hero-desc, .stores-hero-wrapper .stores-hero-desc,
 body.matching-page:not(.matching-results-active) .matching-hero-desc { color: var(--color-on-photo-muted); }
 
@@ -2268,6 +2285,12 @@ select:not([multiple]):not([size]) {
     .cart-item-delete { grid-area: del; }
     .cart-item-qty { grid-area: qty; flex-direction: row; justify-content: space-between; align-items: center; }
 }
+/* Very narrow list (large text on a small phone): the names get the whole width */
+@container (max-width: 14rem) {
+    .cart-item-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "thumb del" "info info" "qty qty"; }
+    .cart-item-qty { flex-wrap: wrap; }
+}
+@media (max-width: 600px) { .cart-layout > div > div { padding: 1.1rem !important; } }
 
 /* Footer actions that are buttons (not links) but look like the footer links */
 .footer-links .footer-link-btn { padding: 0; margin: 0; border: 0; background: none; font: inherit; line-height: inherit; color: var(--color-on-primary-muted); text-align: left; cursor: pointer; text-decoration: inherit; min-height: 0; }

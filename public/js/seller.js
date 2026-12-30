@@ -474,7 +474,7 @@ function sellerFieldMessage(field) {
         return 'กรุณากรอก' + label;
     }
     if (validity.patternMismatch) return 'กรุณากรอกเบอร์โทรศัพท์เป็นตัวเลขไม่เกิน 10 หลัก';
-    if (validity.tooShort) return 'กรุณาใช้รหัสผ่านอย่างน้อย 6 ตัวอักษร';
+    if (validity.tooShort) return 'กรุณาใช้รหัสผ่านอย่างน้อย 8 ตัวอักษร';
     if (validity.rangeUnderflow || validity.stepMismatch) {
         // Registration accepts any positive amount. Editing the shop must not
         // require changing an existing target that predates the editor's steps.

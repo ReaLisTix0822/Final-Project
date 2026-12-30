@@ -33,6 +33,7 @@ async function initProductsPage() {
         }
     }
     await Promise.all([loadProducts(), loadDisabilityFilters(), loadCatalogStats()]);
+    if (searchSubmitted && isPhone()) focusResultsSummary();   // came from a search: start at the results, not at the banner
 }
 
 
@@ -70,11 +71,12 @@ function searchBoxValue() {
     return (document.getElementById('home-search-input')?.value || '').trim();
 }
 
+const isPhone = () => window.matchMedia('(max-width: 767.98px)').matches;
 function focusResultsSummary() {
     const summary = document.getElementById('grid-results-summary');
     summary.setAttribute('tabindex', '-1');
     summary.focus({ preventScroll: true });
-    summary.scrollIntoView({ block: 'center' });
+    summary.scrollIntoView({ block: isPhone() ? 'start' : 'center' });
 }
 
 function clearSearch() {
@@ -692,11 +694,7 @@ function toggleFavorite(event, prodId) {
         .catch(err => console.error('Failed to toggle favorite on server:', err));
 
     // Update Navbar favorite badge
-    const favBadges = document.querySelectorAll('.fav-count-badge');
-    favBadges.forEach(b => {
-        b.innerText = favoriteIds.length;
-        b.style.display = favoriteIds.length > 0 ? 'inline-flex' : 'none';
-    });
+    setFavBadge(favoriteIds.length);
 
     renderPage(currentPage);
 }

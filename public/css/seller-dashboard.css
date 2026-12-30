@@ -869,6 +869,9 @@ body.seller-body {
     outline: none;
 }
 
+/* 16px on phones: iPhones zoom the page in on a smaller field */
+@media (max-width: 760px) { .dash-filter-date-input, .dash-filter-select { font-size: 1rem; } }
+
 .dash-filter-date-input:focus,
 .dash-filter-select:focus {
     border-color: var(--primary, var(--color-primary));
@@ -1736,9 +1739,18 @@ body.seller-body {
     .dash-tube-step:nth-child(4) {
         display: none;
     }
+    /* Three labels share the width: the words in brackets go to a second line instead of over the next label */
+    .dash-tube-scale { height: auto; min-height: 5.6rem; container-type: inline-size; }
+    .dash-tube-step { max-width: 32%; }
+    .dash-tube-step-lbl { white-space: normal; line-height: 1.35; }
 }
 
 
+
+@container (max-width: 13rem) {
+    .dash-tube-scale > .dash-tube-step:nth-child(3) { display: none; }
+    .dash-tube-scale > .dash-tube-step { max-width: 48%; }
+}
 
 /* Account actions below the seller navigation. */
 .dash-account-divider { margin: 1rem 14px; border-top: 1px solid var(--dash-border); list-style: none; }
@@ -1982,7 +1994,7 @@ body.seller-body {
     justify-content: center;
     box-shadow: none;
 }
-#main-dashboard-content #chatbot-trigger-btn span { display: none; }
+#main-dashboard-content #chatbot-trigger-btn :is(.cb-trigger-text, .cb-trigger-badge) { display: none; }
 #main-dashboard-content #view-profile .dash-avatar-upload-box { flex-wrap: wrap; }
 #main-dashboard-content #view-profile .dash-avatar-upload-box > div:last-child { flex: 1 1 14rem; }
 #main-dashboard-content #view-profile .dash-avatar-upload-box .btn { padding-inline: .75rem !important; }

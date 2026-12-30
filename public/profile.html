@@ -208,6 +208,7 @@
         .profile-sidebar > nav { display: flex; flex-direction: column; gap: .25rem; }
         .profile-sidebar .profile-nav-tabs { display: flex; flex-direction: column; gap: .25rem; border: 0; padding: 0; margin: 0; overflow: visible; }
         .profile-sidebar-link, .profile-sidebar .profile-tab-btn { display: flex; align-items: center; gap: .85rem; width: 100%; min-height: 50px; padding: .75rem .9rem; border: 0; border-radius: 12px; background: transparent; color: var(--color-text); font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; white-space: normal; transition: background .18s ease, color .18s ease, transform .18s ease; }
+        .profile-sidebar > nav a.profile-sidebar-link { justify-content: flex-start; }   /* accessibility.css centres links in a nav */
         .profile-menu-icon { width: 22px; height: 22px; flex: 0 0 22px; }
         .profile-sidebar-link:hover, .profile-sidebar .profile-tab-btn:hover { background: var(--color-surface-alt); color: var(--brand-dark); }
         .profile-sidebar .profile-tab-btn.active { background: var(--brand-dark); color: var(--color-on-primary); font-weight: 800; box-shadow: none; }
@@ -346,7 +347,7 @@
                     <button type="button" class="profile-sidebar-link" onclick="Auth.logout()"><svg class="profile-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3H3v18h6M13 7l5 5-5 5M7 12h14"/></svg>ออกจากระบบ</button>
                 </nav>
             </aside>
-            <div class="profile-content">
+            <div class="profile-content" id="profile-content">
         <nav class="site-breadcrumb " aria-label="เส้นทางหน้า"><ol><li><a href="/index.html">หน้าแรก</a></li><li><span id="breadcrumb-profile" aria-current="page">บัญชีของฉัน</span></li></ol></nav>
         <!-- ================================================================= -->
         <!-- TAB 1: ติดตามคำสั่งซื้อ (ACTIVE TRACKING) -->
@@ -505,12 +506,12 @@
 
                         <div class="profile-form-grid" style="max-width:640px;">
                             <div>
-                                <label for="pwd-new" style="display:block; font-weight:700; font-size: 1rem; margin-bottom:4px;">รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร) *</label>
-                                <input type="password" id="pwd-new" autocomplete="new-password" required minlength="6" placeholder="••••••••" style="width:100%; padding:10px 12px; border:1px solid var(--border-color); border-radius:var(--radius-md);">
+                                <label for="pwd-new" style="display:block; font-weight:700; font-size: 1rem; margin-bottom:4px;">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร) *</label>
+                                <input type="password" id="pwd-new" autocomplete="new-password" required minlength="8" placeholder="••••••••" style="width:100%; padding:10px 12px; border:1px solid var(--border-color); border-radius:var(--radius-md);">
                             </div>
                             <div>
                                 <label for="pwd-confirm" style="display:block; font-weight:700; font-size: 1rem; margin-bottom:4px;">ยืนยันรหัสผ่านใหม่อีกครั้ง *</label>
-                                <input type="password" id="pwd-confirm" autocomplete="new-password" required minlength="6" placeholder="••••••••" style="width:100%; padding:10px 12px; border:1px solid var(--border-color); border-radius:var(--radius-md);">
+                                <input type="password" id="pwd-confirm" autocomplete="new-password" required minlength="8" placeholder="••••••••" style="width:100%; padding:10px 12px; border:1px solid var(--border-color); border-radius:var(--radius-md);">
                             </div>
                         </div>
 
@@ -639,7 +640,7 @@
                 <div>
                     <h2 class="footer-title">การเข้าถึงเว็บไซต์</h2>
                     <ul class="footer-links">
-                        <li><a href="#a11y-panel" data-a11y-open aria-controls="a11y-panel">เมนูการเข้าถึง (Alt+A)</a></li>
+                        <li><a href="#a11y-panel" data-a11y-open aria-controls="a11y-panel">เมนูการเข้าถึง<span class="key-hint"> (Alt+A)</span></a></li>
                         <li><button type="button" class="footer-link-btn" onclick="A11y.startVoiceCommand()">สั่งงานด้วยเสียง</button></li>
                     </ul>
                 </div>
@@ -656,7 +657,7 @@
             </div>
             <div class="footer-bottom">
                 <div>© 2569 ตลาดใจ (TaladJai Platform) - IT 2569/WEB06 มหาวิทยาลัยขอนแก่น</div>
-                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
+                <div class="footer-bottom-links"><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>

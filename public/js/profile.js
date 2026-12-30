@@ -31,6 +31,12 @@ async function initProfilePage() {
     const urlParams = new URLSearchParams(window.location.search);
     const activeTab = urlParams.get('tab') || 'account';
     switchProfileTab(activeTab);
+    // On a phone the menu is above the page, so a tapped item has to bring its content into view.
+    // Only for a real tap (detail > 0): the arrow keys also click the tabs, and the focus stays on them.
+    document.querySelector('.profile-nav-tabs')?.addEventListener('click', event => {
+        if (!event.detail || !event.target.closest('[role="tab"]') || !window.matchMedia('(max-width: 760px)').matches) return;
+        document.getElementById('profile-content').scrollIntoView({ block: 'start' });
+    });
 
     // Load orders data
     await loadProfileOrders();
@@ -257,7 +263,7 @@ function renderActiveTrackingOrders(orders) {
                         <div class="stepper-fill-line" style="position:absolute; top:20px; left:12.5%; width:${Math.min(75, Math.max(0, (stepNum - 1) * 25))}%; height:4px; background:linear-gradient(90deg, var(--color-success), var(--primary)); z-index:1; border-radius:4px; transition:width 0.4s ease;"></div>
                         <div class="step-item ${stepNum >= 1 ? (stepNum > 1 ? 'completed' : 'active') : ''}">
                             <div class="step-icon">${stepNum > 1 ? '✓' : '1'}</div>
-                            <div class="step-title">${o.payment_method === 'cod' ? 'สั่งซื้อแล้ว' : 'ชำระเงินแล้ว'}</div>
+                            <div class="step-title">${getOrderFirstStepTitle(o.status, o.payment_method)}</div>
                         </div>
                         <div class="step-item ${stepNum >= 2 ? (stepNum > 2 ? 'completed' : 'active') : ''}">
                             <div class="step-icon">${stepNum > 2 ? '✓' : '2'}</div>
@@ -319,7 +325,7 @@ function renderActiveTrackingOrders(orders) {
                                             <div style="font-size: 1rem; color:var(--text-muted);">${it.quantity} ชิ้น × ${TJFormat.money(it.unit_price)}</div>
                                         </div>
                                     </div>
-                                    <div style="font-weight:700; font-size: 1rem;">${TJFormat.money(it.subtotal)}</div>
+                                    <div class="nowrap" style="font-weight:700; font-size: 1rem; margin-left:12px;">${TJFormat.money(it.subtotal)}</div>
                                 </div>
                             `).join('')}
                         </div>
@@ -418,7 +424,7 @@ function renderHistoryOrders(orders) {
                                         : `<a href="/product-detail.html?id=${Number(it.product_id)}#write-review" class="order-review-link" aria-label="เขียนรีวิว ${TJFormat.esc(it.product_name)}">เขียนรีวิว</a>`) : ''}
                                 </div>
                             </div>
-                            <div style="font-weight:700; font-size: 1rem;">${TJFormat.money(it.subtotal)}</div>
+                            <div class="nowrap" style="font-weight:700; font-size: 1rem; margin-left:12px;">${TJFormat.money(it.subtotal)}</div>
                         </div>
                     `).join('')}
                 </div>
@@ -546,6 +552,12 @@ function getOrderStepIndex(status) {
         default:
             return 1;
     }
+}
+
+// Step 1 must not say "paid" while the order still waits for the payment
+function getOrderFirstStepTitle(status, paymentMethod) {
+    if (paymentMethod === 'cod') return 'สั่งซื้อแล้ว';
+    return status === 'pending' ? 'รอชำระเงิน' : 'ชำระเงินแล้ว';
 }
 
 function getOrderStatusDetails(status, paymentMethod) {

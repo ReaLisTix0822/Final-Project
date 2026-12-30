@@ -9,6 +9,8 @@ const DashShell = {
     init() {
         const sidebar = document.querySelector('.admin-sidebar, .dash-sidebar');
         if (sidebar) this.initSidebar(sidebar);
+        this.initMenuToggle(sidebar);
+        this.initWideTables();
         this.initContrastToggle();
         this.initNotifications();
         this.fillAccountChip();
@@ -100,6 +102,35 @@ const DashShell = {
             apply(collapsed);
             this.saveCollapsed(collapsed);
         });
+    },
+
+    // Phones: "เมนูผู้ดูแล" opens and closes the admin menu (dashboard-theme.css). The seller menu has its own script.
+    initMenuToggle(sidebar) {
+        const toggle = sidebar?.querySelector('.admin-menu-toggle');
+        if (!toggle) return;
+        const set = open => toggle.setAttribute('aria-expanded', String(open));
+        toggle.addEventListener('click', () => set(toggle.getAttribute('aria-expanded') !== 'true'));
+        sidebar.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && toggle.offsetWidth && toggle.getAttribute('aria-expanded') === 'true') { set(false); toggle.focus(); }
+        });
+    },
+
+    // A table wider than the screen says so: .is-cut shows the hint and the shaded edge until the last column is reached
+    initWideTables() {
+        const main = document.querySelector('.admin-workspace-body');
+        if (!main) return;
+        const check = box => box.classList.toggle('is-cut', box.scrollWidth - box.clientWidth - box.scrollLeft > 8);
+        const size = new ResizeObserver(entries => requestAnimationFrame(() => entries.forEach(entry => check(entry.target.closest('.admin-users-scroll') || entry.target))));
+        const seen = new WeakSet();
+        const find = () => main.querySelectorAll('.admin-users-scroll').forEach(box => {
+            if (seen.has(box)) return;
+            seen.add(box);
+            box.addEventListener('scroll', () => check(box), { passive: true });
+            size.observe(box);
+            if (box.firstElementChild) size.observe(box.firstElementChild);
+        });
+        new MutationObserver(find).observe(main, { childList: true, subtree: true });   // the page scripts draw the tables later
+        find();
     },
 
     initContrastToggle() {

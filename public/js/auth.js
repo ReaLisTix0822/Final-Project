@@ -292,7 +292,7 @@ const Auth = {
 
             userContainer.innerHTML = `
                 <div style="display:flex; align-items:center; gap:0.5rem; white-space:nowrap;">
-                    <a href="/favorites.html" class="icon-circle-btn nav-fav-btn" title="รายการโปรดและชิ้นงานที่ถูกใจ" aria-label="รายการโปรด">
+                    <a href="/favorites.html" class="icon-circle-btn nav-fav-btn" title="รายการโปรดและชิ้นงานที่ถูกใจ" aria-label="รายการโปรด${favCount > 0 ? ` ${favCount} ชิ้น` : ''}">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
                         ${favBadge}
                     </a>
@@ -364,6 +364,15 @@ const Auth = {
     }
 };
 
+// The heart in the header: number and spoken name change together (used by products.js and favorites.js too)
+window.setFavBadge = function(count) {
+    document.querySelectorAll('.fav-count-badge').forEach(badge => {
+        badge.textContent = count;
+        badge.style.display = count ? 'inline-flex' : 'none';
+    });
+    document.querySelectorAll('.nav-fav-btn').forEach(link => link.setAttribute('aria-label', `รายการโปรด${count ? ` ${count} ชิ้น` : ''}`));
+};
+
 // Navbar notification bell (data from /api/notifications)
 const Notifications = {
     pollTimer: null,
@@ -404,7 +413,7 @@ const Notifications = {
             b.style.display = unreadCount > 0 ? 'inline-flex' : 'none';
         });
         document.querySelectorAll('.nav-notif-btn').forEach(btn => {
-            btn.setAttribute('aria-label', unreadCount > 0 ? `การแจ้งเตือน (${unreadCount} รายการยังไม่อ่าน)` : 'การแจ้งเตือน');
+            btn.setAttribute('aria-label', unreadCount > 0 ? `การแจ้งเตือน ${unreadCount > 99 ? '99+' : unreadCount} รายการยังไม่อ่าน` : 'การแจ้งเตือน');
         });
         document.querySelectorAll('.nav-notif-readall').forEach(btn => {
             btn.hidden = unreadCount === 0;

@@ -18,10 +18,7 @@ function favoriteDate(value) {
 function syncFavoriteBadge() {
     const ids = favoriteItems.map(p => Number(p.id));
     try { localStorage.setItem('taladjai_favorites', JSON.stringify(ids)); } catch {}
-    document.querySelectorAll('.fav-count-badge').forEach(badge => {
-        badge.textContent = ids.length;
-        badge.style.display = ids.length ? 'inline-flex' : 'none';
-    });
+    setFavBadge(ids.length);
 }
 
 function sortedFavorites() {

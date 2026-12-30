@@ -153,10 +153,10 @@ function renderAdminStores() {
                 <td>${escapeAdminText(store.disability_name || store.disability_type || '—')}</td>
                 <td class="admin-store-funding">฿${money(store.support_goal_current)}<small>${Number(store.support_goal_target) > 0 ? `จาก ฿${money(store.support_goal_target)}` : 'ยังไม่ตั้งเป้าหมาย'}</small></td>
                 <td><span class="admin-store-state state-${state}">${escapeAdminText(adminStoreStatusLabels[state] || 'ไม่ระบุสถานะ')}</span>${state === 'rejected' && store.rejection_reason ? `<small class="admin-reject-note">เหตุผล: ${escapeAdminText(store.rejection_reason)}</small>` : ''}</td>
-                <td><div class="admin-store-actions"><a href="/store-detail.html?id=${id}" class="btn btn-sm btn-outline-dark" aria-label="ดูร้าน ${name}">ดูร้านค้า</a>
-                <button type="button" class="btn btn-sm btn-outline-dark admin-docs-btn" onclick="openStoreDocuments(${id})" aria-label="ดูเอกสารยืนยันตัวตนของ ${name}">เอกสาร (${Number(store.document_count) || 0})</button>
+                <td><div class="admin-store-actions"><a href="/store-detail.html?id=${id}" class="btn btn-sm btn-outline-dark" aria-label="ดูร้านค้า ${name}">ดูร้านค้า</a>
+                <button type="button" class="btn btn-sm btn-outline-dark admin-docs-btn" onclick="openStoreDocuments(${id})" aria-label="ดู เอกสาร (${Number(store.document_count) || 0}) ยืนยันตัวตนของ ${name}">เอกสาร (${Number(store.document_count) || 0})</button>
                 ${state !== 'approved' && state !== 'closed' ? `<button type="button" class="btn btn-sm admin-approve-store" onclick="setStoreStatus(${id}, 'approved')" ${busy} aria-label="อนุมัติ ${name}">อนุมัติ</button>` : ''}
-                ${state !== 'rejected' && state !== 'closed' ? `<button type="button" class="btn btn-sm admin-delete-user" onclick="setStoreStatus(${id}, 'rejected')" ${busy} aria-label="ระงับหรือไม่อนุมัติ ${name}">${state === 'pending' ? 'ไม่อนุมัติ' : 'ระงับ'}</button>` : ''}
+                ${state !== 'rejected' && state !== 'closed' ? `<button type="button" class="btn btn-sm admin-delete-user" onclick="setStoreStatus(${id}, 'rejected')" ${busy} aria-label="${state === 'pending' ? 'ไม่อนุมัติ' : 'ระงับ'} ${name}">${state === 'pending' ? 'ไม่อนุมัติ' : 'ระงับ'}</button>` : ''}
                 </div></td></tr>`;
         }).join('')}</tbody></table></div>`;
 }
@@ -238,8 +238,8 @@ async function loadPasswordResets() {
             return `<tr><td><strong>${name}</strong><br>${escapeAdminText(r.email || 'ไม่มีอีเมล')}</td><td><strong>${resetContactLabels[r.contact_by] || 'โทรศัพท์'}</strong><br>${escapeAdminText(r.contact_by === 'email' ? r.email : (r.phone || 'ไม่มีเบอร์ในระบบ'))}</td><td>${time(r.requested_at)}</td>
                 <td><span class="admin-store-state state-${r.status === 'issued' ? 'approved' : 'pending'}">${r.status === 'issued' ? `ออกรหัสแล้ว ใช้ได้ถึง ${new Date(r.expires_at).toLocaleTimeString('th-TH', { timeStyle: 'short' })} น.` : 'รอยืนยันตัวตน'}</span></td>
                 <td><div class="admin-store-actions">
-                    <button type="button" class="btn btn-sm admin-approve-store" id="reset-issue-${id}" onclick="askResetCode(${id})" aria-label="${r.status === 'issued' ? 'ออกรหัสใหม่' : 'ออกรหัส'}ให้ ${name}">${r.status === 'issued' ? 'ออกรหัสใหม่' : 'ออกรหัส'}</button>
-                    <button type="button" class="btn btn-sm admin-delete-user" onclick="cancelReset(${id})" aria-label="ยกเลิกคำขอของ ${name}">ยกเลิกคำขอ</button>
+                    <button type="button" class="btn btn-sm admin-approve-store" id="reset-issue-${id}" onclick="askResetCode(${id})" aria-label="${r.status === 'issued' ? 'ออกรหัสใหม่' : 'ออกรหัส'} ให้ ${name}">${r.status === 'issued' ? 'ออกรหัสใหม่' : 'ออกรหัส'}</button>
+                    <button type="button" class="btn btn-sm admin-delete-user" onclick="cancelReset(${id})" aria-label="ยกเลิกคำขอ ของ ${name}">ยกเลิกคำขอ</button>
                 </div></td></tr>`;
         }).join('')}</tbody></table></div>`;
 }
@@ -356,7 +356,7 @@ function renderAdminUsers() {
             return `<tr><td><a class="admin-user-link" href="/admin-user-detail.html?id=${id}"><strong>${name}</strong></a></td><td>${escapeAdminText(user.phone || '—')}</td><td>${escapeAdminText(user.email || 'ไม่มีอีเมล')}</td>
                 <td><span class="admin-user-role role-${role}">${escapeAdminText(adminRoleLabels[user.role] || user.role)}</span></td>
                 <td>${Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('th-TH')}</td>
-                <td><div class="admin-user-actions"><a href="/admin-user-detail.html?id=${id}" class="btn btn-sm btn-primary admin-user-view" aria-label="ดูข้อมูลและประวัติการใช้งานของ ${name}">ดูข้อมูล</a>
+                <td><div class="admin-user-actions"><a href="/admin-user-detail.html?id=${id}" class="btn btn-sm btn-primary admin-user-view" aria-label="ดูข้อมูล และประวัติการใช้งานของ ${name}">ดูข้อมูล</a>
                 <button type="button" class="btn btn-sm btn-outline-dark" onclick="editAdminUser(${id})" aria-label="แก้ไข ${name}">✎ แก้ไข</button>
                 <button type="button" class="btn btn-sm admin-delete-user" onclick="deleteAdminUser(${id}, this)" ${protectedUser ? 'disabled title="ไม่สามารถลบบัญชีผู้ดูแลระบบหรือบัญชีตนเอง"' : ''} aria-label="ลบ ${name}">ลบ</button></div></td></tr>`;
         }).join('')}</tbody></table></div>`;
@@ -897,6 +897,7 @@ function renderAdminOverviewDetails(data, users) {
     text('admin-average-order', money(data.average_order_value));
     text('admin-total-tips', money(data.total_tips));
     text('admin-total-stores', `${number(data.verified_stores)} / ${number(data.total_stores)}`);
+    document.getElementById('admin-total-stores')?.setAttribute('aria-label', `${number(data.verified_stores)} / ${number(data.total_stores)} ร้านที่อนุมัติ ดูร้านค้าทั้งหมด`);
     text('admin-products-3d', `${number(data.products_with_3d)} / ${number(data.total_products)}`);
     const percent = data.total_products ? Math.round(number(data.products_with_3d) / number(data.total_products) * 100) : 0;
     text('admin-products-percent', `${percent}%`);

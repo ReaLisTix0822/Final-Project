@@ -368,7 +368,7 @@ html.a11y-stop-motion .reveal-item { opacity: 1 !important; transform: none !imp
 }
 @media (max-width: 640px) {
     .site-topbar-tools .site-topbar-a11y span { display: none; }
-    .site-topbar-tools .site-topbar-a11y { padding: 0 8px; }
+    .site-topbar-tools .site-topbar-a11y { padding: 0 8px; justify-content: center; }
     .a11y-menu { top: 44px; right: 16px; }
 }
 /* The "ขนาดตัวอักษร" words stay while the strip has room for them (the group keeps that name for screen readers) */
