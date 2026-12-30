@@ -36,6 +36,7 @@ test('footers that offer seller sign-up also link to the guide', () => {
 // ---------- Sign-up buttons (js/sell.js) ----------
 const source = page('js/sell.js');
 const SIGNUP = '/login.html?tab=register&role=seller';
+const LOGIN = '/login.html?redirect=%2Fsell.html';
 const buyer = application => ({ id: 9, role: 'buyer', store_application: application });
 
 // `local` = the user saved in the browser; `me` stands in for Auth.checkCurrentUser (null = could not load)
@@ -44,6 +45,7 @@ function setup({ local = null, token = !!local, me = async session => session.us
     const calls = [];
     const links = [1, 2].map(() => ({ textContent: 'สมัครเปิดร้าน', href: SIGNUP }));
     const status = { textContent: '' };
+    const login = { hidden: false }, words = { hidden: true };
     const Auth = {
         isLoggedIn: () => token && !!session.user,
         getUser: () => session.user,
@@ -51,26 +53,26 @@ function setup({ local = null, token = !!local, me = async session => session.us
     };
     const document = {
         getElementById: id => (id === 'sell-application-status' ? status : null),
-        querySelectorAll: selector => (selector === '[data-sell-signup]' ? links : [])
+        querySelectorAll: selector => (selector === '[data-sell-signup]' ? links : selector === '[data-sell-login]' ? [login] : selector === '[data-sell-signed-in]' ? [words] : [])
     };
     vm.runInNewContext(source, { document, window: { Auth }, Auth });
-    return { links, status, calls, settle: () => new Promise(resolve => setImmediate(resolve)) };
+    return { links, status, calls, step1: () => [login, words].map(e => !e.hidden), settle: () => new Promise(resolve => setImmediate(resolve)) };
 }
 const shows = (s, text, href, note = '') => {
     assert.deepEqual(s.links.map(l => [l.textContent, l.href]), [[text, href], [text, href]]);
     assert.equal(s.status.textContent, note);
 };
 
-test('a visitor, a seller and an admin are not asked for an application status', async () => {
-    for (const [local, text, href] of [
-        [null, 'สมัครเปิดร้าน', SIGNUP],
-        [{ id: 1, role: 'admin' }, 'สมัครเปิดร้าน', SIGNUP],
-        [{ id: 2, role: 'seller' }, 'ไปที่แดชบอร์ดร้านค้า', '/seller-dashboard.html']
+test('the server is asked about every signed-in account, and not for a visitor', async () => {
+    for (const [local, text, href, asked] of [
+        [null, 'สมัครเปิดร้าน', SIGNUP, 0],
+        [{ id: 1, role: 'admin' }, 'สมัครเปิดร้าน', SIGNUP, 1],
+        [{ id: 2, role: 'seller' }, 'ไปที่แดชบอร์ดร้านค้า', '/seller-dashboard.html', 1]
     ]) {
         const s = setup({ local });
         await s.settle();
         shows(s, text, href);
-        assert.equal(s.calls.length, 0);
+        assert.equal(s.calls.length, asked);
     }
 });
 
@@ -112,6 +114,30 @@ test('an expired session goes back to the visitor button', async () => {
     shows(s, 'เปิดร้านด้วยบัญชีนี้', SIGNUP);
     await s.settle();
     shows(s, 'สมัครเปิดร้าน', SIGNUP);
+});
+
+test('a seller whose session has ended gets the visitor button, but keeps the dashboard when the server cannot be reached', async () => {
+    const seller = { id: 2, role: 'seller' };
+    const ended = setup({ local: seller, me: async session => { session.user = null; return null; } });
+    await ended.settle();
+    shows(ended, 'สมัครเปิดร้าน', SIGNUP);
+    const offline = setup({ local: seller, me: async () => null });
+    await offline.settle();
+    shows(offline, 'ไปที่แดชบอร์ดร้านค้า', '/seller-dashboard.html');
+});
+
+test('step 1 links to the sign-in page and back, and is plain words for a person who is signed in', async () => {
+    assert.match(steps()[0], new RegExp(`<a href="${LOGIN.replace('?', '\\?')}" data-sell-login>เข้าสู่ระบบ</a><span data-sell-signed-in hidden>เข้าสู่ระบบ</span>`));
+    const visitor = setup();
+    await visitor.settle();
+    assert.deepEqual(visitor.step1(), [true, false]);
+    const signedIn = setup({ local: buyer(), me: async () => buyer(null) });
+    assert.deepEqual(signedIn.step1(), [false, true]);
+    await signedIn.settle();
+    assert.deepEqual(signedIn.step1(), [false, true]);
+    const ended = setup({ local: buyer(), me: async session => { session.user = null; return null; } });
+    await ended.settle();
+    assert.deepEqual(ended.step1(), [true, false]);
 });
 
 test('a saved user without a sign-in token is a visitor', async () => {

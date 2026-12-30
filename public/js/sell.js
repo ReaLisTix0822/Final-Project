@@ -39,6 +39,9 @@
             link.href = href;
             link.textContent = text;
         });
+        // Step 1: a link to sign in and come back; the same words without a link for a person who is signed in
+        document.querySelectorAll('[data-sell-login]').forEach(link => { link.hidden = !!user; });
+        document.querySelectorAll('[data-sell-signed-in]').forEach(words => { words.hidden = !user; });
         const status = document.getElementById('sell-application-status');
         if (status) status.textContent = note;
     }
@@ -48,7 +51,7 @@
         const user = savedUser();
         // The saved user can hold an old store_application: only a fresh answer may show a status
         showSignupState(user, null);
-        if (user?.role !== 'buyer') return;
+        if (!user) return;
         const fresh = await Auth.checkCurrentUser();   // null = not loaded, or signed out because the session expired
         showSignupState(fresh || savedUser(), fresh?.store_application);
     }
