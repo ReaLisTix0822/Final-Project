@@ -27,8 +27,8 @@ function renderFaqs() {
             <td class="acn-q">${acnEsc(f.question)}</td>
             <td><span class="acn-badge${f.is_published ? '' : ' is-draft'}">${f.is_published ? 'เผยแพร่' : 'ฉบับร่าง'}</span></td>
             <td><div class="acn-row-actions">
-                <button type="button" class="btn btn-sm btn-outline-dark" data-faq-edit="${Number(f.faq_id)}" aria-label="แก้ไขคำถาม ${acnEsc(f.question)}">แก้ไข</button>
-                <button type="button" class="btn btn-sm btn-outline-dark" data-faq-delete="${Number(f.faq_id)}" aria-label="ลบคำถาม ${acnEsc(f.question)}">ลบ</button>
+                <button type="button" class="btn btn-sm btn-outline-dark" data-faq-edit="${Number(f.faq_id)}" aria-label="แก้ไข คำถาม ${acnEsc(f.question)}">แก้ไข</button>
+                <button type="button" class="btn btn-sm btn-outline-dark" data-faq-delete="${Number(f.faq_id)}" aria-label="ลบ คำถาม ${acnEsc(f.question)}">ลบ</button>
             </div></td>
             <td>${acnEsc(f.category)}</td>
             <td>${Number(f.sort_order)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -143,8 +143,8 @@ function renderAnnouncements() {
             <td class="acn-q">${acnEsc(a.message)}</td>
             <td><span class="acn-badge${shown}">${a === live ? 'แสดงอยู่ตอนนี้' : label}</span></td>
             <td><div class="acn-row-actions">
-                <button type="button" class="btn btn-sm btn-outline-dark" data-ann-edit="${Number(a.announcement_id)}" aria-label="แก้ไขประกาศ ${acnEsc(a.message)}">แก้ไข</button>
-                <button type="button" class="btn btn-sm btn-outline-dark" data-ann-delete="${Number(a.announcement_id)}" aria-label="ลบประกาศ ${acnEsc(a.message)}">ลบ</button>
+                <button type="button" class="btn btn-sm btn-outline-dark" data-ann-edit="${Number(a.announcement_id)}" aria-label="แก้ไข ประกาศ ${acnEsc(a.message)}">แก้ไข</button>
+                <button type="button" class="btn btn-sm btn-outline-dark" data-ann-delete="${Number(a.announcement_id)}" aria-label="ลบ ประกาศ ${acnEsc(a.message)}">ลบ</button>
             </div></td>
             <td>${acnEsc(annDate(a.starts_on))} – ${a.ends_on ? acnEsc(annDate(a.ends_on)) : 'ไม่มีกำหนด'}</td>
             <td>${a.link_url ? acnEsc(a.link_url) : '—'}</td></tr>`;

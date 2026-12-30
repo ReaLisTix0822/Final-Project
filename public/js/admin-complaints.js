@@ -44,6 +44,10 @@ function setAcmTab(tab, focus = false) {
         btn.tabIndex = 0;   // every tab is reachable with Tab, not only the chosen one
         document.getElementById(btn.getAttribute('aria-controls')).hidden = !active;
         if (active && focus) btn.focus();
+        if (active) {   // on a phone the row of tabs scrolls sideways: bring the chosen one into it
+            const row = btn.parentElement, box = row.getBoundingClientRect(), tab = btn.getBoundingClientRect();
+            if (tab.left < box.left || tab.right > box.right) row.scrollLeft += tab.left - box.left;
+        }
     });
     const url = new URL(window.location.href);
     if (tab !== 'complaints') url.searchParams.set('tab', tab); else url.searchParams.delete('tab');

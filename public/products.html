@@ -129,7 +129,7 @@
             border-radius: var(--radius-full);
             background: var(--color-surface);
             font-family: var(--font-heading);
-            font-size: 0.88rem;
+            font-size: 1rem;
             font-weight: 600;
             color: var(--brand-dark);
             cursor: pointer;
@@ -431,6 +431,22 @@
             .product-cards-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
+        }
+
+        /* Phones: a lower banner and closer controls, so the first product comes sooner */
+        @media (max-width: 640px) {
+            .catalog-hero-wrapper { padding: 1.1rem 0; margin-bottom: .75rem; }
+            .catalog-hero-grid { gap: .9rem; }
+            .hero-top-badge { margin-bottom: .5rem; }
+            .catalog-hero-title { font-size: 1.6rem; margin-bottom: .4rem; }
+            .hero-metric-card { padding: .7rem .5rem; }
+            .hero-metric-val { font-size: 1.3rem; }
+            .hero-metric-lbl { font-size: .875rem; margin-top: 2px; }
+            #main-content { padding-top: .25rem; }
+            #main-content > .site-breadcrumb { margin-bottom: .75rem; }
+            .catalog-sort-row, .category-chips-bar, .filter-open-btn { margin-bottom: .75rem; }
+            .catalog-sort-row > div, .sort-select-pill { width: 100%; }
+            .sort-select-pill { border-radius: 24px; }   /* two lines with large text: a full pill cuts the first letters */
         }
 
         @media (max-width: 640px) {
@@ -1121,7 +1137,7 @@
 
             <div class="footer-bottom">
                 <div>© 2569 ตลาดใจ (TaladJai) Platform - สิทธิชุมชนเพื่อการพึ่งพาตนเองอย่างยั่งยืน</div>
-                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
+                <div class="footer-bottom-links"><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>

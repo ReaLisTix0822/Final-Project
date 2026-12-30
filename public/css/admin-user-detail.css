@@ -32,7 +32,7 @@
 .aud-history-head { padding: 1rem 1rem 0; border-bottom: 1px solid var(--border-color); }
 .aud-history-head h2 { margin: 0 0 .75rem; font-size: 1.15rem; }
 .aud-tabs { display: flex; gap: .25rem; overflow-x: auto; }
-.aud-tabs button { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 1rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--text-muted); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.aud-tabs button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 1rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--text-muted); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .aud-tabs button:hover { color: var(--brand-dark); }
 .aud-tabs button[aria-selected="true"] { color: var(--brand-dark); border-bottom-color: var(--brand-dark); }
 .aud-tab-count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--bg-card-hover); font-size: 0.875rem; text-align: center; }

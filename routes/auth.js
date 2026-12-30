@@ -445,8 +445,8 @@ router.put('/password', authenticate, async (req, res, next) => {
             return res.status(400).json({ success: false, message: firstPassword ? 'กรุณากรอกรหัสผ่านใหม่' : 'กรุณากรอกรหัสผ่านปัจจุบันและรหัสผ่านใหม่' });
         }
 
-        if (String(new_password).length < 6) {
-            return res.status(400).json({ success: false, message: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร' });
+        if (String(new_password).length < 8) {
+            return res.status(400).json({ success: false, message: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 8 ตัวอักษร' });
         }
 
         if (!firstPassword && !await bcrypt.compare(String(current_password), user.password_hash)) {

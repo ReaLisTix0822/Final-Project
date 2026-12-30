@@ -90,6 +90,8 @@ test('changing the password signs every other device out, not the one that chang
 
     const wrong = await send('PUT', '/auth/password', { current_password: 'nope', new_password: 'New12345' }, mine);
     assert.deepEqual([wrong.code, wrong.token], [400, undefined]);
+    const short = await send('PUT', '/auth/password', { current_password: 'Old12345', new_password: 'New1234' }, mine);
+    assert.deepEqual([short.code, /8 ตัวอักษร/.test(short.message)], [400, true], 'as long as at sign-up');
     assert.equal((await send('GET', '/auth/me', null, other)).code, 200, 'a failed change signs nobody out');
 
     const changed = await send('PUT', '/auth/password', { current_password: 'Old12345', new_password: 'New12345' }, mine);

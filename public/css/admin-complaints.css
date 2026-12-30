@@ -43,7 +43,7 @@
 
 /* Tabs: member complaints / content reports */
 .acm-tabs { display: flex; gap: .25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); overflow-x: auto; }
-.acm-tabs button { display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 1.1rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--text-muted); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.acm-tabs button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 1.1rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--text-muted); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .acm-tabs button:hover { color: var(--brand-dark); }
 .acm-tabs button[aria-selected="true"] { color: var(--brand-dark); border-bottom-color: var(--brand-dark); }
 .acm-tab-count { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: var(--bg-card-hover); font-size: 0.875rem; text-align: center; }

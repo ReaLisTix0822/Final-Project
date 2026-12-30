@@ -55,6 +55,14 @@
 .admin-users-card { overflow: hidden; padding: 0 !important; }
 .admin-users-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 1rem; gap: .75rem; color: var(--text-muted); }
 .admin-users-scroll { overflow-x: auto; position: relative; }   /* relative: the sr-only labels inside rows stay in the scroll box instead of widening the page */
+@media (max-width: 760px) {
+    /* The region's name already says it for screen readers */
+    .admin-users-scroll.is-cut::before {
+        content: "เลื่อนตารางไปด้านข้างเพื่อดูข้อมูลเพิ่ม →"; content: "เลื่อนตารางไปด้านข้างเพื่อดูข้อมูลเพิ่ม →" / "";
+        position: sticky; left: 0; display: block; width: fit-content; max-width: 100%; padding: .5rem 1rem; color: var(--brand-dark); font-size: .875rem; font-weight: 600;
+    }
+    .admin-users-scroll.is-cut { box-shadow: inset -14px 0 12px -12px rgba(62, 58, 32, .45); }
+}
 .admin-users-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 1rem; }
 .admin-users-table th, .admin-users-table td { padding: 1rem; border-bottom: 1px solid var(--border-color); }
 .admin-users-table td { min-width: 120px; }
@@ -238,7 +246,7 @@
 .admin-sales-toolbar .admin-sales-dates { margin: 0; padding: 5px 8px; gap: 8px; align-items: center; background: var(--color-surface); border: 2px solid var(--color-divider); border-radius: 14px; box-shadow: 0 2px 5px rgba(62, 58, 32,.05); }
 .admin-sales-toolbar .admin-sales-dates button { min-width: 44px; min-height: 44px; padding: 6px 14px; border: 1px solid var(--color-divider); border-radius: 9px; background: var(--color-surface); color: var(--brand-dark); font: inherit; font-weight: 700; cursor: pointer; }
 .admin-sales-toolbar .admin-sales-dates button:disabled { opacity: .35; cursor: default; }
-.admin-sales-toolbar .admin-sales-dates input { width: 180px; min-height: 44px; background: var(--color-bg); border-radius: 9px; font-weight: 700; }
+.admin-sales-toolbar .admin-sales-dates input { font-size: 1rem; width: 180px; min-height: 44px; background: var(--color-bg); border-radius: 9px; font-weight: 700; }
 .admin-sales-toolbar :is(button,input):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 @media (max-width: 600px) {
     .admin-sales-toolbar { width: 100%; }

@@ -29,7 +29,7 @@ function makeNode() {
         querySelector(selector) { return children[selector] ||= makeNode(); },
         querySelectorAll(selector) { return this.lists?.[selector] || []; },
         showModal() { this.open = true; }, close() { this.open = false; },
-        focus() { this.focused = true; }, reset() { this.didReset = true; },
+        focus() { this.focused = true; }, scrollIntoView() {}, reset() { this.didReset = true; },
         closest() { return makeNode(); },
         replaceChildren(...list) { this.children = list; },
         appendChild(child) { (this.children ||= []).push(child); return child; },

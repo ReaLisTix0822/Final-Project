@@ -48,7 +48,7 @@ body #main-content .checkout-steps-bar a:focus-visible { outline: 3px solid var(
     body #main-content .checkout-steps-bar { gap: 10px; padding: 18px 14px; border-radius: 22px; }
     body #main-content .checkout-steps-bar .step-item { flex-direction: column; gap: 7px; flex: 1; text-align: center; }
     body #main-content .checkout-steps-bar .step-number { width: 34px; height: 34px; }
-    body #main-content .checkout-steps-bar .step-label { font-size: .76rem; }
+    body #main-content .checkout-steps-bar .step-label { font-size: 0.875rem; }
     body #main-content .checkout-steps-bar .step-line { flex: 0 1 22px; }
 }
 

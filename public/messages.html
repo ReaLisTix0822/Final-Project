@@ -13,7 +13,13 @@
 <a class="skip-link" href="#main-content">ข้ามไปยังข้อความ</a>
 <header class="messages-header">
     <a href="/index.html" class="taladjai-logo" aria-label="ตลาดใจ หน้าแรก"><img class="taladjai-logo-mark" src="/images/taladjai-mark.svg" width="40" height="40" alt=""><span class="taladjai-logo-word">ตลาด<span>ใจ</span></span></a>
-    <a id="account-back" class="messages-back" href="/profile.html">‹ กลับบัญชีของฉัน</a>
+    <div class="messages-header-tools">
+        <a id="account-back" class="messages-back" href="/profile.html">‹ กลับบัญชีของฉัน</a>
+        <!-- Here instead of the floating corner button, which covered the message box on phones -->
+        <button type="button" class="icon-circle-btn" data-a11y-open aria-controls="a11y-panel" aria-expanded="false" aria-label="เปิดเมนูช่วยการเข้าถึง (Alt+A)" title="เมนูช่วยการเข้าถึง (Alt+A)">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="M5 8h14M12 8v6M9 21l3-7 3 7"/></svg>
+        </button>
+    </div>
 </header>
 <main id="main-content" class="messages-main">
     <nav class="site-breadcrumb" aria-label="เส้นทางหน้า"><ol><li><a href="/index.html">หน้าแรก</a></li><li><span aria-current="page">ข้อความ</span></li></ol></nav>

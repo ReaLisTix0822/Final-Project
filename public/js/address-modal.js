@@ -25,7 +25,9 @@ function useSavedAddress(address) {
     if (address.coords) { currentPinCoords = {...address.coords}; updatePinnedBadge(); }
     else {
         addressField('pinned-location-badge').style.display = 'none';
-        document.querySelector('.shipping-map-preview').classList.remove('has-pin');
+        const preview = document.querySelector('.shipping-map-preview');
+        preview.classList.remove('has-pin');
+        preview.removeAttribute('aria-label');   // named by its text again, not by the old position
         addressField('shipping-map-preview-label').textContent = 'เลือกตำแหน่งจัดส่งบนแผนที่';
     }
 }

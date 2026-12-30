@@ -188,7 +188,7 @@
                         </div>
                     </details>
                     <button type="button" class="icon-circle-btn dash-tool-btn" data-dash-contrast aria-pressed="false" aria-label="โหมดคอนทราสต์สูง" title="โหมดคอนทราสต์สูง"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></button>
-                    <button type="button" class="dash-user-profile" onclick="switchDashView('profile')" aria-label="โปรไฟล์และบัญชีผู้ขาย">
+                    <button type="button" class="dash-user-profile" onclick="switchDashView('profile')"><span class="sr-only">โปรไฟล์และบัญชีผู้ขาย</span>
                         <span class="admin-topbar-avatar"><span id="seller-top-initial" aria-hidden="true">?</span><img id="seller-top-avatar" alt="" hidden></span>
                         <span class="dash-account-text"><strong id="seller-store-title">ร้านค้าช่างฝีมือ</strong><small id="seller-role-badge">ช่างฝีมือตลาดใจ</small></span>
                     </button>
@@ -504,7 +504,7 @@
                     <div id="subtab-content-security" role="tabpanel" aria-labelledby="btn-subtab-security" class="dash-subtab-content">
                         <div class="dash-form-card" style="max-width: 680px;">
                             <h3 id="dash-password-heading" style="font-size: 1.2rem; font-weight: 800; color: var(--brand-dark); margin: 0 0 6px 0;">ความปลอดภัยและเปลี่ยนรหัสผ่าน</h3>
-                            <p style="font-size: 1rem; color: var(--dash-text-muted); margin: 0 0 1.5rem 0;">เพื่อความปลอดภัยของบัญชีร้านค้า แนะนำให้ใช้รหัสผ่านที่คาดเดายากอย่างน้อย 6 ตัวอักษร</p>
+                            <p style="font-size: 1rem; color: var(--dash-text-muted); margin: 0 0 1.5rem 0;">เพื่อความปลอดภัยของบัญชีร้านค้า แนะนำให้ใช้รหัสผ่านที่คาดเดายากอย่างน้อย 8 ตัวอักษร</p>
 
                             <!-- An account made with Google / Facebook / LINE has no password yet (js/seller.js applyDashPasswordMode) -->
                             <p id="dash-password-first-note" class="seller-field-hint" hidden></p>
@@ -518,12 +518,12 @@
                                 <div class="dash-form-grid">
                                     <div class="dash-form-group">
                                         <label class="dash-form-label" for="dash-pwd-new">รหัสผ่านใหม่ *</label>
-                                        <input type="password" id="dash-pwd-new" autocomplete="new-password" class="dash-form-input" required minlength="6" aria-describedby="seller-password-help">
-                                            <p id="seller-password-help" class="seller-field-hint">ใช้รหัสผ่านอย่างน้อย 6 ตัวอักษร</p>
+                                        <input type="password" id="dash-pwd-new" autocomplete="new-password" class="dash-form-input" required minlength="8" aria-describedby="seller-password-help">
+                                            <p id="seller-password-help" class="seller-field-hint">ใช้รหัสผ่านอย่างน้อย 8 ตัวอักษร</p>
                                     </div>
                                     <div class="dash-form-group">
                                         <label class="dash-form-label" for="dash-pwd-confirm">ยืนยันรหัสผ่านใหม่ *</label>
-                                        <input type="password" id="dash-pwd-confirm" autocomplete="new-password" class="dash-form-input" required minlength="6" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
+                                        <input type="password" id="dash-pwd-confirm" autocomplete="new-password" class="dash-form-input" required minlength="8" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
                                     </div>
                                 </div>
 
@@ -784,7 +784,7 @@
                             <div class="dash-tube-step" style="left: 50%;">
                                 <div class="dash-tube-step-tick"></div>
                                 <div class="dash-tube-step-val" id="dash-tube-step-50">—</div>
-                                <div class="dash-tube-step-lbl">50% (ครึ่งทาง)</div>
+                                <div class="dash-tube-step-lbl">50% <span class="nowrap" style="display:inline-block;">(ครึ่งทาง)</span></div>
                             </div>
                             <div class="dash-tube-step" style="left: 75%;">
                                 <div class="dash-tube-step-tick"></div>
@@ -794,7 +794,7 @@
                             <div class="dash-tube-step" style="left: 100%;">
                                 <div class="dash-tube-step-tick"></div>
                                 <div class="dash-tube-step-val" id="dash-tube-step-100" style="color:var(--primary);">—</div>
-                                <div class="dash-tube-step-lbl">100% (เป้าหมาย)</div>
+                                <div class="dash-tube-step-lbl">100% <span class="nowrap" style="display:inline-block;">(เป้าหมาย)</span></div>
                             </div>
                         </div>
 

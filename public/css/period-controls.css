@@ -71,6 +71,9 @@
     outline: none;
 }
 
+/* 16px on phones: iPhones zoom the page in on a smaller field */
+@media (max-width: 760px) { .dash-filter-date-input, .dash-filter-select { font-size: 1rem; } }
+
 .dash-filter-date-input:focus,
 .dash-filter-select:focus {
     border-color: var(--primary, var(--color-primary));

@@ -108,7 +108,7 @@
                         <!-- Items rendered dynamically via cart.js -->
                     </div>
 
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:1.75rem; padding-top:1.25rem; border-top:1px dashed var(--border-color);">
+                    <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; margin-top:1.75rem; padding-top:1.25rem; border-top:1px dashed var(--border-color);">
                         <a href="/products.html" class="btn btn-sm btn-outline" style="gap:6px;">
                             เลือกซื้อสินค้าต่อ
                         </a>
@@ -148,7 +148,7 @@
                     </div>
 
                     <button type="button" onclick="goToShipping()" id="btn-proceed-checkout" class="btn btn-lg btn-primary" style="width:100%; font-weight:800; font-size:1.05rem; box-shadow:0 4px 14px rgba(185, 116, 63, 0.35);">
-                        ดำเนินการสั่งซื้อ (ระบุข้อมูลจัดส่ง)
+                        <span>ดำเนินการสั่งซื้อ <span style="display:inline-block;">(ระบุข้อมูลจัดส่ง)</span></span>
                     </button>
                 </div>
             </div>
@@ -159,7 +159,7 @@
         <div class="container">
             <div class="footer-bottom">
                 <div>© 2569 ตลาดใจ (TaladJai) - เพื่อโอกาสและรายได้ที่ยั่งยืนของช่างฝีมือผู้ที่มีความพิการ</div>
-                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
+                <div class="footer-bottom-links"><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>

@@ -65,7 +65,7 @@ function renderAdminReviewSummary() {
         const count = adminReviewItems.filter(r => r.rating === star).length;
         const pct = total ? Math.round((count / total) * 100) : 0;
         const active = ratingFilter.value === String(star);
-        return `<button type="button" class="arv-dist-row${active ? ' is-active' : ''}" data-star="${star}" aria-pressed="${active}" aria-label="กรองรีวิว ${star} ดาว (${count} รีวิว)">
+        return `<button type="button" class="arv-dist-row${active ? ' is-active' : ''}" data-star="${star}" aria-pressed="${active}" aria-label="กรองรีวิว ${star} ดาว ${count.toLocaleString('th-TH')} รีวิว">
             <span class="arv-dist-label">${star} ดาว</span>
             <span class="arv-dist-bar" aria-hidden="true"><span style="width:${pct}%"></span></span>
             <span class="arv-dist-count">${count.toLocaleString('th-TH')}</span>
@@ -120,9 +120,9 @@ function renderAdminReviews() {
             </div>
             <div class="arv-actions">
                 <button type="button" class="btn btn-sm ${hidden ? 'btn-primary' : 'btn-outline-dark'}" onclick="setAdminReviewStatus(${id}, '${hidden ? 'approved' : 'hidden'}')" ${busy}
-                    aria-label="${hidden ? 'แสดง' : 'ซ่อน'}รีวิวของ ${arvEsc(r.buyer_name || '')} ต่อ ${productName}">${hidden ? 'แสดงรีวิว' : 'ซ่อนรีวิว'}</button>
+                    aria-label="${hidden ? 'แสดงรีวิว' : 'ซ่อนรีวิว'} ของ ${arvEsc(r.buyer_name || '')} ต่อ ${productName}">${hidden ? 'แสดงรีวิว' : 'ซ่อนรีวิว'}</button>
                 <button type="button" class="btn btn-sm arv-delete" onclick="deleteAdminReview(${id})" ${busy}
-                    aria-label="ลบรีวิวของ ${arvEsc(r.buyer_name || '')} ต่อ ${productName}">ลบ</button>
+                    aria-label="ลบ รีวิวของ ${arvEsc(r.buyer_name || '')} ต่อ ${productName}">ลบ</button>
             </div>
         </li>`;
     }).join('');

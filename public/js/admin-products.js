@@ -74,8 +74,8 @@ function renderApd() {
             <div class="apd-actions">
                 ${p.removed_by_admin
                     ? `<button type="button" class="btn btn-sm btn-outline-dark" onclick="restoreApd(${id})" ${busy} aria-label="คืนสถานะ ${name}">คืนสถานะ</button>`
-                    : `<button type="button" class="btn btn-sm admin-delete-user" onclick="openApdDialog(${id})" ${busy} aria-label="นำ ${name} ออกจากเว็บไซต์">นำสินค้าออก</button>`}
-                ${p.order_count === 0 && p.removed_by_admin ? `<button type="button" class="btn btn-sm admin-delete-user" onclick="openApdDialog(${id}, true)" ${busy} aria-label="ลบ ${name} ถาวร">ลบถาวร</button>` : ''}
+                    : `<button type="button" class="btn btn-sm admin-delete-user" onclick="openApdDialog(${id})" ${busy} aria-label="นำสินค้าออก: ${name}">นำสินค้าออก</button>`}
+                ${p.order_count === 0 && p.removed_by_admin ? `<button type="button" class="btn btn-sm admin-delete-user" onclick="openApdDialog(${id}, true)" ${busy} aria-label="ลบถาวร: ${name}">ลบถาวร</button>` : ''}
             </div>
         </li>`;
     }).join('');

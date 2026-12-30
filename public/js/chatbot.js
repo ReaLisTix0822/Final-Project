@@ -78,7 +78,7 @@ const ChatbotWidget = {
         const container = document.createElement('div');
         container.id = 'chatbot-widget-container';
         container.innerHTML = `
-            <button id="chatbot-trigger-btn" type="button" class="cb-trigger" aria-expanded="false" aria-controls="chatbot-window" aria-label="เปิดผู้ช่วย น้องใจดี AI" aria-keyshortcuts="Alt+B" title="น้องใจดี AI (Alt+B)">
+            <button id="chatbot-trigger-btn" type="button" class="cb-trigger" aria-expanded="false" aria-controls="chatbot-window" aria-label="เปิดผู้ช่วย น้องใจดี AI Gemini" aria-keyshortcuts="Alt+B" title="น้องใจดี AI (Alt+B)">
                 <span class="cb-trigger-icon" aria-hidden="true">
                     <svg class="cb-icon-chat" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                     <svg class="cb-icon-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -145,18 +145,29 @@ const ChatbotWidget = {
 
         trigger.addEventListener('click', () => this.toggle());
 
-        // Smaller button while scrolling down, full size again on the way up (the name stays in aria-label)
+        // Smaller button while scrolling down, full size again on the way up (the name stays in aria-label).
+        // Phones: .is-tucked hides it on the way down (chatbot.css), as it would cover buttons at the edge; it is back on the way up and at the end of the page.
         // <body data-chat-button="small">: always small, so it does not cover the buttons of a long form (login.html)
         const alwaysSmall = document.body.dataset.chatButton === 'small';
         if (alwaysSmall) document.getElementById('chatbot-widget-container').classList.add('is-compact');
         let lastY = window.scrollY;
         window.addEventListener('scroll', () => {
             const y = window.scrollY;
+            const box = document.getElementById('chatbot-widget-container');
+            const atEnd = y + window.innerHeight > document.documentElement.scrollHeight - 24;
+            if (atEnd) box.classList.remove('is-tucked');
             if (Math.abs(y - lastY) < 8) return;
-            document.getElementById('chatbot-widget-container').classList.toggle('is-compact', alwaysSmall || (y > lastY && y > 80));
+            const down = y > lastY && y > 80;
+            box.classList.toggle('is-compact', alwaysSmall || down);
+            box.classList.toggle('is-tucked', down && !atEnd);
             lastY = y;
         }, { passive: true });
-        closeBtn.addEventListener('click', () => this.close());
+        // After typing, the browser keeps the focus ring on the button, and a focused button never hides: a finger on the page takes it off
+        window.addEventListener('touchmove', () => { if (document.activeElement === trigger) trigger.blur(); }, { passive: true });
+        closeBtn.addEventListener('click', () => {
+            this.close();
+            trigger.focus();   // Safari does not focus a tapped button, so close() cannot tell that the focus was in the window
+        });
         // Esc closes the chat window and puts focus back on the button that opened it
         document.getElementById('chatbot-window')?.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && this.isOpen) {
@@ -238,7 +249,7 @@ const ChatbotWidget = {
         document.getElementById('chatbot-widget-container')?.classList.toggle('is-chat-open', open);
         if (!trigger) return;
         trigger.setAttribute('aria-expanded', String(open));
-        trigger.setAttribute('aria-label', open ? 'ปิดผู้ช่วย น้องใจดี AI' : 'เปิดผู้ช่วย น้องใจดี AI');
+        trigger.setAttribute('aria-label', open ? 'ปิดผู้ช่วย น้องใจดี AI Gemini' : 'เปิดผู้ช่วย น้องใจดี AI Gemini');
     },
 
     open() {
@@ -515,6 +526,8 @@ const ChatbotWidget = {
             msgDiv.appendChild(prodList);
         }
 
+        // chatbot.css: on a small screen the suggestions give their room to the answers from here on
+        if (sender === 'user') document.getElementById('chatbot-widget-container')?.classList.add('has-conversation');
         body.appendChild(msgDiv);
         body.scrollTop = body.scrollHeight;
     },
@@ -528,7 +541,11 @@ const ChatbotWidget = {
             chip.type = 'button';
             chip.className = 'cb-chip';
             chip.textContent = text;
-            chip.addEventListener('click', () => this.sendMessage(text));
+            chip.addEventListener('click', () => {
+                this.sendMessage(text);
+                // The chip may be gone now: keep focus in the chat, on the messages (not the field, which would open the phone's keyboard)
+                if (!chip.getClientRects().length) document.getElementById('chatbot-messages-body').focus();
+            });
             return chip;
         }));
     },

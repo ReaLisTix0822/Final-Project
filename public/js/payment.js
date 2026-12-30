@@ -84,7 +84,7 @@ function renderItemsPreview(items) {
                 <div style="font-size:0.9rem; font-weight:700; color:var(--brand-dark); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                     ${TJFormat.esc(item.name)}
                 </div>
-                <div style="font-size:0.8rem; color:var(--text-muted);">
+                <div style="font-size:0.875rem; color:var(--text-muted);">
                     ${item.quantity} ชิ้น × ฿${(item.price || 0).toLocaleString()}
                 </div>
             </div>

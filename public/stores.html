@@ -99,7 +99,7 @@
             width: 100%;
             outline: none;
             font-family: inherit;
-            font-size: 0.9rem;
+            font-size: 1rem;
             color: var(--text-main);
             padding-left: 8px;
         }
@@ -110,7 +110,7 @@
             border: 1.5px solid var(--color-divider);
             border-radius: var(--radius-full);
             padding: 8px 34px 8px 16px;
-            font-size: 0.88rem;
+            font-size: 1rem;
             font-weight: 600;
             color: var(--color-text);
             font-family: inherit;
@@ -268,6 +268,21 @@
             .stores-directory-grid {
                 grid-template-columns: repeat(2, 1fr);
             }
+        }
+
+        /* Phones: a lower banner, the two selects side by side and one row of chips, so the first shop comes sooner */
+        @media (max-width: 720px) {
+            .stores-hero-wrapper { padding: 1.1rem 0; margin-bottom: .75rem; }
+            .hero-top-badge { margin-bottom: .5rem; }
+            .stores-hero-title { font-size: 1.6rem; margin-bottom: .4rem; }
+            #main-content { padding-top: .25rem; }
+            #main-content > .site-breadcrumb { margin-bottom: .75rem; }
+            .stores-filter-card { padding: 1rem; margin-bottom: 1.25rem; }
+            .custom-select-pill { padding: 8px 28px 8px 12px; }
+            .filter-controls-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 10px; }
+            .filter-controls-row > :is(.search-pill-wrapper, .btn-reset-filter) { grid-column: 1 / -1; }
+            .quick-chips-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+            .quick-chips-row > * { flex: 0 0 auto; }
         }
 
         @media (max-width: 720px) {
@@ -964,7 +979,7 @@
             <!-- Footer Bottom Bar -->
             <div class="footer-bottom">
                 <div>© 2569 ตลาดใจ (TaladJai) - IT 2569/WEB06 มหาวิทยาลัยขอนแก่น</div>
-                <div><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> · <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> · <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> · <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
+                <div class="footer-bottom-links"><a href="/complaints.html" class="footer-complaint-link">แจ้งเรื่องร้องเรียน</a> <a href="/privacy" class="footer-complaint-link">นโยบายความเป็นส่วนตัว</a> <a href="/accessibility.html" class="footer-complaint-link">การเข้าถึงเว็บไซต์</a> <a href="/help.html" class="footer-complaint-link">ช่วยเหลือ</a></div>
             </div>
         </div>
     </footer>

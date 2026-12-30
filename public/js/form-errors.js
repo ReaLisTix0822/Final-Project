@@ -46,6 +46,9 @@ const FormErrors = {
                 : `<li>${esc(err.message)}</li>`).join('')}</ul>`;
         summary.hidden = false;
         summary.focus();
+        // The new box pushes the page down, and Safari's engine then corrects the scroll position over the one focus() chose
+        // (a box taller than the screen starts at its heading, not at its last line)
+        summary.scrollIntoView({ block: summary.offsetHeight > window.innerHeight * .7 ? 'start' : 'nearest' });
     },
     hideSummary(summaryId) {
         const summary = document.getElementById(summaryId);
@@ -86,7 +89,7 @@ const FormErrors = {
     checkPasswordChange(summaryId, current, next, confirm) {
         return this.validate(summaryId, [
             { field: current, label: 'รหัสผ่านปัจจุบัน', check: v => !v ? 'กรุณากรอกรหัสผ่านปัจจุบันเพื่อยืนยันว่าเป็นคุณ' : '' },
-            { field: next, label: 'รหัสผ่านใหม่', check: v => !v ? 'กรุณากรอกรหัสผ่านใหม่ อย่างน้อย 6 ตัวอักษร' : v.length < 6 ? `รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร (ตอนนี้ ${v.length} ตัว)` : '' },
+            { field: next, label: 'รหัสผ่านใหม่', check: v => !v ? 'กรุณากรอกรหัสผ่านใหม่ อย่างน้อย 8 ตัวอักษร' : v.length < 8 ? `รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร (ตอนนี้ ${v.length} ตัว)` : '' },
             { field: confirm, label: 'ยืนยันรหัสผ่านใหม่', check: v => !v ? 'กรุณากรอกรหัสผ่านใหม่อีกครั้ง' : v !== next.value ? 'ไม่ตรงกับรหัสผ่านใหม่ กรุณาพิมพ์ให้เหมือนกัน' : '' }
         ]);
     },

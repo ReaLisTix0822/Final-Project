@@ -39,7 +39,7 @@ window.showToast = function(message, type = 'info', duration = Math.max(6000, St
     const iconSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[kind]}</svg>`;
 
     toast.innerHTML = `
-        <span style="display:inline-flex; align-items:center; flex-shrink:0; color:${COLORS[kind]};">${iconSvg}</span>
+        <span class="toast-icon" style="color:${COLORS[kind]};">${iconSvg}</span>
         <div style="flex-grow:1; line-height:1.4;"></div>
     `;
     toast.lastElementChild.textContent = message;    // plain text: messages can hold names typed by other people
@@ -505,8 +505,9 @@ function initMobileHeader() {
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         }
     });
+    // composedPath, not header.contains(target): opening the menu swaps the ☰ icon, so a tapped icon is no longer in the header here
     document.addEventListener('click', event => {
-        if (header.classList.contains('is-menu-open') && !header.contains(event.target)) setMenu(false, { restoreFocus: false });
+        if (header.classList.contains('is-menu-open') && !event.composedPath().includes(header)) setMenu(false, { restoreFocus: false });
     });
     drawer.addEventListener('click', event => { if (event.target.closest('.nav-link')) setMenu(false, { restoreFocus: false }); });
     MOBILE_HEADER_QUERY.addEventListener('change', () => { setMenu(false, { restoreFocus: false }); setSearch(false, { restoreFocus: false }); });
