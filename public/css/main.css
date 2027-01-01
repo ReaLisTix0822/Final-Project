@@ -2413,7 +2413,7 @@ h1, h2, h3 { word-break: keep-all; line-break: strict; overflow-wrap: anywhere; 
 /* The product name is the one link of a card and covers all of it. Buttons stay above the link */
 .card-link { color: inherit; text-decoration: none; }
 .card-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-:is(.artisan-card, .taladjai-product-card):hover .card-link { text-decoration: underline; }
+:is(.artisan-card, .taladjai-product-card, .home-card):hover .card-link { text-decoration: underline; }
 :is(.artisan-card, .taladjai-product-card) button { z-index: 1; }
 .artisan-card .product-purchase-btn { position: relative; }
 .card-link:focus-visible { outline: none !important; box-shadow: none !important; }
@@ -2425,6 +2425,27 @@ h1, h2, h3 { word-break: keep-all; line-break: strict; overflow-wrap: anywhere; 
 .artisan-card .card-price-block.card-price-first { display: block; }
 .artisan-card .card-price-block.card-price-first .card-price-num { font-size: 1.25rem; }
 .artisan-card .artisan-card-footer { justify-content: flex-end; }
+/* Homepage: featured products. The photo is clipped on its own, so the focus ring around the card is not cut */
+.home-featured { padding: 4rem 0; }
+.home-featured-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 2rem; }
+.home-featured .home-featured-all--end { display: none; }
+.home-card { position: relative; overflow: visible; }
+.home-card .product-image-wrap { border-radius: calc(var(--card-radius) - 1px) calc(var(--card-radius) - 1px) 0 0; }
+.home-card :is(.btn, .btn-tts, .product-purchase-btn) { position: relative; z-index: 1; }   /* above the link that covers the card */
+.home-card .product-store { margin-bottom: 0; }
+.home-card-place { color: var(--color-text-muted); }
+.home-card .artisan-type-label { margin: 10px 0 0; }
+.home-card-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: auto 0 .85rem; padding-top: 1rem; }
+.home-card .star-icon { color: var(--color-accent); }
+.home-card .btn-tts { background: var(--color-surface); border-color: var(--color-primary); color: var(--color-primary); }
+.home-card .btn-tts:hover { background: var(--color-primary-soft); }
+.home-card .product-footer { margin-top: 0; }
+@media (max-width: 640px) {
+    .home-featured { padding: 2.5rem 0 3rem; }
+    .home-featured-head { margin-bottom: 1.25rem; }
+    .home-featured .home-featured-all--top { display: none; }
+    .home-featured .home-featured-all--end { display: flex; justify-content: center; margin-top: 1.5rem; }
+}
 /* Badges and labels: Thai breaks only at spaces, never inside a word ("การเรียน/รู้") */
 :is(.disability-badge, .badge-3d, [class*="-badge"], [class*="-pill"], .category-desc) { word-break: keep-all; line-break: strict; overflow-wrap: anywhere; }
 
