@@ -186,6 +186,7 @@ docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" inclu
 | `20261019_align_32_tables*.sql` | ปรับให้ตรงกับการออกแบบ 32 ตารางในรายงาน (คำอธิบายใน `20261019_align_32_tables.md`) |
 | `20261022_watermarked_images_placeholder.sql` | ซ่อนรูปสินค้าที่มีลายน้ำของเว็บอื่น ใช้รูปชั่วคราวแทน (ไม่ลบไฟล์) |
 | `20270102_watermarked_images_placeholder.sql` | ซ่อนรูปที่มีลายน้ำของสินค้า 1, 2 และ 5 อีกครั้ง หลังมีการอัปโหลดทับ (ไม่ลบไฟล์) |
+| `20270102_watermarked_images_sample_photos.sql` | ใส่ภาพตัวอย่างที่ใช้ได้ฟรีให้สินค้า 1, 2 และ 5 แทนรูปชั่วคราว รันต่อจากไฟล์ก่อนหน้า (ไม่ทับรูปที่ร้านอัปโหลด ที่มาของภาพอยู่ที่ `/help.html#photo-credits`) |
 | `20261027_accessibility_settings_columns.sql` | เก็บการตั้งค่าช่วยการเข้าถึงทุกตัวลงบัญชีผู้ใช้ |
 | `20261027_close_intellectual_seller_group.sql` | ปิดกลุ่มผู้ขายบกพร่องทางสติปัญญา ย้ายร้านไปกลุ่มองค์กร |
 | `20261027_accessibility_tooltips.sql` | ตัวเลือก "คำอธิบายปุ่ม (Tooltips)" แทนโหมดเข้าใจง่าย |
