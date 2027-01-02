@@ -297,7 +297,7 @@
 .admin-reject-presets[hidden] { display: none; }
 
 /* Members table: link to member detail page */
-.admin-user-link { color: var(--brand-dark); text-decoration: none; }
+.admin-user-link { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--brand-dark); text-decoration: none; }
 .admin-user-link:hover strong { text-decoration: underline; }
 .admin-user-view { display: inline-flex; align-items: center; min-height: 44px; }
 

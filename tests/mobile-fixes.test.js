@@ -336,3 +336,43 @@ test('the homepage and the sign-in page do not load what a phone does not need',
 test('the arrow of a select box is light on the black of the high-contrast mode', () => {
     assert.match(page('css/accessibility.css'), /html\.a11y-contrast-high select:not\(\[multiple\]\):not\(\[size\]\) \{ background-image: url\("[^"]*stroke='%23ffff00'/);
 });
+
+test('on phones the page starts close under the header, not after three layers of padding', () => {
+    const css = page('css/main.css');
+    assert.match(css, /main:has\(> \.site-breadcrumb:first-child\) \{ padding-top: \.25rem !important; \}/);
+    assert.match(css, /\.site-breadcrumb:not\(\.admin-breadcrumb, \.dash-breadcrumb\) \{ padding-top: 0;/);
+});
+
+test('in the narrow cart the delete button is not in the corner where the chat button floats', () => {
+    const narrow = page('css/main.css').split('@container (max-width: 31rem)')[1].split('@container')[0];
+    assert.doesNotMatch(narrow, /info del/);
+    assert.match(narrow, /\.cart-item-qty > :last-child \{ order: 1; margin-left: auto; \}/);   // the line price is last, at the right edge
+});
+
+test('the sign-in form uses the width of a phone, and "remember me" is as tall as a finger', () => {
+    const html = page('login.html');
+    assert.match(html, /\.auth-page-wrapper > \.container \{ padding-inline: 0; \}/);
+    assert.match(html, /\.remember-row label \{[^}]*min-height: 44px/);
+});
+
+test('on phones the chat button of the sign-in page sits in the heading, off the form, and floats while the heading is hidden', () => {
+    const { document, context, run } = load(['login.js'], { Auth: {}, FormErrors: {} });
+    const header = document.querySelector('.auth-card-header'), float = document.getElementById('chatbot-widget-container'), chat = document.getElementById('chatbot-trigger-btn');
+    const card = document.querySelector('.auth-form-card');
+    let place = 'float', phone = true;
+    context.matchMedia = context.window.matchMedia = () => ({ matches: phone });
+    header.append = el => { if (el === chat) place = 'heading'; };
+    header.contains = el => el === chat && place === 'heading';
+    float.prepend = el => { if (el === chat) place = 'float'; };
+    document.getElementById('register-panel').hidden = true;
+    const at = () => { run('updateSellerRegistrationHeader()'); return place; };
+    assert.equal(at(), 'heading');
+    card.classList.add('is-forgot');
+    assert.equal(at(), 'float');
+    card.classList.remove('is-forgot');
+    header.hidden = true;
+    assert.equal(at(), 'float');
+    header.hidden = false;
+    phone = false;
+    assert.equal(at(), 'float');
+});
