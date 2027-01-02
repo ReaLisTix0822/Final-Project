@@ -23,7 +23,7 @@ async function loadConfirmation() {
         const paid = !cod && ['paid','preparing','processing','shipped','delivered','completed'].includes(order.status);
         const cancelled = !open.length;
         const title = cancelled ? 'คำสั่งซื้อนี้ถูกยกเลิกแล้ว' : paid ? 'ชำระเงินสำเร็จแล้ว' : cod ? 'สั่งซื้อสำเร็จแล้ว' : 'รอยืนยันการชำระเงิน';
-        const message = cancelled ? 'ดูรายละเอียดเพิ่มเติมได้ในหน้าคำสั่งซื้อของฉัน' : paid ? 'นี่คือการชำระเงินจำลอง ไม่มีการตัดเงินจริง สามารถติดตามสถานะคำสั่งซื้อได้ด้านล่าง' : cod ? 'ชำระเงินกับเจ้าหน้าที่เมื่อได้รับสินค้า' : 'ระบบยังไม่ยืนยันว่าชำระเงินสำเร็จ กรุณาตรวจสอบสถานะในหน้าคำสั่งซื้อ';
+        const message = cancelled ? 'ดูรายละเอียดเพิ่มเติมได้ในหน้าคำสั่งซื้อของฉัน' : paid ? 'นี่คือการชำระเงินจำลอง ไม่มีการตัดเงินจริง สามารถติดตามสถานะคำสั่งซื้อได้ด้านล่าง' : cod ? 'นี่คือการสั่งซื้อจำลอง ไม่มีการจัดส่งพัสดุหรือเก็บเงินจริง สามารถติดตามสถานะคำสั่งซื้อได้ด้านล่าง' : 'ระบบยังไม่ยืนยันว่าชำระเงินสำเร็จ กรุณาตรวจสอบสถานะในหน้าคำสั่งซื้อ';
         confirmationField('title').textContent = title;
         document.title = `${title} | ตลาดใจ`;
         confirmationField('message').textContent = message;

@@ -67,6 +67,15 @@ window.showToast = function(message, type = 'info', duration = Math.max(6000, St
     toast.addEventListener('focusout', () => { timer = setTimeout(hide, 2000); });
 };
 
+// Phones: shows the bar at the bottom of the screen while the real buttons are out of sight (css/buy-bar.css)
+window.initBuyBar = function (bar, buttons) {
+    if (!bar || !buttons || !('IntersectionObserver' in window)) return;
+    const root = document.documentElement;
+    // The chat button, the messages and the end of the page move up by the height of the bar
+    new ResizeObserver(() => { if (bar.offsetHeight) root.style.setProperty('--buy-bar-height', `${bar.offsetHeight}px`); }).observe(bar);
+    new IntersectionObserver(entries => root.classList.toggle('has-buy-bar', !entries[entries.length - 1].isIntersecting), { rootMargin: '-64px 0px 0px 0px' }).observe(buttons);
+};
+
 // Something could not be loaded: say why, and offer to try again in the same place
 window.showLoadError = function (box, message, retry) {
     box.innerHTML = `<div class="load-error" role="alert">

@@ -120,25 +120,3 @@
 .detail-tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .detail-tag { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--color-primary); border-radius: var(--radius-full); color: var(--color-primary); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .detail-tag:hover { background: var(--color-primary-soft); }
-
-/* Phones: price and buy buttons stay at the bottom of the screen while the real buttons are out of sight (initBuyBar).
-   Not on a phone held sideways, and not while someone is typing: there is too little room. */
-.buy-bar { display: none; }
-@media (max-width: 767.98px) and (min-height: 481px) {
-    .has-buy-bar .buy-bar {
-        position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
-        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
-        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-        background: var(--color-surface); border-top: 1px solid var(--color-divider); box-shadow: 0 -8px 24px rgba(31, 42, 28, .12);
-    }
-    .has-buy-bar body:has(main :is(textarea, select, input:not([readonly])):focus) .buy-bar { display: none; }
-    .buy-bar-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin: 0; line-height: 1.3; }
-    .buy-bar-price strong { font-size: 1.25rem; color: var(--color-accent); }
-    .buy-bar-price span { color: var(--color-text-muted); }
-    .buy-bar-buttons { display: flex; flex: 1 1 13.5rem; gap: 8px; }
-    .buy-bar-buttons .btn { flex: 1 1 auto; min-height: 48px; padding: 8px 12px; border-radius: 30px; }
-    .buy-bar-buttons .btn-outline-primary { border: 1.5px solid var(--color-primary); background: var(--color-surface); color: var(--color-primary); }   /* also after a tap, when a phone keeps :hover */
-    /* What floats above the bar, and the room at the end of the page */
-    :root.has-buy-bar { --fab-clearance: calc(84px + var(--buy-bar-height, 70px)); }
-    .has-buy-bar #chatbot-widget-container { bottom: calc(12px + var(--buy-bar-height, 70px)); }
-}
