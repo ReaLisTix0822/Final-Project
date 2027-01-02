@@ -69,7 +69,7 @@ router.post('/message', async (req, res, next) => {
                     completed: 'จัดส่งสำเร็จ',
                     cancelled: 'ยกเลิกคำสั่งซื้อ'
                 };
-                reply = `📦 ข้อมูลคำสั่งซื้อล่าสุด (หมายเลข #${order.id}):\n• ร้านค้า: **${order.store_name}**\n• สถานะปัจจุบัน: **${statusMap[order.status] || order.status}**\n• ขนส่ง: ${order.courier_name || 'ไปรษณีย์ไทย'}\n• หมายเลขติดตามพัสดุ: **${order.tracking_number || 'กำลังจัดเตรียมพัสดุ'}**\n• ยอดรวม: ฿${Number(order.grand_total).toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
+                reply = `📦 ข้อมูลคำสั่งซื้อล่าสุด (หมายเลข #${order.id}):\n• ร้านค้า: **${order.store_name}**\n• สถานะปัจจุบัน: **${statusMap[order.status] || order.status}**\n• ขนส่ง: ${order.courier_name || 'รอร้านค้าเลือกขนส่ง'}\n• หมายเลขติดตามพัสดุ: **${order.tracking_number || 'กำลังจัดเตรียมพัสดุ'}**\n• ยอดรวม: ฿${Number(order.grand_total).toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
                 quickActions = ['เปิดหน้าคำสั่งซื้อของฉัน', 'แนะนำสินค้าขายดี'];
 
                 await logChat({ ...logBase, botReply: reply, source: 'tracking_system', responseMs: Date.now() - startedAt });

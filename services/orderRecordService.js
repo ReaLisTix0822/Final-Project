@@ -117,7 +117,8 @@ async function changeOrderStatus(order, { status = order.status, tracking_number
     });
 }
 
-const trackingText = order => order.tracking_number ? `${order.courier_name || 'ขนส่ง'} เลขพัสดุ ${order.tracking_number}` : '';
+const trackingText = order => order.tracking_number ? `${order.courier_name || 'ขนส่ง'} เลขพัสดุ ${order.tracking_number}`
+    : order.courier_name && STATUS_STEP[order.status] >= STATUS_STEP.shipped ? `ส่งโดย ${order.courier_name}` : '';
 
 // Can this person review this product? One review each, only after the product arrived, never your own product.
 // 'ok' | 'guest' | 'own' | 'reviewed' | 'not_received'

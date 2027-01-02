@@ -32,7 +32,7 @@ async function loadConfirmation() {
         const counted = cancelled ? orders : open;
         const sum = field => counted.reduce((total, o) => total + (Number(o[field]) || 0), 0);
         for (const [field,column] of Object.entries({subtotal:'subtotal', shipping:'shipping_cost', tip:'tip_amount', total:'grand_total'})) confirmationField(field).textContent = confirmationMoney(sum(column));
-        for (const [field,value] of Object.entries({name:order.shipping_name,phone:order.shipping_phone,address:order.shipping_address,carrier:order.courier_name})) confirmationField(field).textContent = value || '—';
+        for (const [field,value] of Object.entries({name:order.shipping_name,phone:order.shipping_phone,address:order.shipping_address,carrier:order.courier_name || 'รอร้านค้าเลือกขนส่ง'})) confirmationField(field).textContent = value || '—';
         const method = {promptpay:'พร้อมเพย์ (PromptPay)',credit_card:'บัตรเครดิต / บัตรเดบิต',cod:'เก็บเงินปลายทาง'}[order.payment_method] || 'ไม่ระบุ';
         confirmationField('method').textContent = method;
         confirmationField('next').textContent = cancelled ? 'ตรวจสอบรายการอื่นได้จากหน้าคำสั่งซื้อของฉัน'

@@ -2,6 +2,7 @@ let managedOrder = null;
 const shippingForm = document.getElementById('ship-form');
 const shippingStatus = document.getElementById('ship-status-select');
 const shippingCourier = document.getElementById('ship-courier');
+const shippingCourierOther = document.getElementById('ship-courier-other');
 const shippingTracking = document.getElementById('ship-tracking');
 const saveButton = shippingForm.querySelector('button[type="submit"]');
 const saveStatus = document.getElementById('order-save-status');
@@ -50,6 +51,28 @@ function updateShippingHint() {
 }
 shippingStatus.addEventListener('change', updateShippingHint);
 
+// The store picks the shipping company. 'other' opens a field for a name that is not in the list.
+let courierPicked = false;   // false: the list shows the company of the latest parcel, nothing is saved yet
+const isSent = status => ['shipped', 'completed', 'delivered'].includes(status);
+const courierName = () => (shippingCourier.value === 'other' ? shippingCourierOther.value : shippingCourier.value).trim();
+
+function renderCourier(order) {
+    const name = order.courier_name || (order.status === 'cancelled' ? '' : order.last_courier) || '';
+    const listed = [...shippingCourier.options].some(option => option.value === name && name !== 'other');
+    shippingCourier.value = listed ? name : 'other';
+    shippingCourierOther.value = listed ? '' : name;
+    courierPicked = Boolean(order.courier_name);
+    updateCourierField();
+}
+
+function updateCourierField() {
+    document.getElementById('ship-courier-other-field').hidden = shippingCourier.value !== 'other';
+    document.getElementById('ship-courier-hint').textContent = shippingCourier.disabled ? '' : !courierPicked && courierName()
+        ? 'เลือกเจ้าที่ร้านใช้ล่าสุดไว้ให้แล้ว เปลี่ยนได้' : 'เลือกเจ้าที่ร้านสะดวกไปส่ง ผู้ซื้อจะเห็นชื่อนี้';
+}
+shippingCourier.addEventListener('change', () => { courierPicked = true; updateCourierField(); });
+shippingCourierOther.addEventListener('input', () => { courierPicked = true; });
+
 function renderSavedOrderStatus(order) {
     const status = TJFormat.sellerShippingLabel(order.status);
     document.getElementById('order-shipping-state').textContent = status;
@@ -74,7 +97,7 @@ function renderStatusForm(order) {
     shippingStatus.value = order.status;
     if (shippingStatus.selectedIndex < 0) shippingStatus.value = '';
     const closed = order.status === 'cancelled' || order.status === 'delivered';
-    [shippingStatus, shippingCourier, shippingTracking].forEach(control => { control.disabled = closed; });
+    [shippingStatus, shippingCourier, shippingCourierOther, shippingTracking].forEach(control => { control.disabled = closed; });
     if (closed) saveButton.setAttribute('aria-disabled', 'true');
     saveButton.hidden = closed;
     document.getElementById('ship-status-note').textContent = order.status === 'cancelled' ? 'คำสั่งซื้อนี้ถูกยกเลิกแล้ว จึงแก้ไขไม่ได้ สินค้าถูกคืนเข้าสต็อกแล้ว'
@@ -151,13 +174,19 @@ function renderOrderDetails(order) {
     document.title = 'รายละเอียดคำสั่งซื้อ #ORD-' + order.id + ' | ตลาดใจ';
     document.getElementById('ship-order-id').value = order.id;
     shippingTracking.value = order.tracking_number || '';
-    shippingCourier.value = order.courier_name || '';
+    renderCourier(order);
 }
 
 function validateShippingField(field) {
     let error = '';
     if (field === shippingStatus) {
         if (!field.value) error = 'กรุณาเลือกสถานะการจัดส่งก่อนบันทึก';
+    } else if (field === shippingCourier) {
+        if (!field.value && isSent(shippingStatus.value)) error = 'กรุณาเลือกบริษัทขนส่งก่อนบันทึกว่าส่งพัสดุแล้ว';
+    } else if (field === shippingCourierOther && shippingCourier.value !== 'other') {
+        error = '';   // hidden field
+    } else if (field === shippingCourierOther && !field.value.trim() && isSent(shippingStatus.value)) {
+        error = 'กรุณาพิมพ์ชื่อบริษัทขนส่ง';
     } else if (Array.from(field.value.trim()).length > 100) {
         error = field === shippingTracking
             ? 'กรุณาตรวจสอบหมายเลขพัสดุให้ยาวไม่เกิน 100 ตัวอักษร'
@@ -169,7 +198,7 @@ function validateShippingField(field) {
     return !error;
 }
 
-const shippingFields = [shippingStatus, shippingCourier, shippingTracking];
+const shippingFields = [shippingStatus, shippingCourier, shippingCourierOther, shippingTracking];
 let shippingEdited = false;
 shippingFields.forEach(field => field.addEventListener('input', () => {
     shippingEdited = true;
@@ -209,9 +238,10 @@ async function handleSaveShipping(event) {
     }
     const payload = {
         status: shippingStatus.value,
-        tracking_number: shippingTracking.value.trim(),
-        courier_name: shippingCourier.value.trim()
+        tracking_number: shippingTracking.value.trim()
     };
+    // Before the parcel is sent, a company that the store did not pick itself is not saved
+    if (courierPicked || isSent(payload.status)) payload.courier_name = courierName();
     if (!confirmShippingChange(managedOrder, payload.status)) {
         saveStatus.textContent = 'ยังไม่ได้บันทึกการเปลี่ยนแปลง';
         shippingStatus.focus();
@@ -226,6 +256,7 @@ async function handleSaveShipping(event) {
         if (!result.success || !result.data) throw new Error(result.message || 'ไม่พบข้อมูลยืนยันจากระบบ');
         managedOrder = { ...managedOrder, ...result.data };
         renderSavedOrderStatus(managedOrder);
+        if (!shippingEdited) renderCourier(managedOrder);
         saveStatus.textContent = `บันทึกคำสั่งซื้อ #ORD-${managedOrder.id} แล้ว สถานะการจัดส่ง · ${TJFormat.sellerShippingLabel(managedOrder.status)} การชำระเงิน · ${document.getElementById('order-payment-state').textContent}` +
             (shippingEdited ? ' ข้อมูลที่แก้ไขระหว่างรอบันทึกยังไม่ได้ส่ง กรุณาตรวจสอบและบันทึกอีกครั้ง' : '');
     } catch (error) {

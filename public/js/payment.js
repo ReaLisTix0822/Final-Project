@@ -38,9 +38,7 @@ function initPaymentPage() {
     }
 
     // 4. Populate Shipping Details Recap
-    const courier = currentShippingData.courier_name || 'ไปรษณีย์ไทย (EMS)';
-    document.getElementById('shipping-recap-carrier').textContent = courier;
-    document.getElementById('payment-shipping-label').textContent = Cart.shippingLabel(courier);
+    document.getElementById('payment-shipping-label').textContent = Cart.shippingLabel();
     const nameEl = document.getElementById('display-shipping-name');
     const phoneEl = document.getElementById('display-shipping-phone');
     const addressEl = document.getElementById('display-shipping-address');
@@ -218,7 +216,6 @@ async function submitFinalOrder() {
             shipping_phone: currentShippingData.shipping_phone,
             shipping_address: currentShippingData.shipping_address,
             payment_method: selectedPaymentMethod,
-            shipping_carrier: currentShippingData.shipping_carrier || 'ems',
             notes: currentShippingData.shipping_notes || ''
         };
 

@@ -350,10 +350,10 @@ const Cart = {
         return this.getStores().length * this.SHIPPING_PER_STORE;
     },
 
-    // "ค่าจัดส่งพัสดุ (KERRY):" or "ค่าจัดส่งพัสดุ (KERRY) 2 ร้าน × ฿50:"
-    shippingLabel(carrier) {
+    // "ค่าจัดส่งพัสดุ:" or "ค่าจัดส่งพัสดุ 2 ร้าน × ฿50:"
+    shippingLabel() {
         const count = this.getStores().length;
-        return `ค่าจัดส่งพัสดุ (${carrier})${count > 1 ? ` ${count} ร้าน × ${TJFormat.money(this.SHIPPING_PER_STORE)}` : ''}:`;
+        return `ค่าจัดส่งพัสดุ${count > 1 ? ` ${count} ร้าน × ${TJFormat.money(this.SHIPPING_PER_STORE)}` : ''}:`;
     },
 
     // Explains the split before the buyer pays. Nothing is shown for a cart with one store.

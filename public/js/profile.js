@@ -305,7 +305,7 @@ function renderActiveTrackingOrders(orders) {
                             
                             <div>
                                 <div style="font-weight:700; font-size: 1rem; color:var(--brand-dark);">
-                                    ผู้ให้บริการขนส่ง: <span>${TJFormat.esc(o.courier_name || 'ไปรษณีย์ไทย (EMS)')}</span>
+                                    ผู้ให้บริการขนส่ง: <span>${TJFormat.esc(o.courier_name || 'รอร้านค้าเลือกขนส่ง')}</span>
                                 </div>
                                 <div style="font-size: 1rem; color:var(--text-muted); margin-top:2px;">
                                     ${o.tracking_number ? `เลขติดตามพัสดุ: <code style="background:var(--color-surface-alt); padding:2px 8px; border-radius:4px; font-weight:700; font-size: 1rem; color:var(--color-text); overflow-wrap:anywhere;">${TJFormat.esc(o.tracking_number)}</code>` : 'กำลังรอร้านค้าอัปเดตหมายเลขพัสดุ'}
