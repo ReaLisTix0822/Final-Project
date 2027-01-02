@@ -30,7 +30,8 @@ async function loadProductDetail() {
         currentProduct = res.data;
         document.title = `${currentProduct.name} | ตลาดใจ`;
         renderProductDetail(currentProduct);
-        initBuyBar();
+        updateBuyBar(1);
+        initBuyBar(document.getElementById('buy-bar'), document.getElementById('buy-buttons'));
         loadQuestions().then(() => {
             // From a notification about a question or an answer
             if (window.location.hash !== '#questions') return;
@@ -354,22 +355,12 @@ function adjustQty(delta) {
     updateBuyBar(val);
 }
 
-// Phones: price and buy buttons at the bottom of the screen while the real ones are out of sight (buy-bar in product-detail-layout.css)
+// Phones: price and buy buttons at the bottom of the screen while the real ones are out of sight (css/buy-bar.css)
 function updateBuyBar(quantity) {
     const total = document.getElementById('buy-bar-total');
     if (!total) return;
     total.textContent = TJFormat.money(currentProduct.price * quantity);
     document.getElementById('buy-bar-qty').textContent = `${quantity} ชิ้น`;
-}
-
-function initBuyBar() {
-    const bar = document.getElementById('buy-bar'), buttons = document.getElementById('buy-buttons');
-    if (!bar || !buttons || !('IntersectionObserver' in window)) return;
-    updateBuyBar(1);
-    const root = document.documentElement;
-    // The chat button, the messages and the end of the page move up by the height of the bar
-    new ResizeObserver(() => { if (bar.offsetHeight) root.style.setProperty('--buy-bar-height', `${bar.offsetHeight}px`); }).observe(bar);
-    new IntersectionObserver(entries => root.classList.toggle('has-buy-bar', !entries[entries.length - 1].isIntersecting), { rootMargin: '-64px 0px 0px 0px' }).observe(buttons);
 }
 
 function handleAddToCart(productId, redirectNow = false) {

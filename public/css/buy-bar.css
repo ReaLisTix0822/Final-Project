@@ -1,0 +1,26 @@
+/* Phones: price and buy buttons stay at the bottom of the screen while the real buttons are out of sight (initBuyBar in main.js).
+   Used by the product page and the payment page.
+   Not on a phone held sideways, and not while someone is typing: there is too little room. */
+.buy-bar { display: none; }
+@media (max-width: 767.98px) and (min-height: 481px) {
+    .has-buy-bar .buy-bar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+        background: var(--color-surface); border-top: 1px solid var(--color-divider); box-shadow: 0 -8px 24px rgba(31, 42, 28, .12);
+    }
+    .has-buy-bar body:has(main :is(textarea, select, input:not([readonly], [type="radio"], [type="checkbox"])):focus) .buy-bar { display: none; }
+    .has-buy-bar body:has(#chatbot-widget-container.is-chat-open) .buy-bar { display: none; }
+    .buy-bar-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin: 0; line-height: 1.3; }
+    .buy-bar-price strong { font-size: 1.25rem; color: var(--color-accent); }
+    .buy-bar-price span { color: var(--color-text-muted); }
+    .buy-bar-buttons { display: flex; flex: 1 1 13.5rem; gap: 8px; }
+    .buy-bar-buttons .btn { flex: 1 1 auto; min-height: 48px; padding: 8px 12px; border-radius: 30px; }
+    .buy-bar-buttons .btn-outline-primary { border: 1.5px solid var(--color-primary); background: var(--color-surface); color: var(--color-primary); }   /* also after a tap, when a phone keeps :hover */
+    /* Payment page: one button, so the total and the method fit next to it */
+    #pay-bar .buy-bar-price { flex-direction: column; }
+    #pay-bar .buy-bar-buttons { flex-basis: 9.5rem; }
+    /* What floats above the bar, and the room at the end of the page */
+    :root.has-buy-bar { --fab-clearance: calc(84px + var(--buy-bar-height, 70px)); }
+    .has-buy-bar #chatbot-widget-container { bottom: calc(12px + var(--buy-bar-height, 70px)); }
+}

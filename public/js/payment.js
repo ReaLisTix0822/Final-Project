@@ -71,6 +71,7 @@ function initPaymentPage() {
 
     // Set initial payment selection
     selectPaymentMethod('promptpay');
+    window.initBuyBar?.(document.getElementById('pay-bar'), document.getElementById('confirm-order-btn'));
 }
 
 function renderItemsPreview(items) {
@@ -78,19 +79,13 @@ function renderItemsPreview(items) {
     if (!previewContainer) return;
 
     previewContainer.innerHTML = items.map(item => `
-        <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border-color);">
-            <img loading="lazy" decoding="async" src="${TJFormat.esc(item.image_url)}" alt="" style="width:44px; height:44px; object-fit:cover; border-radius:6px; flex-shrink:0;">
-            <div style="flex-grow:1; min-width:0;">
-                <div style="font-size:0.9rem; font-weight:700; color:var(--brand-dark); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                    ${TJFormat.esc(item.name)}
-                </div>
-                <div style="font-size:0.875rem; color:var(--text-muted);">
-                    ${item.quantity} ชิ้น × ฿${(item.price || 0).toLocaleString()}
-                </div>
+        <div class="payment-item">
+            <img loading="lazy" decoding="async" src="${TJFormat.esc(item.image_url)}" alt="">
+            <div>
+                <div class="payment-item-name">${TJFormat.esc(item.name)}</div>
+                <div class="payment-item-count">${item.quantity} ชิ้น × ฿${(item.price || 0).toLocaleString()}</div>
             </div>
-            <div style="font-weight:700; font-size:0.9rem; color:var(--brand-dark); flex-shrink:0;">
-                ฿${((item.price || 0) * (item.quantity || 1)).toLocaleString()}
-            </div>
+            <div class="payment-item-price">฿${((item.price || 0) * (item.quantity || 1)).toLocaleString()}</div>
         </div>
     `).join('');
 }
@@ -158,8 +153,6 @@ function selectPaymentMethod(method) {
     if (panelPromptpay) panelPromptpay.style.display = (method === 'promptpay') ? 'block' : 'none';
     if (panelCard) panelCard.style.display = (method === 'credit_card') ? 'block' : 'none';
     if (panelCod) panelCod.style.display = (method === 'cod') ? 'block' : 'none';
-    const guide = document.getElementById('payment-guide');
-    if (guide) guide.hidden = method !== 'promptpay';
 
     // 4. Update Button text
     const subtotal = Cart.getSubtotal();
@@ -176,46 +169,24 @@ function updateConfirmButtonText(grandTotal) {
     if (selectedPaymentMethod === 'promptpay') {
         btn.innerHTML = `ยืนยันการชำระเงิน (พร้อมเพย์) • ฿${grandTotal.toLocaleString()}`;
     } else if (selectedPaymentMethod === 'credit_card') {
-        btn.innerHTML = `ชำระเงินผ่านบัตรเครดิต • ฿${grandTotal.toLocaleString()}`;
+        btn.innerHTML = `ยืนยันการชำระเงิน (บัตร) • ฿${grandTotal.toLocaleString()}`;
     } else if (selectedPaymentMethod === 'cod') {
         btn.innerHTML = `ยืนยันการสั่งซื้อ (เก็บเงินปลายทาง) • ฿${grandTotal.toLocaleString()}`;
     }
+
+    // The bar on phones says the same in fewer words
+    document.getElementById('pay-bar-total').textContent = `฿${grandTotal.toLocaleString()}`;
+    document.getElementById('pay-bar-method').textContent = { promptpay: 'พร้อมเพย์ (จำลอง)', credit_card: 'บัตรเครดิต / เดบิต (จำลอง)', cod: 'เก็บเงินปลายทาง (จำลอง)' }[selectedPaymentMethod];
+    document.getElementById('pay-bar-btn').textContent = selectedPaymentMethod === 'cod' ? 'ยืนยันการสั่งซื้อ' : 'ยืนยันการชำระเงิน';
 }
 
-// Download PromptPay QR Code
-function downloadQrCode() {
-    const qrImg = document.getElementById('qr-image');
-    if (!qrImg || !qrImg.src) return;
-
-    const a = document.createElement('a');
-    a.href = qrImg.src;
-    a.download = 'taladjai-promptpay-qr.png';
-    a.target = '_blank';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-
-    if (window.showToast) {
-        window.showToast('เริ่มดาวน์โหลดภาพ QR Code ตัวอย่างแล้ว', 'success');
-    }
-}
-
-// Copy amount to clipboard
-function copyAmountToClipboard() {
-    const subtotal = Cart.getSubtotal();
-    const tip = (currentShippingData && typeof currentShippingData.tip_amount === 'number') ? currentShippingData.tip_amount : 0;
-    const shippingCost = Cart.getShippingCost();
-    const grandTotal = subtotal + tip + shippingCost;
-
-    navigator.clipboard.writeText(grandTotal.toString()).then(() => {
-        if (window.showToast) {
-            window.showToast(`คัดลอกยอดเงิน ฿${grandTotal.toLocaleString()} เรียบร้อยแล้ว`, 'info');
-        }
-    }).catch(() => {
-        if (window.showToast) {
-            window.showToast(`ยอดเงิน: ฿${grandTotal.toLocaleString()}`, 'info');
-        }
-    });
+// Phones: the chat button sits next to the heading, where it does not cover the address (the sign-in page does the same)
+function placeChatButton() {
+    const chat = document.getElementById('chatbot-trigger-btn'), heading = document.querySelector('.payment-heading'), float = document.getElementById('chatbot-widget-container');
+    if (!chat || !heading || !float) return;
+    const phone = matchMedia('(max-width: 767.98px)').matches;
+    if (phone && !heading.contains(chat)) heading.append(chat);
+    else if (!phone && heading.contains(chat)) float.prepend(chat);
 }
 
 // Submit final order to API
@@ -234,8 +205,10 @@ async function submitFinalOrder() {
     }
 
     const confirmBtn = document.getElementById('confirm-order-btn');
+    const barBtn = document.getElementById('pay-bar-btn');
     confirmBtn.innerText = 'กำลังประมวลผลคำสั่งซื้อ...';
-    confirmBtn.disabled = true;
+    barBtn.textContent = 'กำลังประมวลผล...';
+    confirmBtn.disabled = barBtn.disabled = true;
 
     try {
         const payload = {
@@ -261,14 +234,16 @@ async function submitFinalOrder() {
             throw new Error(res.message || 'ไม่สามารถสร้างคำสั่งซื้อได้');
         }
     } catch (err) {
-        confirmBtn.disabled = false;
+        confirmBtn.disabled = barBtn.disabled = false;
         const subtotal = Cart.getSubtotal();
         const tip = (currentShippingData && typeof currentShippingData.tip_amount === 'number') ? currentShippingData.tip_amount : 0;
         const shippingCost = Cart.getShippingCost();
         updateConfirmButtonText(subtotal + tip + shippingCost);
 
         if (window.showToast) {
-            window.showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
+            // The cart page corrects the number of pieces to what is left
+            const fixInCart = /คงเหลือไม่พอ|ไม่พร้อมจำหน่าย/.test(err.message) ? { href: '/cart.html', label: 'กลับไปแก้ตะกร้า' } : null;
+            window.showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error', undefined, fixInCart);
         } else {
             alert(`เกิดข้อผิดพลาด: ${err.message}`);
         }
@@ -276,3 +251,7 @@ async function submitFinalOrder() {
 }
 
 document.addEventListener('DOMContentLoaded', initPaymentPage);
+document.addEventListener('DOMContentLoaded', () => {
+    placeChatButton();
+    matchMedia('(max-width: 767.98px)').addEventListener('change', placeChatButton);
+});

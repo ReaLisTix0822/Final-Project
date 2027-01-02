@@ -2551,6 +2551,10 @@ html:is(.font-size-lg, .font-size-xl) .social-btn { border-radius: var(--radius-
 
 /* Link inside a message, e.g. "ดูตะกร้า" */
 .toast-link { display: inline-flex; align-items: center; flex-shrink: 0; min-height: 44px; padding: 0 .25rem; color: inherit; font-weight: 700; text-decoration: underline; }
+/* A long error and its link: the link goes under the text, which keeps the width */
+.toast-error:has(.toast-link) { flex-wrap: wrap; }
+.toast-error:has(.toast-link) > div { flex: 1 1 0; min-width: 0; }
+.toast-error .toast-link { flex-basis: 100%; }
 
 /* Lists that are loading, or could not be loaded (showLoadError in main.js) */
 .load-note, .load-error { grid-column: 1 / -1; margin: 0; padding: 3rem 1rem; text-align: center; color: var(--text-muted); font-size: 1rem; line-height: 1.7; }
