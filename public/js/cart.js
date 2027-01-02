@@ -37,6 +37,18 @@ function drawCart() {
     const emptyView = document.getElementById('cart-empty-view');
     const contentView = document.getElementById('cart-content-view');
     const itemsList = document.getElementById('cart-items-list');
+    const loadView = document.getElementById('cart-load-view');
+
+    // Nothing in this browser yet, but the cart kept in the account has not been read: do not call it empty
+    const waiting = items.length === 0 && window.Auth && Auth.isLoggedIn() && Cart.accountCart !== 'ready';
+    if (loadView) loadView.style.display = waiting ? 'block' : 'none';
+    if (waiting) {
+        if (emptyView) emptyView.style.display = 'none';
+        if (contentView) contentView.style.display = 'none';
+        if (Cart.accountCart === 'failed') window.showLoadError(loadView, 'โหลดตะกร้าจากบัญชีของคุณไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต', () => { Cart.loadFromServer(); renderCart(); });
+        else loadView.innerHTML = '<p role="status">กำลังโหลดตะกร้าจากบัญชีของคุณ...</p>';
+        return;
+    }
 
     if (!items || items.length === 0) {
         if (emptyView) emptyView.style.display = 'block';

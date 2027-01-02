@@ -536,3 +536,6 @@ html:is(.font-size-lg, .font-size-xl) .product-footer .product-action-btns.produ
 #a11y-feedback-dialog form[hidden], #a11y-feedback-done[hidden] { display: none; }
 .a11y-feedback-thanks { margin: 0 0 1rem; font-size: 1rem; line-height: 1.7; }
 #a11y-feedback-dialog textarea[aria-invalid="true"] { border-color: var(--color-error); border-width: 2px; }
+
+/* The arrow of select boxes (main.css) is dark green: not visible on black */
+html.a11y-contrast-high select:not([multiple]):not([size]) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ffff00' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; }

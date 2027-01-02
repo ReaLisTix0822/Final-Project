@@ -215,6 +215,8 @@
         .profile-sidebar > nav > button.profile-sidebar-link { margin-top: .55rem; color: var(--color-primary); }
         .profile-sidebar > nav > button.profile-sidebar-link:hover { background: var(--color-error-soft); color: var(--color-primary); }
         .profile-sidebar-link:focus-visible, .profile-sidebar .profile-tab-btn:focus-visible { outline: 3px solid var(--primary); outline-offset: -4px; }
+        .profile-menu-toggle { display: none; align-items: center; gap: .5rem; min-height: 44px; padding: .4rem 1rem; border: 1.5px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-primary); font: inherit; font-weight: 700; cursor: pointer; }
+        .profile-menu-toggle[aria-expanded="true"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
         .profile-sidebar .badge-count { border-radius: 999px; padding: 2px 8px; background: var(--color-surface); color: var(--brand-dark); font-size: 0.875rem; margin-left: auto; }
         @media (max-width: 1000px) {
             .profile-layout { grid-template-columns: 230px minmax(0, 1fr); gap: 0; }
@@ -227,8 +229,14 @@
             .profile-content { padding: 1rem; }
             .profile-sidebar { position: relative; top: auto; width: 100%; height: auto; border-right: 0; border-bottom: 1px solid var(--border-color); padding: 0 .75rem .75rem; }
 
-            .profile-sidebar-user { padding-bottom: 1rem; }
-            .profile-sidebar > nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
+            .profile-sidebar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding-top: .75rem; }
+            .profile-sidebar-user { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 .75rem; flex: 1 1 11rem; min-width: 0; margin: 0; padding: 0; border: 0; text-align: left; }
+            .profile-sidebar-avatar { grid-row: 1 / 3; width: 48px; height: 48px; margin: 0; border-width: 2px; font-size: 1.2rem; }
+            .profile-sidebar-name { margin: 0; font-size: 1.05rem; line-height: 1.4; }
+            .profile-sidebar-membership { justify-self: start; padding: 0; background: none; line-height: 1.4; }
+            .profile-menu-toggle { display: inline-flex; }
+            .profile-sidebar:not(.is-menu-open) > nav { display: none; }
+            .profile-sidebar > nav { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
             .profile-sidebar .profile-nav-tabs { display: contents; }
             .profile-sidebar-link, .profile-sidebar .profile-tab-btn { min-height: 48px; padding: .7rem; font-size: 1rem; gap: .6rem; }
         }
@@ -328,7 +336,9 @@
                     <p id="profile-sidebar-name" class="profile-sidebar-name">กำลังโหลด...</p>
                     <span id="profile-sidebar-membership" class="profile-sidebar-membership">สมาชิกตลาดใจ</span>
                 </div>
-                <nav aria-label="เมนูส่วนตัว">
+                <!-- Phones only: the menu is folded, so the orders and the account are on the first screen (profile.js) -->
+                <button type="button" class="profile-menu-toggle" aria-expanded="false" aria-controls="profile-menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>เมนูบัญชี</button>
+                <nav id="profile-menu" aria-label="เมนูส่วนตัว">
                     <a class="profile-sidebar-link" href="/index.html"><svg class="profile-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 10 9-8 9 8v11h-7V11h-4v10H3Z"/></svg>หน้าหลัก</a>
                     <a class="profile-sidebar-link" href="/products.html"><svg class="profile-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 7h14l2 14H3L5 7Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>เลือกซื้อสินค้า</a>
                     <a class="profile-sidebar-link" href="/messages.html"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 15a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3Z"/></svg>ข้อความของฉัน</a>

@@ -9,7 +9,6 @@
     <meta name="description" content="ตลาดใจ (TaladJai) - แพลตฟอร์มตลาดกลางออนไลน์สำหรับส่งเสริมการจำหน่ายสินค้าและสร้างรายได้ให้แก่ผู้ที่มีความพิการ ออกแบบตามแนวทาง WCAG 2.1 AA">
     <link rel="stylesheet" href="/css/main.css">
     <link rel="stylesheet" href="/css/accessibility.css">
-    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
     <link rel="stylesheet" href="/css/brand.css">
     <link rel="stylesheet" href="/css/card-theme.css">
     <link rel="stylesheet" href="/css/product-actions.css">
@@ -293,137 +292,160 @@
     <script src="/js/home-stats.js"></script>
     <script src="/js/site-notice.js"></script>
     <script>
-        async function loadHomeContent() {
-            try {
-                // 1. Featured Products
-                const prodRes = await API.get('/products', { featured: 'true' });
-                const grid = document.getElementById('featured-products-grid');
-                if (prodRes.success && prodRes.data.length > 0) {
-                    grid.innerHTML = prodRes.data.slice(0, 3).map(p => `
-                        <article class="product-card home-card" aria-label="${TJFormat.esc(p.name)}">
-                            <div class="product-image-wrap">
-                                <img loading="lazy" decoding="async" data-image-store-id="${p.store_id || ''}" src="${TJFormat.esc(p.image_url)}" alt="${TJFormat.esc(p.image_alt || p.name)}" class="product-image">
-                                ${p.model_3d_url ? '<div class="product-badge-group"><span class="badge-3d">โมเดล 3D 360°</span></div>' : ''}
+        // 1. Featured Products
+        async function loadFeatured(grid) {
+            const prodRes = await API.get('/products', { featured: 'true' });
+            if (prodRes.success && prodRes.data.length > 0) {
+                grid.innerHTML = prodRes.data.slice(0, 3).map(p => `
+                    <article class="product-card home-card" aria-label="${TJFormat.esc(p.name)}">
+                        <div class="product-image-wrap">
+                            <img loading="lazy" decoding="async" data-image-store-id="${p.store_id || ''}" src="${TJFormat.esc(p.image_url)}" alt="${TJFormat.esc(p.image_alt || p.name)}" class="product-image">
+                            ${p.model_3d_url ? '<div class="product-badge-group"><span class="badge-3d">โมเดล 3D 360°</span></div>' : ''}
+                        </div>
+                        <div class="product-content">
+                            <h3 class="product-title"><a class="card-link" href="/product-detail.html?id=${Number(p.id)}">${TJFormat.esc(p.name)}</a></h3>
+                            <div class="product-price card-price-first">${TJFormat.money(p.price)}</div>
+                            <div class="product-store">${TJFormat.esc(p.store_name)}</div>
+                            ${p.province ? `<div class="home-card-place">${TJFormat.esc(p.province)}</div>` : ''}
+                            ${TJFormat.artisanLabel(p.disability_type) ? `<span class="artisan-type-label">${TJFormat.artisanLabel(p.disability_type)}</span>` : ''}
+                            <div class="home-card-row">
+                                <div class="card-rating">
+                                    ${Number(p.review_count) > 0 ? `<span class="star-icon" aria-hidden="true">★</span> <span class="sr-only">คะแนน </span>${parseFloat(p.average_rating).toFixed(1)} (${p.review_count} รีวิว)` : 'ยังไม่มีรีวิว'}
+                                </div>
+                                <button type="button" data-featured-listen="${p.id}" class="btn-tts" aria-label="ฟังเรื่องราว ${TJFormat.esc(p.name)}">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+                                    ฟังเรื่องราว
+                                </button>
                             </div>
-                            <div class="product-content">
-                                <h3 class="product-title"><a class="card-link" href="/product-detail.html?id=${Number(p.id)}">${TJFormat.esc(p.name)}</a></h3>
-                                <div class="product-price card-price-first">${TJFormat.money(p.price)}</div>
-                                <div class="product-store">${TJFormat.esc(p.store_name)}</div>
-                                ${p.province ? `<div class="home-card-place">${TJFormat.esc(p.province)}</div>` : ''}
-                                ${TJFormat.artisanLabel(p.disability_type) ? `<span class="artisan-type-label">${TJFormat.artisanLabel(p.disability_type)}</span>` : ''}
-                                <div class="home-card-row">
-                                    <div class="card-rating">
-                                        ${Number(p.review_count) > 0 ? `<span class="star-icon" aria-hidden="true">★</span> <span class="sr-only">คะแนน </span>${parseFloat(p.average_rating).toFixed(1)} (${p.review_count} รีวิว)` : 'ยังไม่มีรีวิว'}
-                                    </div>
-                                    <button type="button" data-featured-listen="${p.id}" class="btn-tts" aria-label="ฟังเรื่องราว ${TJFormat.esc(p.name)}">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
-                                        ฟังเรื่องราว
-                                    </button>
-                                </div>
-                                <div class="product-footer">
-                                    <div class="product-action-btns">
-                                        <a href="/product-detail.html?id=${p.id}" class="btn btn-sm btn-outline" aria-label="ดูชิ้นงาน ${TJFormat.esc(p.name)}">ดูชิ้นงาน</a>
-                                        <button type="button" class="product-purchase-btn" data-featured-cart="${p.id}" aria-label="ใส่ตะกร้า ${TJFormat.esc(p.name)}">ใส่ตะกร้า</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </article>
-                    `).join('');
-                }
-
-                document.querySelectorAll('[data-featured-cart]').forEach(button => {
-                    const product = prodRes.data?.find(item => String(item.id) === button.dataset.featuredCart);
-                    if (product) button.addEventListener('click', () => Cart.addItem(product, 1));
-                });
-
-                document.querySelectorAll('[data-featured-listen]').forEach(button => {
-                    const product = prodRes.data?.find(item => String(item.id) === button.dataset.featuredListen);
-                    if (product) button.addEventListener('click', () => A11y.speak(`${product.name}. ร้าน ${product.store_name}. ราคา ${TJFormat.number(product.price)} บาท. ${product.story || product.description || ''}`));
-                });
-
-                // 2. Support Goals
-                const storeRes = await API.get('/stores');
-                const goalsContainer = document.getElementById('support-goals-container');
-                // Only stores that really set a goal
-                const goalStores = (storeRes.data || []).filter(s => s.support_goal_title && Number(s.support_goal_target) > 0).slice(0, 3);
-                if (storeRes.success && goalStores.length > 0) {
-                    goalsContainer.innerHTML = goalStores.map(s => {
-                        const target = Number(s.support_goal_target) || 0;
-                        const current = Number(s.support_goal_current) || 0;
-                        return `
-                            <div class="support-goal-card">
-                                <div style="display:flex; align-items:center; gap:10px; margin-bottom:0.75rem;">
-                                    <span class="support-owner-avatar" style="display:grid; place-items:center; width:46px; height:46px; flex:0 0 46px; border-radius:50%; overflow:hidden; background:var(--color-primary-soft); color:var(--color-primary); font-weight:700; border:2px solid var(--border-color);"></span>
-                                    <div>
-                                        <h3 style="font-size:1.05rem; margin:0;">${TJFormat.esc(s.store_name)}</h3>
-                                        <span class="artisan-type-text" style="display:block; font-size: 1rem; color:var(--text-muted);">${TJFormat.artisanLabel(s.disability_type)}</span>
-                                    </div>
-                                </div>
-                                <div style="font-weight:700; font-size: 1rem; color:var(--brand-dark); margin-bottom:6px;">
-                                    ${TJFormat.esc(s.support_goal_title)}
-                                </div>
-                                <div class="goal-progress-wrap">
-                                    ${TJFormat.goalMeter({ current, target, people: s.supporter_count, title: s.support_goal_title })}
-                                    <div class="goal-progress-meta">
-                                        <b>${TJFormat.supportText(current, s.supporter_count)}</b>
-                                        <span>เป้าหมาย ${TJFormat.money(target)}</span>
-                                    </div>
-                                </div>
-                                <a href="/store-detail.html?id=${encodeURIComponent(s.id)}" class="btn btn-sm btn-outline-dark" style="width:100%;" aria-label="สนับสนุนร้านค้านี้ (สั่งซื้อ/สมทบทุน) ${TJFormat.esc(s.store_name)}">
-                                    สนับสนุนร้านค้านี้ (สั่งซื้อ/สมทบทุน)
-                                </a>
-                            </div>
-                        `;
-                    }).join('');
-                    goalsContainer.querySelectorAll('.support-owner-avatar').forEach((container, index) => {
-                        const store = goalStores[index];
-                        const ownerName = store.owner_name || 'เจ้าของร้าน';
-                        const initial = Array.from(ownerName.trim())[0] || '?';
-                        container.textContent = initial;
-                        container.setAttribute('role', 'img');
-                        container.setAttribute('aria-label', `รูปโปรไฟล์ ${ownerName}`);
-                        if (store.owner_avatar_url) {
-                            const image = new Image();
-                            image.alt = `รูปโปรไฟล์ ${ownerName}`;
-                            image.style.cssText = 'width:100%;height:100%;object-fit:cover;';
-                            image.onload = () => container.replaceChildren(image);
-                            image.onerror = () => { container.textContent = initial; };
-                            image.src = store.owner_avatar_url;
-                        }
-                    });
-                }
-
-                // 3. Campaigns
-                const campRes = await API.get('/campaigns');
-                const campList = document.getElementById('home-campaigns-list');
-                // Only campaigns that have not ended yet are promoted on the homepage
-                const openCampaigns = campRes.success ? campRes.data.filter(c => !Number(c.has_ended)) : [];
-                document.getElementById('home-campaigns-section').hidden = !openCampaigns.length;
-                if (openCampaigns.length) {
-                    campList.innerHTML = openCampaigns.slice(0, 2).map(c => `
-                        <div class="product-card">
-                            <img loading="lazy" decoding="async" src="${TJFormat.esc(c.image_url)}" alt="${TJFormat.esc(c.title)}" style="height:190px; width:100%; object-fit:cover;">
-                            <div style="padding:1.35rem; display:flex; flex-direction:column; flex-grow:1;">
-                                <span class="campaign-place" style="margin-bottom:8px;">
-                                    สถานที่: ${TJFormat.esc(c.location)}
-                                </span>
-                                <h3 style="font-size:1.15rem; margin-bottom:0.5rem;">${TJFormat.esc(c.title)}</h3>
-                                <p style="font-size: 1rem; color:var(--text-muted); margin-bottom:1.25rem; flex-grow:1;">
-                                    ${TJFormat.esc(c.description)}
-                                </p>
-                                <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border-color); padding-top:0.85rem;">
-                                    <span style="font-size: 1rem; color:var(--text-muted);">
-                                        ระยะเวลา: ${new Date(c.start_date).toLocaleDateString('th-TH')} - ${new Date(c.end_date).toLocaleDateString('th-TH')}
-                                    </span>
-                                    <a href="/campaign-detail.html?id=${c.id}" class="btn btn-sm btn-outline-dark">ดูบูธในงาน</a>
+                            <div class="product-footer">
+                                <div class="product-action-btns">
+                                    <a href="/product-detail.html?id=${p.id}" class="btn btn-sm btn-outline" aria-label="ดูชิ้นงาน ${TJFormat.esc(p.name)}">ดูชิ้นงาน</a>
+                                    <button type="button" class="product-purchase-btn" data-featured-cart="${p.id}" aria-label="ใส่ตะกร้า ${TJFormat.esc(p.name)}">ใส่ตะกร้า</button>
                                 </div>
                             </div>
                         </div>
-                    `).join('');
-                }
-            } catch (err) {
-                console.error('Failed to load homepage content:', err);
+                    </article>
+                `).join('');
+            } else {
+                grid.innerHTML = '<p class="load-note">ยังไม่มีสินค้าแนะนำในตอนนี้</p>';
             }
+
+            document.querySelectorAll('[data-featured-cart]').forEach(button => {
+                const product = prodRes.data?.find(item => String(item.id) === button.dataset.featuredCart);
+                if (product) button.addEventListener('click', () => Cart.addItem(product, 1));
+            });
+
+            document.querySelectorAll('[data-featured-listen]').forEach(button => {
+                const product = prodRes.data?.find(item => String(item.id) === button.dataset.featuredListen);
+                if (product) button.addEventListener('click', () => A11y.speak(`${product.name}. ร้าน ${product.store_name}. ราคา ${TJFormat.number(product.price)} บาท. ${product.story || product.description || ''}`));
+            });
+        }
+
+        // 2. Support Goals
+        async function loadGoals(goalsContainer) {
+            const storeRes = await API.get('/stores');
+            // Only stores that really set a goal
+            const goalStores = (storeRes.data || []).filter(s => s.support_goal_title && Number(s.support_goal_target) > 0).slice(0, 3);
+            if (storeRes.success && goalStores.length > 0) {
+                goalsContainer.innerHTML = goalStores.map(s => {
+                    const target = Number(s.support_goal_target) || 0;
+                    const current = Number(s.support_goal_current) || 0;
+                    return `
+                        <div class="support-goal-card">
+                            <div style="display:flex; align-items:center; gap:10px; margin-bottom:0.75rem;">
+                                <span class="support-owner-avatar" style="display:grid; place-items:center; width:46px; height:46px; flex:0 0 46px; border-radius:50%; overflow:hidden; background:var(--color-primary-soft); color:var(--color-primary); font-weight:700; border:2px solid var(--border-color);"></span>
+                                <div>
+                                    <h3 style="font-size:1.05rem; margin:0;">${TJFormat.esc(s.store_name)}</h3>
+                                    <span class="artisan-type-text" style="display:block; font-size: 1rem; color:var(--text-muted);">${TJFormat.artisanLabel(s.disability_type)}</span>
+                                </div>
+                            </div>
+                            <div style="font-weight:700; font-size: 1rem; color:var(--brand-dark); margin-bottom:6px;">
+                                ${TJFormat.esc(s.support_goal_title)}
+                            </div>
+                            <div class="goal-progress-wrap">
+                                ${TJFormat.goalMeter({ current, target, people: s.supporter_count, title: s.support_goal_title })}
+                                <div class="goal-progress-meta">
+                                    <b>${TJFormat.supportText(current, s.supporter_count)}</b>
+                                    <span>เป้าหมาย ${TJFormat.money(target)}</span>
+                                </div>
+                            </div>
+                            <a href="/store-detail.html?id=${encodeURIComponent(s.id)}" class="btn btn-sm btn-outline-dark" style="width:100%;" aria-label="สนับสนุนร้านค้านี้ (สั่งซื้อ/สมทบทุน) ${TJFormat.esc(s.store_name)}">
+                                สนับสนุนร้านค้านี้ (สั่งซื้อ/สมทบทุน)
+                            </a>
+                        </div>
+                    `;
+                }).join('');
+                goalsContainer.querySelectorAll('.support-owner-avatar').forEach((container, index) => {
+                    const store = goalStores[index];
+                    const ownerName = store.owner_name || 'เจ้าของร้าน';
+                    const initial = Array.from(ownerName.trim())[0] || '?';
+                    container.textContent = initial;
+                    container.setAttribute('role', 'img');
+                    container.setAttribute('aria-label', `รูปโปรไฟล์ ${ownerName}`);
+                    if (store.owner_avatar_url) {
+                        const image = new Image();
+                        image.alt = `รูปโปรไฟล์ ${ownerName}`;
+                        image.style.cssText = 'width:100%;height:100%;object-fit:cover;';
+                        image.onload = () => container.replaceChildren(image);
+                        image.onerror = () => { container.textContent = initial; };
+                        image.src = store.owner_avatar_url;
+                    }
+                });
+            }
+            else goalsContainer.innerHTML = '';
+        }
+
+        // 3. Campaigns (the section stays hidden when there is nothing to show)
+        async function loadCampaigns() {
+            const campRes = await API.get('/campaigns');
+            const campList = document.getElementById('home-campaigns-list');
+            // Only campaigns that have not ended yet are promoted on the homepage
+            const openCampaigns = campRes.success ? campRes.data.filter(c => !Number(c.has_ended)) : [];
+            document.getElementById('home-campaigns-section').hidden = !openCampaigns.length;
+            if (openCampaigns.length) {
+                campList.innerHTML = openCampaigns.slice(0, 2).map(c => `
+                    <div class="product-card">
+                        <img loading="lazy" decoding="async" src="${TJFormat.esc(c.image_url)}" alt="${TJFormat.esc(c.title)}" style="height:190px; width:100%; object-fit:cover;">
+                        <div style="padding:1.35rem; display:flex; flex-direction:column; flex-grow:1;">
+                            <span class="campaign-place" style="margin-bottom:8px;">
+                                สถานที่: ${TJFormat.esc(c.location)}
+                            </span>
+                            <h3 style="font-size:1.15rem; margin-bottom:0.5rem;">${TJFormat.esc(c.title)}</h3>
+                            <p style="font-size: 1rem; color:var(--text-muted); margin-bottom:1.25rem; flex-grow:1;">
+                                ${TJFormat.esc(c.description)}
+                            </p>
+                            <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border-color); padding-top:0.85rem;">
+                                <span style="font-size: 1rem; color:var(--text-muted);">
+                                    ระยะเวลา: ${new Date(c.start_date).toLocaleDateString('th-TH')} - ${new Date(c.end_date).toLocaleDateString('th-TH')}
+                                </span>
+                                <a href="/campaign-detail.html?id=${c.id}" class="btn btn-sm btn-outline-dark">ดูบูธในงาน</a>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // Each part loads on its own: one that fails says so and can be tried again, the others still show
+        async function loadHomePart(id, what, load) {
+            const box = document.getElementById(id);
+            try {
+                await load(box);
+            } catch (err) {
+                console.error(`Failed to load ${id}:`, err);
+                showLoadError(box, `โหลด${what}ไม่สำเร็จ: ${err.message}`, () => {
+                    box.innerHTML = `<p class="load-note">กำลังโหลด${what}...</p>`;
+                    return loadHomePart(id, what, load);
+                });
+            }
+        }
+
+        function loadHomeContent() {
+            return Promise.all([
+                loadHomePart('featured-products-grid', 'สินค้าแนะนำ', loadFeatured),
+                loadHomePart('support-goals-container', 'เป้าหมายของร้าน', loadGoals),
+                loadCampaigns().catch(err => console.error('Failed to load campaigns:', err))
+            ]);
         }
 
         document.addEventListener('DOMContentLoaded', loadHomeContent);

@@ -2014,7 +2014,7 @@ body { background-color: var(--bg-main); }
     background-image:
         linear-gradient(90deg, var(--color-photo-overlay), transparent 85%),
         linear-gradient(var(--color-photo-overlay), var(--color-photo-overlay)),
-        url('/images/home-craft-background.jpg');
+        var(--photo-craft);
     padding: 4.5rem 0 4rem;
     border-bottom-left-radius: 0;
 }
@@ -2309,6 +2309,7 @@ select:not([multiple]):not([size]) {
     border: 1.5px solid var(--color-border); border-radius: 12px;
     background: var(--color-surface); color: var(--color-primary); cursor: pointer;
 }
+.mobile-header-btn { position: relative; }   /* the number on the cart */
 .mobile-header-btn[aria-expanded="true"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
 
 @media (max-width: 767.98px) {
@@ -2343,11 +2344,23 @@ select:not([multiple]):not([size]) {
         width: 100%; max-width: none; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
     }
     .site-header--search.is-menu-open .site-drawer .nav-link {
-        display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 12px; font-size: 1.05rem;
+        display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 12px; font-size: 1.05rem; justify-content: flex-start; text-align: left;
     }
     .site-header--search.is-menu-open .site-drawer .nav-actions,
     .site-header--search.is-menu-open .site-drawer #nav-user-container { justify-content: flex-start; max-width: none; width: 100%; }
-    .site-header--search.is-menu-open .site-drawer #nav-user-container > div { justify-content: flex-start; }
+    .site-header--search.is-menu-open .site-drawer #nav-user-container > div { flex-direction: column; align-items: stretch !important; gap: 4px !important; width: 100%; }
+    /* Icon buttons become rows with their name written out */
+    .site-header--search.is-menu-open .site-drawer .icon-circle-btn {
+        width: 100% !important; height: auto !important; min-height: 48px; justify-content: flex-start; gap: 12px; padding: 0 14px;
+        border: 0; border-radius: 12px; background: transparent; box-shadow: none; font-size: 1.05rem; font-weight: 600; transform: none; list-style: none;
+    }
+    .site-header--search.is-menu-open .site-drawer .nav-btn-text { display: inline; }
+    .site-header--search.is-menu-open .site-drawer .icon-badge { position: static; border: 0; }
+    .site-header--search.is-menu-open .site-drawer .nav-account-trigger { width: 100%; min-height: 48px; padding: 5px 14px; gap: 12px; justify-content: flex-start; border: 0; border-radius: 12px; }
+    .site-header--search.is-menu-open .site-drawer :is(.nav-account-name, .nav-account-chevron) { display: inline; max-width: none; font-size: 1.05rem; }
+    .site-header--search.is-menu-open .site-drawer :is(.nav-notif-panel, .nav-account-panel) { position: static; width: 100%; max-width: none; margin-top: 6px; box-shadow: none; }
+    /* Narrow phone with large text: the three buttons need the room, the logo stays (the link is named "หน้าแรก ตลาดใจ") */
+    @media (max-width: 359.98px) { html:is(.font-size-lg, .font-size-xl) .site-header--search .taladjai-logo-word { display: none; } }
     body.mobile-menu-open { overflow: hidden; }
 }
 
@@ -2366,8 +2379,9 @@ body:not(:has(.site-footer)) main { padding-bottom: var(--fab-clearance); }
 /* ==============================================================================
    CONSISTENT TYPE AND LAYOUT (UI/UX pass 2026-10-22)
    ============================================================================== */
-/* Thai headings: do not break inside a word, balance the lines */
-h1, h2, h3 { word-break: keep-all; line-break: strict; overflow-wrap: anywhere; text-wrap: balance; }
+/* Thai headings: balance the lines. Browsers find the ends of Thai words by themselves; with the "keep-all" word breaking
+   Safari stops looking for them and cuts words in the middle ("ในต/ะกร้า"), so it must not be used for Thai. */
+h1, h2, h3 { overflow-wrap: anywhere; text-wrap: balance; }
 .nowrap { white-space: nowrap; }
 
 /* One section heading style on every page: left aligned, same size, weight and spacing */
@@ -2446,8 +2460,7 @@ h1, h2, h3 { word-break: keep-all; line-break: strict; overflow-wrap: anywhere; 
     .home-featured .home-featured-all--top { display: none; }
     .home-featured .home-featured-all--end { display: flex; justify-content: center; margin-top: 1.5rem; }
 }
-/* Badges and labels: Thai breaks only at spaces, never inside a word ("การเรียน/รู้") */
-:is(.disability-badge, .badge-3d, [class*="-badge"], [class*="-pill"], .category-desc) { word-break: keep-all; line-break: strict; overflow-wrap: anywhere; }
+:is(.disability-badge, .badge-3d, [class*="-badge"], [class*="-pill"], .category-desc) { overflow-wrap: anywhere; }
 
 /* Top strip: always one row with some breathing room. The tagline gives way to the tools
    (it shortens with "…" and hides on narrow screens) so a larger text size never pushes
@@ -2527,3 +2540,18 @@ html:is(.font-size-lg, .font-size-xl) .social-btn { border-radius: var(--radius-
 .social-account-confirm { flex: 1 1 100%; font-weight: 600; }
 .social-unlink-yes { color: var(--color-error); background: var(--color-error-soft); border: 1.5px solid var(--color-error); }
 .social-unlink-yes:hover { background: var(--color-error-soft); color: var(--color-error); filter: brightness(.97); }
+
+/* Photo behind the banners: a smaller file on phones (153 KB instead of 911 KB) */
+:root { --photo-craft: url('/images/home-craft-background.jpg'); }
+@media (max-width: 767.98px) { :root { --photo-craft: url('/images/home-craft-background-sm.jpg'); } }
+
+/* Words of the icon buttons in the account area: shown in the phone menu only */
+.nav-btn-text { display: none; }
+
+/* Link inside a message, e.g. "ดูตะกร้า" */
+.toast-link { display: inline-flex; align-items: center; flex-shrink: 0; min-height: 44px; padding: 0 .25rem; color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* Lists that are loading, or could not be loaded (showLoadError in main.js) */
+.load-note, .load-error { grid-column: 1 / -1; margin: 0; padding: 3rem 1rem; text-align: center; color: var(--text-muted); font-size: 1rem; line-height: 1.7; }
+.load-error p { max-width: 34rem; margin: 0 auto 1rem; color: var(--color-error); }
+.cart-load-view { padding: 1.5rem; background: var(--bg-card); border: 1.5px solid var(--border-color); border-radius: var(--radius-xl); text-align: center; }

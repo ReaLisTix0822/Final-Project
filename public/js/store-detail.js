@@ -46,9 +46,20 @@ async function loadStoreData(storeId) {
         try {
             storeRes = await API.get(`/stores/${encodeURIComponent(storeId)}`);
         } catch (err) {
-            showStoreNotFound();
+            if (err.status === 404) { showStoreNotFound(); return; }
+            // No connection or a fault on the server: the shop may well exist
+            const box = document.getElementById('store-load-error');
+            box.hidden = false;
+            showLoadError(box, `โหลดข้อมูลร้านค้าไม่สำเร็จ: ${err.message}`, async () => {
+                box.innerHTML = '<p class="load-note">กำลังโหลดข้อมูลร้านค้า...</p>';
+                await loadStoreData(storeId);
+                await loadStoreFollowState();
+                const title = document.querySelector('.store-title-text');
+                if (!document.getElementById('store-page-content').hidden) { title.tabIndex = -1; title.focus(); }   // the box that had the focus is hidden now
+            });
             return;
         }
+        document.getElementById('store-load-error').hidden = true;
         if (!storeRes.success || !storeRes.data) {
             showStoreNotFound();
             return;

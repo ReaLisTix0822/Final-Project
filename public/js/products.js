@@ -67,6 +67,15 @@ function syncSearchUrl() {
     history.replaceState(null, '', url);
 }
 
+// Same for the category chip (?category=)
+function syncCategoryUrl() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('cat');
+    if (activeCategory === 'all') url.searchParams.delete('category');
+    else url.searchParams.set('category', activeCategory);
+    history.replaceState(null, '', url);
+}
+
 function searchBoxValue() {
     return (document.getElementById('home-search-input')?.value || '').trim();
 }
@@ -193,7 +202,7 @@ async function loadDisabilityFilters() {
 
 async function loadProducts() {
     const grid = document.getElementById('products-catalog-grid');
-    grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:4rem; color:var(--text-muted); font-size:1rem;">กำลังโหลดชิ้นงานหัตถกรรมตลาดใจ...</div>';
+    grid.innerHTML = '<div class="load-note">กำลังโหลดชิ้นงานหัตถกรรมตลาดใจ...</div>';
 
     try {
         const [res, tagged] = await Promise.all([
@@ -223,7 +232,9 @@ async function loadProducts() {
             grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:4rem;">ไม่พบข้อมูลสินค้า</div>';
         }
     } catch (err) {
-        grid.innerHTML = `<div style="grid-column:1/-1; color:var(--danger); text-align:center; padding:4rem;">เกิดข้อผิดพลาดในการโหลดข้อมูล: ${TJFormat.esc(err.message)}</div>`;
+        const summary = document.getElementById('grid-results-summary');
+        if (summary) summary.textContent = 'ยังไม่มีสินค้าแสดง';
+        showLoadError(grid, `โหลดสินค้าไม่สำเร็จ: ${err.message}`, () => { loadProducts(); loadDisabilityFilters(); loadCatalogStats(); });
     }
 }
 
@@ -267,6 +278,7 @@ async function loadCatalogStats() {
 
 function selectCategoryChip(catVal) {
     activeCategory = catVal;
+    syncCategoryUrl();
     currentPage = 1;
     syncCategoryChipUI();
     applyFilters();
@@ -325,6 +337,7 @@ function clearAllFilters() {
     syncSearchUrl();
 
     activeCategory = 'all';
+    syncCategoryUrl();
     syncCategoryChipUI();
     clearStoreFilter(false);
 
