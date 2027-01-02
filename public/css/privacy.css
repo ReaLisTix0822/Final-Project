@@ -54,3 +54,6 @@
 .help-item summary::-webkit-details-marker { display: none; }
 .help-answer { padding: 0 0 12px 1.5rem; }
 .help-answer p { margin: 0 0 .5rem; white-space: pre-line; overflow-wrap: anywhere; }
+.photo-credits { margin-top: 1rem; }
+.photo-credits p { margin: 0 0 .5rem; }
+.photo-credits li { overflow-wrap: anywhere; }
