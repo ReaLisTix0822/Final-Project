@@ -38,7 +38,6 @@
 .order-field { margin-bottom: 24px; }
 .order-field label { display: block; font-weight: 600; margin-bottom: 10px; }
 .order-field input, .order-field select { width: 100%; min-width: 0; min-height: 56px; padding: 13px 14px; border: 2px solid var(--color-border); border-radius: 15px; font: inherit; background: var(--color-surface); color: var(--color-text); }
-#ship-status-select { appearance: auto; background-image: none !important; padding-right: .5rem !important; }
 html.a11y-contrast-high #ship-status-select { color-scheme: dark; }
 #ship-form [aria-invalid="true"] { border-color: var(--color-error) !important; }
 .order-field input:focus-visible, .order-field select:focus-visible, .order-form-actions > :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }

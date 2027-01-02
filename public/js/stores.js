@@ -55,7 +55,7 @@ function setupStoreEventListeners() {
 
 async function fetchStoresList() {
     const grid = document.getElementById('stores-directory-grid');
-    grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:3.5rem; color:var(--text-muted);">กำลังโหลดข้อมูลร้านค้าช่างฝีมือ...</div>';
+    grid.innerHTML = '<div class="load-note">กำลังโหลดข้อมูลร้านค้าช่างฝีมือ...</div>';
 
     try {
         const res = await API.get('/stores');
@@ -85,7 +85,7 @@ async function fetchStoresList() {
     } catch (err) {
         console.warn('API error loading stores:', err);
         allStoresData = [];
-        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:3.5rem; color:var(--text-muted);">โหลดข้อมูลร้านค้าไม่สำเร็จ กรุณาลองรีเฟรชหน้า</div>`;
+        showLoadError(grid, `โหลดข้อมูลร้านค้าไม่สำเร็จ: ${err.message}`, () => { loadStoreCategoryOptions(); fetchStoresList(); });
         return;
     }
 

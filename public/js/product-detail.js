@@ -5,6 +5,15 @@
 
 let currentProduct = null;
 
+function showProductNotFound(container) {
+    container.innerHTML = `
+        <div style="text-align:center; padding:4rem 1rem;">
+            <h2>ไม่พบข้อมูลสินค้านี้</h2>
+            <a href="/products.html" class="btn btn-primary" style="margin-top:1rem;">กลับไปหน้ารวมสินค้า</a>
+        </div>
+    `;
+}
+
 async function loadProductDetail() {
     const urlParams = new URLSearchParams(window.location.search);
     const productId = urlParams.get('id') || 1;
@@ -13,12 +22,7 @@ async function loadProductDetail() {
     try {
         const res = await API.get(`/products/${productId}`);
         if (!res.success || !res.data) {
-            container.innerHTML = `
-                <div style="text-align:center; padding:4rem;">
-                    <h2>ไม่พบข้อมูลสินค้านี้</h2>
-                    <a href="/products.html" class="btn btn-primary" style="margin-top:1rem;">กลับไปหน้ารวมสินค้า</a>
-                </div>
-            `;
+            showProductNotFound(container);
             return;
         }
 
@@ -26,6 +30,7 @@ async function loadProductDetail() {
         currentProduct = res.data;
         document.title = `${currentProduct.name} | ตลาดใจ`;
         renderProductDetail(currentProduct);
+        initBuyBar();
         loadQuestions().then(() => {
             // From a notification about a question or an answer
             if (window.location.hash !== '#questions') return;
@@ -42,7 +47,11 @@ async function loadProductDetail() {
             setDetailFavorite((result.data || []).some(id => Number(id) === Number(currentProduct.id)));
         }).catch(() => {});
     } catch (err) {
-        container.innerHTML = `<div style="color:var(--danger); text-align:center; padding:3rem;">เกิดข้อผิดพลาด: ${TJFormat.esc(err.message)}</div>`;
+        if (err.status === 404) { showProductNotFound(container); return; }
+        showLoadError(container, `โหลดข้อมูลสินค้าไม่สำเร็จ: ${err.message}`, () => {
+            container.innerHTML = '<p class="load-note">กำลังโหลดข้อมูลสินค้า...</p>';
+            loadProductDetail();
+        });
     }
 }
 
@@ -201,7 +210,7 @@ function renderProductDetail(p) {
                         </div>
                         <span style="font-size: 1rem; color:var(--text-muted);">สูงสุด ${p.stock} ชิ้น</span>
                     </div>
-                    <div style="display:flex; gap:1rem;">
+                    <div id="buy-buttons" style="display:flex; gap:1rem;">
                         <button onclick="handleAddToCart(${p.id}, false)"${loginNoteRef} class="btn btn-lg btn-outline-primary" style="flex:1; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
                             เพิ่มลงตะกร้า
                         </button>
@@ -320,6 +329,15 @@ function renderProductDetail(p) {
                 </div>
             </form>
         </dialog>
+
+        ${p.stock > 0 ? `
+        <div id="buy-bar" class="buy-bar" role="region" aria-label="ซื้อสินค้านี้">
+            <p class="buy-bar-price"><strong id="buy-bar-total"></strong> <span id="buy-bar-qty"></span></p>
+            <div class="buy-bar-buttons">
+                <button type="button" onclick="handleAddToCart(${p.id}, false)"${loginNoteRef} class="btn btn-outline-primary">ใส่ตะกร้า</button>
+                <button type="button" onclick="handleAddToCart(${p.id}, true)"${loginNoteRef} class="btn btn-primary">สั่งซื้อทันที</button>
+            </div>
+        </div>` : ''}
     `;
     document.getElementById('review-form').noValidate = true;
     document.getElementById('review-form').addEventListener('submit', event => { event.preventDefault(); submitReview(p.id); });
@@ -333,6 +351,25 @@ function adjustQty(delta) {
     const max = currentProduct ? (currentProduct.stock || 99) : 99;
     val = Math.max(1, Math.min(max, val + delta));
     input.value = val;
+    updateBuyBar(val);
+}
+
+// Phones: price and buy buttons at the bottom of the screen while the real ones are out of sight (buy-bar in product-detail-layout.css)
+function updateBuyBar(quantity) {
+    const total = document.getElementById('buy-bar-total');
+    if (!total) return;
+    total.textContent = TJFormat.money(currentProduct.price * quantity);
+    document.getElementById('buy-bar-qty').textContent = `${quantity} ชิ้น`;
+}
+
+function initBuyBar() {
+    const bar = document.getElementById('buy-bar'), buttons = document.getElementById('buy-buttons');
+    if (!bar || !buttons || !('IntersectionObserver' in window)) return;
+    updateBuyBar(1);
+    const root = document.documentElement;
+    // The chat button, the messages and the end of the page move up by the height of the bar
+    new ResizeObserver(() => { if (bar.offsetHeight) root.style.setProperty('--buy-bar-height', `${bar.offsetHeight}px`); }).observe(bar);
+    new IntersectionObserver(entries => root.classList.toggle('has-buy-bar', !entries[entries.length - 1].isIntersecting), { rootMargin: '-64px 0px 0px 0px' }).observe(buttons);
 }
 
 function handleAddToCart(productId, redirectNow = false) {

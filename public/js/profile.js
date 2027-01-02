@@ -35,8 +35,11 @@ async function initProfilePage() {
     // Only for a real tap (detail > 0): the arrow keys also click the tabs, and the focus stays on them.
     document.querySelector('.profile-nav-tabs')?.addEventListener('click', event => {
         if (!event.detail || !event.target.closest('[role="tab"]') || !window.matchMedia('(max-width: 760px)').matches) return;
+        initProfileMenu.close();
+        document.querySelector('[id^="tab-content-"]:not([style*="none"])')?.focus({ preventScroll: true });   // the tapped item is hidden now
         document.getElementById('profile-content').scrollIntoView({ block: 'start' });
     });
+    initProfileMenu();
 
     // Load orders data
     await loadProfileOrders();
@@ -132,6 +135,23 @@ function populateUserData(user) {
     if (editAvatar) editAvatar.value = user.avatar_url || '';
     if (editAvatarPreview && user.avatar_url) editAvatarPreview.src = user.avatar_url;
     if (editBio) editBio.value = user.bio || '';
+}
+
+// "เมนูบัญชี" (phones): opens and folds the menu; Esc folds it and gives the focus back
+function initProfileMenu() {
+    const sidebar = document.querySelector('.profile-sidebar'), toggle = document.querySelector('.profile-menu-toggle');
+    if (!sidebar || !toggle) return;
+    const setOpen = open => {
+        sidebar.classList.toggle('is-menu-open', open);
+        toggle.setAttribute('aria-expanded', String(open));
+    };
+    initProfileMenu.close = () => setOpen(false);
+    toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+    sidebar.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || !sidebar.classList.contains('is-menu-open')) return;
+        setOpen(false);
+        toggle.focus();
+    });
 }
 
 function switchProfileTab(tabName) {

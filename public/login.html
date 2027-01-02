@@ -13,6 +13,8 @@
            MODERN AUTH UI REDESIGN (MATCHING TALADJAI CRAFT THEME & WCAG AA)
            ========================================================================== */
 
+        :root { --photo-login: url('/images/products/indigo_silk_scarf.jpg'); }
+        @media (max-width: 767.98px) { :root { --photo-login: url('/images/products/indigo_silk_scarf-sm.jpg'); } }
         .auth-page-wrapper {
             padding: 2.5rem 1.25rem 4rem;
             min-height: calc(100vh - 180px);
@@ -20,7 +22,7 @@
             align-items: center;
             background-image:
                 linear-gradient(color-mix(in srgb, var(--color-bg) 90%, transparent), color-mix(in srgb, var(--color-bg) 92%, transparent)),
-                url('/images/products/indigo_silk_scarf.jpg');
+                var(--photo-login);
             background-position: center, center 48%;
             background-size: cover;
             background-repeat: no-repeat;

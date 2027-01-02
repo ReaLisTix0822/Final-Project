@@ -201,6 +201,7 @@ const Auth = {
         const cartBadge = `<span class="icon-badge cart-count-badge" style="display:${cartCount > 0 ? 'inline-flex' : 'none'};">${cartCount}</span>`;
         const cartLink = `<a href="/cart.html" class="icon-circle-btn nav-cart-btn" title="ตะกร้าสินค้า" aria-label="ตะกร้าสินค้า${cartCount > 0 ? ` ${cartCount} ชิ้น` : ''}">
                 <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                <span class="nav-btn-text">ตะกร้าสินค้า</span>
                 ${cartBadge}
             </a>`;
 
@@ -294,12 +295,14 @@ const Auth = {
                 <div style="display:flex; align-items:center; gap:0.5rem; white-space:nowrap;">
                     <a href="/favorites.html" class="icon-circle-btn nav-fav-btn" title="รายการโปรดและชิ้นงานที่ถูกใจ" aria-label="รายการโปรด${favCount > 0 ? ` ${favCount} ชิ้น` : ''}">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                        <span class="nav-btn-text">รายการโปรด</span>
                         ${favBadge}
                     </a>
                     ${cartLink}
                     <details class="nav-notif">
                         <summary class="icon-circle-btn nav-notif-btn" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                            <span class="nav-btn-text">การแจ้งเตือน</span>
                             <span class="icon-badge notif-count-badge" style="display:none;">0</span>
                         </summary>
                         <div class="nav-notif-panel" role="region" aria-label="รายการแจ้งเตือน">

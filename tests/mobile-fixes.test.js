@@ -188,3 +188,151 @@ test('no page puts "·" between the footer links, where it could start a line', 
     assert.ok(pages.length >= 20);
     for (const [f, html] of pages) assert.doesNotMatch(html, /<\/a> · <a/, f);
 });
+
+// ---------- Second phone review (2027-01-02) ----------
+const page = f => fs.readFileSync(path.join(publicDir, f), 'utf8');
+const store = (values = {}) => ({ getItem: k => values[k] ?? null, setItem(k, v) { values[k] = String(v); }, removeItem(k) { delete values[k]; } });
+const offline = () => Promise.reject(Object.assign(new Error('เชื่อมต่อไม่ได้'), { isConnection: true }));
+const settle = () => new Promise(resolve => setTimeout(resolve, 5));
+
+test('Thai words are not cut in the middle on iPhone: no keep-all or strict line breaking', () => {
+    // Safari does not look for Thai word ends under word-break: keep-all, so "overflow-wrap: anywhere" then cut "ในต|ะกร้า"
+    for (const f of fs.readdirSync(path.join(publicDir, 'css'))) assert.doesNotMatch(page(`css/${f}`), /word-break:\s*keep-all|line-break:\s*strict/, f);
+});
+
+test('a failed load says why and has a button that tries again', () => {
+    const { document, context } = load(['main.js']);
+    const box = document.getElementById('box');
+    let tries = 0;
+    context.window.showLoadError(box, 'โหลดไม่สำเร็จ <b>', () => { tries++; });
+    assert.match(box.innerHTML, /role="alert"/);
+    assert.match(box.innerHTML, /<button type="button"[^>]*>ลองใหม่อีกครั้ง<\/button>/);
+    assert.equal(box.querySelector('p').textContent, 'โหลดไม่สำเร็จ <b>');   // as text, never as HTML
+    box.querySelector('button').emit('click', {});
+    assert.equal(tries, 1);
+    assert.ok(box.calls.includes('focus'));   // the button is gone after the tap, so the focus stays in the same place
+});
+
+test('without a connection the product list, the product, the shops and the shop page offer to try again', async () => {
+    const cases = [
+        [['format.js', 'products.js'], 'loadProducts()', 'products-catalog-grid'],
+        [['format.js', 'product-detail.js'], 'loadProductDetail()', 'product-detail-container'],
+        [['format.js', 'stores.js'], 'fetchStoresList()', 'stores-directory-grid'],
+        [['format.js', 'store-detail.js'], "loadStoreData('1')", 'store-load-error']
+    ];
+    for (const [files, call, id] of cases) {
+        const { document, context, run } = load(files, { API: { get: offline }, Auth: { isLoggedIn: () => false } });
+        const shown = [];
+        context.showLoadError = context.window.showLoadError = (box, message, retry) => shown.push([box, message, typeof retry]);
+        await run(call);
+        assert.equal(shown.length, 1, id);
+        assert.equal(shown[0][0], document.getElementById(id), id);
+        assert.match(shown[0][1], /ไม่สำเร็จ.*เชื่อมต่อไม่ได้/, id);
+        assert.equal(shown[0][2], 'function', id);
+    }
+});
+
+test('"shop not found" is only for a shop that does not exist', async () => {
+    const answer = async error => {
+        const { document, context, run } = load(['format.js', 'store-detail.js'], { API: { get: () => Promise.reject(error) }, Auth: {} });
+        document.getElementById('store-not-found').hidden = true;
+        context.showLoadError = context.window.showLoadError = () => {};
+        await run("loadStoreData('1')");
+        return !document.getElementById('store-not-found').hidden;
+    };
+    assert.equal(await answer(Object.assign(new Error('x'), { status: 404 })), true);
+    assert.equal(await answer(Object.assign(new Error('x'), { isConnection: true })), false);
+});
+
+test('the cart is not called empty before the cart of the account has been read', async () => {
+    const cart = (get) => {
+        const { document, context, run } = load(['main.js', 'cart.js'], { API: { get }, localStorage: store({ token: 't' }), Auth: { isLoggedIn: () => true }, TJFormat: {} });
+        context.window.API = context.API; context.window.Auth = context.Auth;
+        document.dispatchEvent = event => document.emit(event.type, event);
+        context.CustomEvent = class { constructor(type) { this.type = type; } };
+        return { run, shown: id => document.getElementById(id), view: () => ['cart-empty-view', 'cart-load-view'].map(id => document.getElementById(id).style.display) };
+    };
+    let answer;
+    const slow = cart(() => new Promise(resolve => { answer = resolve; }));
+    slow.run('renderCart(); Cart.loadFromServer()');
+    assert.deepEqual(slow.view(), ['none', 'block']);
+    assert.match(slow.shown('cart-load-view').innerHTML, /กำลังโหลดตะกร้า/);
+    answer({ success: true, data: [] });
+    await settle();
+    assert.deepEqual(slow.view(), ['block', 'none']);     // really empty
+
+    const failed = cart(offline);
+    failed.run('renderCart(); Cart.loadFromServer()');
+    await settle();
+    assert.deepEqual(failed.view(), ['none', 'block']);
+    assert.match(failed.shown('cart-load-view').innerHTML, /ลองใหม่อีกครั้ง/);
+});
+
+test('the chosen product category is kept in the address, so going back shows it again', () => {
+    const { context, run } = load(['format.js', 'products.js']);
+    let href = 'https://x.test/products.html?search=a';
+    context.window.location = { get href() { return href; } };
+    context.history = { replaceState(a, b, url) { href = String(url); } };
+    run('applyFilters = () => {}');
+    run("selectCategoryChip('3')");
+    assert.equal(href, 'https://x.test/products.html?search=a&category=3');
+    run("selectCategoryChip('all')");
+    assert.equal(href, 'https://x.test/products.html?search=a');
+    run("selectCategoryChip('goal'); clearAllFilters()");
+    assert.equal(href, 'https://x.test/products.html');
+});
+
+test('the phone header has a cart button with the number of pieces', () => {
+    assert.match(read('main.js'), /class="mobile-header-btn mobile-cart-link"[\s\S]{0,700}cart-count-badge/);
+});
+
+test('"added to the cart" has a link to the cart', () => {
+    const { document, context } = load(['main.js'], { setTimeout() {} });   // the message is never hidden here
+    const made = [];
+    document.createElement = tag => { const el = node(tag); el.append = el.appendChild = child => { (el.kids ||= []).push(child); }; el.children = []; el.lastElementChild = node('text'); made.push(el); return el; };
+    document.getElementById('toast-container').children = [];
+    context.window.showToast('เพิ่มแล้ว', 'success', undefined, { href: '/cart.html', label: 'ดูตะกร้า' });
+    const link = made.find(el => el.name === 'a');
+    assert.deepEqual([link?.href, link?.textContent], ['/cart.html', 'ดูตะกร้า']);
+    assert.match(read('main.js'), /ลงตะกร้าแล้ว`, 'success', undefined, /);
+});
+
+test('the icons in the ☰ menu have words next to them', () => {
+    for (const words of ['รายการโปรด', 'ตะกร้าสินค้า', 'การแจ้งเตือน']) assert.match(read('auth.js'), new RegExp(`<span class="nav-btn-text">${words}</span>`));
+});
+
+test('the product page has a buy bar for phones, which counts the chosen number of pieces', () => {
+    const { document, run } = load(['format.js', 'product-detail.js']);
+    document.getElementById('buy-qty-input').value = '2';
+    run('currentProduct = { price: 490, stock: 5 }; adjustQty(1)');
+    assert.match(document.getElementById('buy-bar-total').textContent, /1,470/);
+    assert.match(document.getElementById('buy-bar-qty').textContent, /3 ชิ้น/);
+    const js = read('product-detail.js');
+    assert.match(js, /p\.stock > 0 \? `\s*<div id="buy-bar"/);       // nothing to buy, no bar
+    assert.match(js, /id="buy-bar" class="buy-bar" role="region" aria-label="/);
+});
+
+test('the account menu is folded on phones behind a button that says if it is open', () => {
+    const html = page('profile.html');
+    assert.match(html, /<button type="button" class="profile-menu-toggle"[^>]*aria-expanded="false" aria-controls="profile-menu"/);
+    assert.match(html, /<nav id="profile-menu"/);
+    const { document, run } = load(['profile.js']);
+    const toggle = document.querySelector('.profile-menu-toggle');
+    run('initProfileMenu()');
+    toggle.emit('click', {});
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    document.querySelector('.profile-sidebar').emit('keydown', { key: 'Escape' });
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.ok(toggle.calls.includes('focus'));
+});
+
+test('the homepage and the sign-in page do not load what a phone does not need', () => {
+    assert.doesNotMatch(page('index.html'), /model-viewer/);
+    for (const [f, photo] of [['css/main.css', 'home-craft-background-sm.jpg'], ['login.html', 'indigo_silk_scarf-sm.jpg']]) assert.ok(page(f).includes(photo), f);
+    for (const f of ['images/home-craft-background-sm.jpg', 'images/products/indigo_silk_scarf-sm.jpg']) assert.ok(fs.statSync(path.join(publicDir, f)).size < 250 * 1024, f);
+    for (const f of ['products.html', 'stores.html', 'matching.html']) assert.doesNotMatch(page(f), /url\('\/images\/home-craft-background\.jpg'\)/, f);
+});
+
+test('the arrow of a select box is light on the black of the high-contrast mode', () => {
+    assert.match(page('css/accessibility.css'), /html\.a11y-contrast-high select:not\(\[multiple\]\):not\(\[size\]\) \{ background-image: url\("[^"]*stroke='%23ffff00'/);
+});

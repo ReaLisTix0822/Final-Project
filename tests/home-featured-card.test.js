@@ -54,3 +54,21 @@ test('"see all" is in the heading on wide screens and after the cards on phones,
     assert.match(css, /\.home-featured \.home-featured-all--end \{ display: none; \}/);
     assert.match(css, /@media \(max-width: 640px\) \{[^@]*\.home-featured \.home-featured-all--top \{ display: none; \}[^@]*\.home-featured \.home-featured-all--end \{ display: flex;/);
 });
+
+test('each part of the homepage that cannot be loaded says so and can be tried again; the others still show', async () => {
+    const parts = {}, shown = [];
+    const document = { getElementById: id => parts[id] ||= { id, innerHTML: '', hidden: true, querySelectorAll: () => [] }, querySelectorAll: () => [], addEventListener() {} };
+    let down = true;
+    const API = { get: async url => { if (url === '/products' && down) throw new Error('เชื่อมต่อไม่ได้'); return { success: true, data: url === '/products' ? [product] : url === '/stores' ? [{ id: 1, store_name: 'ร้านสาน', support_goal_title: 'กี่ทอผ้า', support_goal_target: 100 }] : [] }; } };
+    const showLoadError = (box, message, retry) => shown.push({ id: box.id, message, retry });
+    const context = vm.createContext({ document, window: {}, API, showLoadError, console: { ...console, error() {} }, Intl });
+    parts['support-goals-container'] = { id: 'support-goals-container', innerHTML: '', querySelectorAll: () => [] };
+    vm.runInContext(`${read('js/format.js')}\n;${script}`, context);
+    await vm.runInContext('loadHomeContent()', context);
+    assert.deepEqual(shown.map(s => s.id), ['featured-products-grid']);
+    assert.match(shown[0].message, /โหลดสินค้าแนะนำไม่สำเร็จ.*เชื่อมต่อไม่ได้/);
+    assert.match(parts['support-goals-container'].innerHTML, /กี่ทอผ้า/);
+    down = false;
+    await shown[0].retry();
+    assert.match(parts['featured-products-grid'].innerHTML, /home-card/);
+});

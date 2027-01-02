@@ -20,7 +20,8 @@ function getToastContainer() {
 
 // Global Toast Notification Manager
 // Long messages stay longer (about 10 letters a second, never under 6 seconds) and wait while the pointer is on them
-window.showToast = function(message, type = 'info', duration = Math.max(6000, String(message).length * 100)) {
+// link (optional): { href, label }, a place to go next, e.g. the cart after something was added to it
+window.showToast = function(message, type = 'info', duration = Math.max(6000, String(message).length * 100), link = null) {
     const container = getToastContainer();
     while (container.children.length > 2) container.firstElementChild.remove();      // never more than three at once
 
@@ -43,6 +44,13 @@ window.showToast = function(message, type = 'info', duration = Math.max(6000, St
         <div style="flex-grow:1; line-height:1.4;"></div>
     `;
     toast.lastElementChild.textContent = message;    // plain text: messages can hold names typed by other people
+    if (link) {
+        const a = document.createElement('a');
+        a.className = 'toast-link';
+        a.href = link.href;
+        a.textContent = link.label;
+        toast.append(a);
+    }
 
     container.appendChild(toast);
 
@@ -55,6 +63,22 @@ window.showToast = function(message, type = 'info', duration = Math.max(6000, St
     let timer = setTimeout(hide, duration);
     toast.addEventListener('mouseenter', () => clearTimeout(timer));
     toast.addEventListener('mouseleave', () => { timer = setTimeout(hide, 2000); });
+    toast.addEventListener('focusin', () => clearTimeout(timer));
+    toast.addEventListener('focusout', () => { timer = setTimeout(hide, 2000); });
+};
+
+// Something could not be loaded: say why, and offer to try again in the same place
+window.showLoadError = function (box, message, retry) {
+    box.innerHTML = `<div class="load-error" role="alert">
+        <p></p>
+        <button type="button" class="btn btn-outline-dark">ลองใหม่อีกครั้ง</button>
+    </div>`;
+    box.querySelector('p').textContent = message;
+    box.querySelector('button').addEventListener('click', () => {
+        box.tabIndex = -1;                       // the button goes away: keep the focus here, not at the top of the page
+        box.focus({ preventScroll: true });
+        retry();
+    });
 };
 
 // Cart State Manager (Stored in LocalStorage)
@@ -65,6 +89,13 @@ const CART_MERGE_KEY = 'marketplace_cart_merge_pending';   // set by Auth.saveSe
 const CART_PENDING_KEY = 'cart_pending_add';                  // { item, quantity, at } chosen before signing in (this tab only)
 const CART_PENDING_MAX_AGE = 30 * 60 * 1000;                  // older choices are dropped, not added by surprise later
 const Cart = {
+    // The cart kept in the account: 'waiting' (not read yet) | 'failed' | 'ready'. Until it is 'ready', an empty cart here may not be empty.
+    accountCart: 'waiting',
+    setAccountCart(state) {
+        this.accountCart = state;
+        document.dispatchEvent(new CustomEvent('cart:loaded'));
+    },
+
     getItems() {
         try {
             return JSON.parse(localStorage.getItem('marketplace_cart') || '[]');
@@ -105,18 +136,21 @@ const Cart = {
             return;
         }
         if (this.getItems().length > 0) {
+            this.accountCart = 'ready';
             this.syncToServer();
             return;
         }
+        this.accountCart = 'waiting';
         try {
             const res = await API.get('/cart');
             if (res.success && res.data.length > 0) {
                 localStorage.setItem('marketplace_cart', JSON.stringify(res.data));
                 this.updateBadge();
-                document.dispatchEvent(new CustomEvent('cart:loaded'));
             }
+            this.setAccountCart('ready');
         } catch (e) {
             console.warn('[Cart] Load failed:', e.message);
+            this.setAccountCart('failed');
         }
     },
 
@@ -141,10 +175,11 @@ const Cart = {
             });
             localStorage.removeItem(CART_MERGE_KEY);
             this.saveItems(items);
-            document.dispatchEvent(new CustomEvent('cart:loaded'));
+            this.setAccountCart('ready');
             return added;
         } catch (e) {
             console.warn('[Cart] Merge failed, will retry on the next page:', e.message);
+            this.setAccountCart('failed');
             return 0;
         }
     },
@@ -233,7 +268,7 @@ const Cart = {
         }
         this.saveItems(items);
         if (window.showToast) {
-            window.showToast(`เพิ่ม ${name} ลงตะกร้าแล้ว`, 'success');
+            window.showToast(`เพิ่ม ${name} ลงตะกร้าแล้ว`, 'success', undefined, /\/cart(\.html)?$/.test(window.location.pathname) ? null : { href: '/cart.html', label: 'ดูตะกร้า' });
         }
         return true;
     },
@@ -464,6 +499,8 @@ function initMobileHeader() {
         if (!search.id) search.id = 'site-search-form';
         tools.innerHTML += `<button type="button" class="mobile-header-btn mobile-search-toggle" aria-expanded="false" aria-controls="${search.id}" aria-label="เปิดช่องค้นหา">${icon('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}</button>`;
     }
+    // The cart stays in sight on phones (the one in the account area is inside the closed menu); Cart.updateBadge fills in the number
+    tools.innerHTML += `<a href="/cart.html" class="mobile-header-btn mobile-cart-link" aria-label="ตะกร้าสินค้า">${icon('<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>')}<span class="icon-badge cart-count-badge" style="display:none;">0</span></a>`;
     tools.innerHTML += `<button type="button" class="mobile-header-btn mobile-menu-toggle" aria-expanded="false" aria-controls="site-drawer" aria-label="เปิดเมนูหลัก">${icon('<path d="M4 6h16M4 12h16M4 18h16"/>')}</button>`;
     brand.after(tools);
     const menuBtn = tools.querySelector('.mobile-menu-toggle');
