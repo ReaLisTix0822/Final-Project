@@ -497,7 +497,9 @@ async function getSeedData() {
         search_history: [
             { user_id: 6, query: 'กระเป๋าผักตบชวา', source: 'navbar', input_type: 'text', filters: null, results_count: 1, created_at: '2026-08-20 13:55:00' },
             { user_id: null, query: 'ผ้าไหม', source: 'products', input_type: 'voice', filters: '{"category":"2"}', results_count: 1, created_at: '2026-08-21 10:00:00' }
-        ]
+        ],
+        // Help page (/help.html)
+        faqs: require('./faqs')
     };
 }
 
