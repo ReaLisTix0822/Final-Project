@@ -154,9 +154,10 @@
                 <!-- Shipping Method Card -->
                 <div class="shipping-method" style="background:var(--bg-card); border:1.5px solid var(--border-color); border-radius:var(--radius-xl); padding:1.5rem; margin-bottom:1.5rem; box-shadow:var(--shadow-sm);">
                     <h3 style="font-size:1.15rem; margin:0 0 1rem; color:var(--brand-dark);">
-                        ตัวเลือกการจัดส่ง
+                        การจัดส่ง
                     </h3>
-                    <div class="shipping-carriers" role="radiogroup" aria-label="เลือกบริษัทจัดส่ง"><label class="shipping-carrier-option"><input type="radio" name="shipping_carrier" value="ems" checked onchange="selectShippingCarrier(this.value)"><span>ไปรษณีย์ไทย (EMS)</span><strong>฿50</strong></label><label class="shipping-carrier-option"><input type="radio" name="shipping_carrier" value="kerry"  onchange="selectShippingCarrier(this.value)"><span>KERRY</span><strong>฿50</strong></label><label class="shipping-carrier-option"><input type="radio" name="shipping_carrier" value="flash"  onchange="selectShippingCarrier(this.value)"><span>FLASH</span><strong>฿50</strong></label><label class="shipping-carrier-option"><input type="radio" name="shipping_carrier" value="jnt"  onchange="selectShippingCarrier(this.value)"><span>J&T</span><strong>฿50</strong></label><label class="shipping-carrier-option"><input type="radio" name="shipping_carrier" value="best"  onchange="selectShippingCarrier(this.value)"><span>BEST</span><strong>฿50</strong></label></div><p class="shipping-rate-note">ค่าจัดส่งเหมาจ่ายตามอัตราของระบบ</p>
+                    <p class="shipping-by-store">ร้านค้าจะเลือกขนส่งที่สะดวก และแจ้งเลขพัสดุให้คุณ</p>
+                    <p class="shipping-rate-note">ค่าจัดส่งร้านละ ฿50 เท่ากันทุกขนส่ง</p>
                 </div>
 
                 <!-- Tipping / Support Module -->
@@ -206,7 +207,7 @@
                             <span id="summary-subtotal" style="font-weight:700;">฿0</span>
                         </div>
                         <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:0.95rem; color:var(--text-muted);">
-                            <span id="shipping-summary-label">ค่าจัดส่งพัสดุ (EMS):</span>
+                            <span id="shipping-summary-label">ค่าจัดส่งพัสดุ:</span>
                             <span id="summary-shipping" style="font-weight:700;">฿50</span>
                         </div>
                         <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:0.95rem; color:var(--primary); font-weight:700;">

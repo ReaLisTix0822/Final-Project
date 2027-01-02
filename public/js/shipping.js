@@ -4,14 +4,6 @@
 // ==============================================================================
 
 let currentTip = 0;   // no tip unless the buyer chooses one
-const shippingCarriers = { ems: 'ไปรษณีย์ไทย (EMS)', kerry: 'KERRY', flash: 'FLASH', jnt: 'J&T', best: 'BEST' };
-let selectedShippingCarrier = 'ems';
-function selectShippingCarrier(value) {
-    if (!Object.hasOwn(shippingCarriers, value)) return;
-    selectedShippingCarrier = value;
-    document.querySelectorAll('input[name="shipping_carrier"]').forEach(input => { input.checked = input.value === value; });
-    document.getElementById('shipping-summary-label').textContent = Cart.shippingLabel(shippingCarriers[value]);
-}
 
 // Map & Geolocation State
 let leafletMap = null;
@@ -105,7 +97,6 @@ function prefillShippingForm() {
     // Check if previously entered in this session
     try {
         const saved = JSON.parse(sessionStorage.getItem('taladjai_shipping_data') || '{}');
-        selectShippingCarrier(saved.shipping_carrier || 'ems');
         if (saved.shipping_name) document.getElementById('shipping-name').value = saved.shipping_name;
         if (saved.shipping_phone) document.getElementById('shipping-phone').value = saved.shipping_phone;
         if (saved.shipping_address) document.getElementById('shipping-address').value = saved.shipping_address;
@@ -546,8 +537,6 @@ function handleShippingSubmit(e) {
         shipping_phone: phone,
         shipping_address: address,
         shipping_notes: notes,
-        shipping_carrier: selectedShippingCarrier,
-        courier_name: shippingCarriers[selectedShippingCarrier],
         tip_amount: currentTip,
         shipping_coords: hasPinned ? currentPinCoords : null
     };

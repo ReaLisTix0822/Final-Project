@@ -40,13 +40,8 @@ router.post('/', authenticate, async (req, res, next) => {
             shipping_phone,
             shipping_address,
             payment_method = 'promptpay',
-            shipping_carrier = 'ems',
             notes = ''
         } = req.body;
-        const carriers = { ems: 'ไปรษณีย์ไทย (EMS)', kerry: 'KERRY', flash: 'FLASH', jnt: 'J&T', best: 'BEST' };
-        if (typeof shipping_carrier !== 'string' || !Object.hasOwn(carriers, shipping_carrier)) {
-            return res.status(400).json({ success: false, message: 'กรุณาเลือกบริษัทจัดส่งที่รองรับ' });
-        }
 
         if (!items || !Array.isArray(items) || items.length === 0) {
             return res.status(400).json({ success: false, message: 'ไม่มีรายการสินค้าในคำสั่งซื้อ' });
@@ -108,13 +103,14 @@ router.post('/', authenticate, async (req, res, next) => {
             const tipShare = Math.floor(tipNumber / stores.size);
             const created = [];
             for (const [storeId, store] of stores) {
+                // courier_name stays empty: the store picks the shipping company when it sends the parcel
                 const tip = tipShare + (created.length === 0 ? tipNumber - tipShare * stores.size : 0);
                 const { insertId: orderId } = await db.run(`
                     INSERT INTO orders (buyer_id, store_id, subtotal, tip_amount, shipping_cost, grand_total, status, shipping_name, shipping_phone, shipping_address, payment_method, notes, courier_name)
-                    VALUES (?, ?, ?, ?, ?, ?, 'paid', ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, 'paid', ?, ?, ?, ?, ?, NULL)
                 `, [
                     req.user.id, storeId, store.subtotal, tip, SHIPPING_COST, toMoney(store.subtotal + tip + SHIPPING_COST),
-                    shipping_name, shippingPhone, shipping_address, payment_method, notes, carriers[shipping_carrier]
+                    shipping_name, shippingPhone, shipping_address, payment_method, notes
                 ]);
                 for (const { product, quantity, subtotal } of store.items) {
                     await db.run(`
@@ -245,6 +241,14 @@ router.get('/:id', authenticate, async (req, res, next) => {
         order.shipping_tracking = await db.get('SELECT carrier, tracking_number, status, last_updated FROM shipping_tracking WHERE order_id = ?', [orderId]);
 
         order.next_statuses = nextStatuses(order.status);
+        // For the store only: the company of its latest parcel, chosen beforehand in its form
+        if (order.buyer_id !== req.user.id) {
+            const last = await db.get(`
+                SELECT courier_name FROM orders
+                WHERE store_id = ? AND id <> ? AND status IN ('shipped', 'completed', 'delivered') AND courier_name <> ''
+                ORDER BY updated_at DESC, id DESC LIMIT 1`, [order.store_id, orderId]);
+            order.last_courier = last ? last.courier_name : null;
+        }
         res.json({ success: true, data: order });
     } catch (err) {
         next(err);
@@ -273,6 +277,12 @@ router.put('/:id/status', authenticate, authorize('seller', 'admin'), async (req
             if (text != null && (typeof text !== 'string' || text.trim().length > 100)) {
                 return res.status(400).json({ success: false, message: 'บริษัทขนส่งและเลขพัสดุต้องเป็นข้อความไม่เกิน 100 ตัวอักษร' });
             }
+        }
+
+        // The buyer no longer picks the company, so a parcel on its way must name one
+        const courier = courier_name == null ? order.courier_name : courier_name.trim();
+        if (STATUS_STEP[status || order.status] >= STATUS_STEP.shipped && !courier) {
+            return res.status(400).json({ success: false, message: 'กรุณาเลือกบริษัทขนส่งก่อนเปลี่ยนสถานะเป็นส่งแล้ว' });
         }
 
         const updated = await changeOrderStatus(order, {

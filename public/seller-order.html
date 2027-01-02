@@ -232,10 +232,21 @@
             <p id="ship-status-select-error" class="order-error"></p>
         </div>
         <div class="order-field">
-            <label for="ship-courier">บริษัทขนส่ง (ไม่บังคับ)</label>
-            <input type="text" id="ship-courier" aria-describedby="ship-courier-hint ship-courier-error">
-            <p id="ship-courier-hint" class="order-hint">เช่น ไปรษณีย์ไทย (EMS) ไม่เกิน 100 ตัวอักษร</p>
+            <label for="ship-courier">บริษัทขนส่ง (จำเป็นเมื่อส่งพัสดุ)</label>
+            <select id="ship-courier" aria-describedby="ship-courier-hint ship-courier-error">
+                <option value="">ยังไม่ได้เลือก</option>
+                <option value="ไปรษณีย์ไทย (EMS)">ไปรษณีย์ไทย (EMS)</option><option value="KERRY">KERRY</option>
+                <option value="FLASH">FLASH</option><option value="J&amp;T">J&amp;T</option><option value="BEST">BEST</option>
+                <option value="other">อื่นๆ</option>
+            </select>
+            <p id="ship-courier-hint" class="order-hint"></p>
             <p id="ship-courier-error" class="order-error"></p>
+        </div>
+        <div class="order-field" id="ship-courier-other-field" hidden>
+            <label for="ship-courier-other">ชื่อบริษัทขนส่ง</label>
+            <input type="text" id="ship-courier-other" aria-describedby="ship-courier-other-hint ship-courier-other-error">
+            <p id="ship-courier-other-hint" class="order-hint">ไม่เกิน 100 ตัวอักษร</p>
+            <p id="ship-courier-other-error" class="order-error"></p>
         </div>
         <div class="order-field">
             <label for="ship-tracking">หมายเลขพัสดุ (ไม่บังคับ)</label>
@@ -257,5 +268,5 @@
 </main></div>
 <script src="/js/format.js"></script>
     <script src="/js/api.js"></script><script src="/js/auth.js"></script><script src="/js/main.js"></script>
-    <script src="/js/dashboard-shell.js"></script><script src="/js/seller-navigation.js"></script><script src="/js/accessibility.js"></script><script src="/js/seller-order.js?v=20261217"></script>
+    <script src="/js/dashboard-shell.js"></script><script src="/js/seller-navigation.js"></script><script src="/js/accessibility.js"></script><script src="/js/seller-order.js?v=20270102"></script>
 </body></html>
