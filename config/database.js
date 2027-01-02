@@ -590,6 +590,9 @@ class Database {
                 [h.user_id, h.query, h.source, h.input_type, h.filters, h.results_count, h.created_at]
             );
         }
+        for (const f of seed.faqs || []) {
+            await this.run('INSERT INTO faqs (category, question, answer, sort_order) VALUES (?, ?, ?, ?)', [f.category, f.question, f.answer, f.sort_order]);
+        }
         // support_goals, store_verifications, order_status_history and chat_rooms are filled from the rows
         // above by alignWith32TableDesign() right after seeding
 
