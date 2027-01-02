@@ -560,9 +560,12 @@
         .auth-showcase-grid > * { min-width: 0; }
         @media (max-width: 960px) { .auth-showcase-grid { grid-template-columns: minmax(0, 1fr); } }
         @media (max-width: 520px) {
-            .auth-page-wrapper { padding: 1.5rem 12px 3rem; }
+            .auth-page-wrapper { padding: .25rem 12px 3rem; }
+            .auth-page-wrapper > .container { padding-inline: 0; }   /* the 12px of the wrapper is enough */
+            .segmented-tab-btn { flex: 1 1 auto; padding-inline: 8px; }   /* the longer name gets more room: one line */
             .auth-form-card { padding: 1.5rem 1rem; border-radius: 20px; }
         }
+        @media (max-width: 359.98px) { .segmented-tab-btn svg { display: none; } }   /* both names still fit on one line */
         .auth-form-card .consent-check a { white-space: normal; }
         .role-card-option .role-card-radio { width: 20px; height: 20px; flex: 0 0 20px; }
         .role-card-option:has(.role-card-radio:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; box-shadow: 0 0 0 7px var(--color-focus-line); }
@@ -591,7 +594,7 @@
         .reg-doc-remove { min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--color-error-soft); color: var(--color-error); font: inherit; font-weight: 700; cursor: pointer; }
         .reg-doc-remove:hover { background: var(--color-error); color: var(--color-on-primary); }
         .remember-row { display: flex; align-items: center; gap: 8px; margin-bottom: 1.25rem; min-height: 44px; }
-        .remember-row label { font-size: 1rem; color: var(--color-text-muted); cursor: pointer; }
+        .remember-row label { display: inline-flex; align-items: center; min-height: 44px; font-size: 1rem; color: var(--color-text-muted); cursor: pointer; }
         .btn-auth-submit[aria-busy="true"] { cursor: progress; }
         /* Seller form at large text on narrow screens (from Leonids) */
         .seller-field { min-width: 0; }
@@ -609,7 +612,9 @@
         .seller-optional summary { cursor: pointer; min-height: 44px; padding-block: .65rem; font-weight: 700; color: var(--color-primary); }
         .seller-optional summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
         #seller-account-title { margin-bottom: .75rem; font-size: 1.125rem; }
-        .auth-card-header:has(#chatbot-trigger-btn) { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+        .auth-card-header:not([hidden]):has(#chatbot-trigger-btn) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; align-items: center; }
+        .auth-card-header:has(#chatbot-trigger-btn) .auth-card-subtitle { grid-column: 1 / -1; }
+        .auth-card-header #chatbot-trigger-btn { grid-area: 1 / 2; }
         .auth-card-header #chatbot-trigger-btn { max-width: 100%; min-height: 44px; }
         .auth-card-header .cb-trigger-badge { display: none; }
         #register-form:not(:has(#reg-role-seller:checked)) #seller-account-title { display: none; }
@@ -618,15 +623,10 @@
         }
         @media (max-width: 520px) {
             .auth-page-wrapper > .container:has(#register-panel:not([hidden]) #reg-role-seller:checked) {
-                min-width: 0; padding-inline: 0; overflow-wrap: anywhere;
+                min-width: 0; overflow-wrap: anywhere;
             }
             #seller-fields, #seller-fields .reg-docs { padding-inline: 10px; }
             #seller-fields .reg-doc-drop svg { display: none; }
-            .auth-form-card:has(#register-panel:not([hidden]) #reg-role-seller:checked) .auth-segmented-tabs {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-                border-radius: 20px;
-            }
         }
         @media (max-width: 400px) {
             body:has(#register-panel:not([hidden]) #reg-role-seller:checked) .brand-logo { min-width: 44px; min-height: 44px; }

@@ -2278,17 +2278,18 @@ select:not([multiple]):not([size]) {
 /* By the width of the list, not of the screen: also right with large text, where rem grows */
 #cart-items-list { container-type: inline-size; }
 @container (max-width: 31rem) {
-    .cart-item-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; grid-template-areas: "thumb info del" "qty qty qty"; gap: 10px 12px; align-items: start; }
-    .cart-item-thumb { grid-area: thumb; }
+    /* Photo and name; under them the number, delete and the price of the line.
+       Delete is not at the right edge, where the chat button floats and covered it. */
+    .cart-item-row { flex-wrap: wrap; gap: 10px 12px; }
+    .cart-item-thumb { align-self: flex-start; }
     .cart-item-thumb img { width: 72px !important; height: 72px !important; }
-    .cart-item-info { grid-area: info; }
-    .cart-item-delete { grid-area: del; }
-    .cart-item-qty { grid-area: qty; flex-direction: row; justify-content: space-between; align-items: center; }
+    .cart-item-info { flex: 1 1 calc(100% - 90px); }
+    .cart-item-qty { display: contents; }
+    .cart-item-qty > :last-child { order: 1; margin-left: auto; }
 }
 /* Very narrow list (large text on a small phone): the names get the whole width */
 @container (max-width: 14rem) {
-    .cart-item-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "thumb del" "info info" "qty qty"; }
-    .cart-item-qty { flex-wrap: wrap; }
+    .cart-item-info { flex-basis: 100%; }
 }
 @media (max-width: 600px) { .cart-layout > div > div { padding: 1.1rem !important; } }
 
@@ -2555,3 +2556,13 @@ html:is(.font-size-lg, .font-size-xl) .social-btn { border-radius: var(--radius-
 .load-note, .load-error { grid-column: 1 / -1; margin: 0; padding: 3rem 1rem; text-align: center; color: var(--text-muted); font-size: 1rem; line-height: 1.7; }
 .load-error p { max-width: 34rem; margin: 0 auto 1rem; color: var(--color-error); }
 .cart-load-view { padding: 1.5rem; background: var(--bg-card); border: 1.5px solid var(--border-color); border-radius: var(--radius-xl); text-align: center; }
+
+/* Phones: the page starts close under the header (main, the breadcrumb and its 44px links each added their own space) */
+@media (max-width: 767.98px) {
+    main:has(> .site-breadcrumb:first-child) { padding-top: .25rem !important; }   /* many pages set it in a style attribute */
+    .site-breadcrumb:not(.admin-breadcrumb, .dash-breadcrumb) { padding-top: 0; margin-bottom: .6rem; }
+    body :is(.catalog-hero-wrapper, .stores-hero-wrapper) { margin-bottom: .25rem; }
+    .checkout-steps-bar { margin-bottom: 1.5rem; }
+    .hero-section { padding: 2.5rem 0 3rem; }
+    .hero-section .hero-actions .btn { flex: 1 1 100%; }   /* one under the other: side by side, the chat button covered the name of the second */
+}

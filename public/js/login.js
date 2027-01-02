@@ -186,6 +186,7 @@ function setSocialSignupShown(shown) {
     const demo = document.getElementById('quick-demo-container');
     if (demo && shown) demo.hidden = true;
     document.getElementById('social-signup').hidden = !shown;
+    updateSellerRegistrationHeader();
 }
 
 function showSocialSignup(data) {
@@ -492,7 +493,8 @@ function onRoleChange(role) {
     updateShowcaseSteps();
 }
 
-// Keep the floating assistant clear of inputs while completing the long seller form.
+// Keep the floating assistant clear of inputs: in the heading while completing the long seller form, and always on phones
+// (it covered "แสดงรหัสผ่าน" there). It floats while the heading is hidden (forgot password, social sign-up).
 function updateSellerRegistrationHeader() {
     const header = document.querySelector('.auth-card-header');
     const panel = document.getElementById('register-panel');
@@ -504,7 +506,8 @@ function updateSellerRegistrationHeader() {
         : registering ? 'สมัครเป็นผู้ขาย' : title.dataset.originalTitle;
     header.querySelector('.auth-card-subtitle').hidden = registering;
     const assistant = document.getElementById('chatbot-trigger-btn');
-    if (assistant && registering) header.append(assistant);
+    const headingShown = !header.hidden && !document.querySelector('.auth-form-card').classList.contains('is-forgot');
+    if (assistant && headingShown && (registering || window.matchMedia('(max-width: 767.98px)').matches)) header.append(assistant);
     else if (assistant && header.contains(assistant)) document.getElementById('chatbot-widget-container').prepend(assistant);
 }
 
@@ -579,6 +582,7 @@ function removePickedDocument(input, index, emptyText) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    updateSellerRegistrationHeader();   // the chat button exists now
     document.getElementById('reg-disability-type')?.addEventListener('change', () => {
         updateSellerRequirements();
         const consent = document.getElementById('reg-disability-consent');
@@ -697,6 +701,7 @@ function openForgotFlow() {
     const card = document.querySelector('.auth-form-card');
     fp.pageTitle = document.title;
     card.classList.add('is-forgot');
+    updateSellerRegistrationHeader();
     document.getElementById('fp-flow').hidden = false;
     document.title = 'ลืมรหัสผ่าน | ตลาดใจ';
     document.getElementById('fp-email').value = document.getElementById('login-email').value.trim();
@@ -706,6 +711,7 @@ function openForgotFlow() {
 function closeForgotFlow(focusId = 'forgot-open') {
     clearInterval(fp.timer);
     document.querySelector('.auth-form-card').classList.remove('is-forgot');
+    updateSellerRegistrationHeader();
     document.getElementById('fp-flow').hidden = true;
     if (fp.pageTitle) document.title = fp.pageTitle;
     document.getElementById(focusId)?.focus();

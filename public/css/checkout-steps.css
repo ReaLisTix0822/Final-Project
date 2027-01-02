@@ -61,5 +61,5 @@ body #main-content.checkout-content {
     box-sizing: border-box;
 }
 @media (max-width: 600px) {
-    body #main-content.checkout-content { padding: 20px 14px 40px !important; }
+    body #main-content.checkout-content { padding: .25rem 14px 40px !important; }
 }
